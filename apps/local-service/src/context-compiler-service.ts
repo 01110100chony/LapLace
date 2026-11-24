@@ -1,10 +1,16 @@
-import type {
-  CompiledContextPreview,
-  CompilerCompileInput,
-  CompilerConflict,
-  IdentityScope,
+import {
+  isProjectId,
+  type CompiledContextPreview,
+  type CompilerCompileInput,
+  type CompilerConflict,
+  type IdentityScope,
 } from "@laplace/contracts";
-import { compileContext, type CompilerCandidate } from "@laplace/core";
+import {
+  compileContext,
+  projectBitemporalState,
+  sha256Hex,
+  type CompilerCandidate,
+} from "@laplace/core";
 import type { openCatalog } from "./catalog.ts";
 import { sha256 } from "./context.ts";
 import { GitError } from "./git.ts";
@@ -102,6 +108,60 @@ export function createContextCompilerService(deps: {
               author: decision.author,
             },
           });
+        }
+
+        const f3Data = store.f3.listAllScopeClaimsAndRevisions(scope);
+        if (f3Data.revisions.length > 0) {
+          const projected = projectBitemporalState(f3Data.revisions, {
+            knownAt: compiledAt,
+            validAt: compiledAt,
+          });
+          for (const conflict of projected.conflicts) {
+            blockingConflicts.push({
+              kind: "canonical_contradiction",
+              blocking: true,
+              summary: conflict.summary,
+              detectedAt: compiledAt,
+              relatedRefs: conflict.revisionIds,
+            });
+          }
+          for (const rev of projected.visible) {
+            const title =
+              f3Data.titles.get(rev.claimId) ??
+              `Afirmação ${rev.claimId.slice(0, 8)}`;
+            const canonical = rev.visibility === "canonical_verified";
+            candidates.push({
+              candidateId: `claim-${rev.claimId.slice(0, 12)}`,
+              scope,
+              kind: "decision",
+              tier: canonical ? "invariant_canonical" : "project_preference",
+              mandatory: canonical,
+              visibility: rev.visibility,
+              version: `tx-${rev.txSeq}`,
+              title,
+              text: rev.content,
+              capturedAt: rev.recordedAt,
+              rationale: canonical
+                ? "Afirmação bitemporal promovida como canônica verificada (F3)."
+                : "Afirmação bitemporal local (F3).",
+              anchor: {
+                kind: "decision",
+                assertionId: isProjectId(rev.claimId)
+                  ? rev.claimId
+                  : sha256Hex(rev.claimId),
+                revisionId: isProjectId(rev.revisionId)
+                  ? rev.revisionId
+                  : sha256Hex(rev.revisionId),
+                revision: Math.max(1, rev.txSeq),
+              },
+              conflictKey: rev.conflictKey ?? undefined,
+              conflictPolarity: rev.conflictPolarity ?? undefined,
+              privateMetadata: {
+                localRoot: worktree.root,
+                author: rev.author,
+              },
+            });
+          }
         }
 
         if (input.contextId) {

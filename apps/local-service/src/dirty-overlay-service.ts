@@ -245,12 +245,18 @@ export function createDirtyOverlayService(deps: {
       } else if (
         diskStat === null ||
         (!diskStat.isFile() && !diskStat.isDirectory()) ||
-        change.status === "D " ||
+        ((change.status === "D " || change.status === "D.") &&
+          !change.untracked) ||
         change.status === " D" ||
+        change.status === ".D" ||
         change.status === "DD"
       ) {
         kind = "deleted";
-      } else if (change.status === "??" || change.status[0] === "A") {
+      } else if (
+        change.status === "??" ||
+        change.status[0] === "A" ||
+        ((change.status === "D " || change.status === "D.") && change.untracked)
+      ) {
         kind = "added";
       } else {
         kind = "modified";

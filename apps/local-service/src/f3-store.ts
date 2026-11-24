@@ -1379,6 +1379,17 @@ export function createF3Store(
           throw new GitError("memory_conflict");
         }
 
+        let resolvedVisibility: MemoryVisibility = "local_only";
+        if (
+          params.decision === "approve" &&
+          params.promotedClaim &&
+          params.promotedClaim.authority === "human_promoted"
+        ) {
+          resolvedVisibility =
+            row.visibility === "canonical_verified"
+              ? "canonical_verified"
+              : params.promotedClaim.visibility;
+        }
         const nextStatus =
           params.decision === "approve" ? "approved" : "rejected";
         if (params.decision === "approve" && params.promotedClaim) {
@@ -1419,7 +1430,7 @@ export function createF3Store(
               params.reviewer,
               params.note,
               params.promotedClaim.authority,
-              params.promotedClaim.visibility,
+              resolvedVisibility,
               params.promotedClaim.validFrom,
               params.nowIso,
               params.nowIso,

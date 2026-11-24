@@ -1520,6 +1520,43 @@ export function createF5Store(
     } {
       return write(() => {
         identity.resolveScope(params.scope);
+        database
+          .prepare(
+            `UPDATE f5_proactive_suggestions
+             SET status = 'active', snooze_until = NULL, updated_at = ?
+             WHERE project_id = ? AND binding_id = ? AND worktree_id = ?
+               AND status = 'snoozed' AND snooze_until IS NOT NULL AND snooze_until <= ?`,
+          )
+          .run(
+            params.nowIso,
+            params.scope.projectId,
+            params.scope.bindingId,
+            params.scope.worktreeId,
+            params.nowIso,
+          );
+        const activeFingerprints = new Set(
+          params.items.map((item) => item.signalFingerprint),
+        );
+        const existingActive = database
+          .prepare(
+            `SELECT suggestion_id, signal_fingerprint FROM f5_proactive_suggestions
+             WHERE project_id = ? AND binding_id = ? AND worktree_id = ? AND status = 'active'`,
+          )
+          .all(
+            params.scope.projectId,
+            params.scope.bindingId,
+            params.scope.worktreeId,
+          ) as { suggestion_id: string; signal_fingerprint: string }[];
+        const retireResolved = database.prepare(
+          `UPDATE f5_proactive_suggestions
+           SET status = 'dismissed', dismiss_reason = 'Sinal de origem resolvido', updated_at = ?
+           WHERE suggestion_id = ?`,
+        );
+        for (const row of existingActive) {
+          if (!activeFingerprints.has(row.signal_fingerprint)) {
+            retireResolved.run(params.nowIso, row.suggestion_id);
+          }
+        }
         const findByFp = database.prepare(
           `SELECT * FROM f5_proactive_suggestions
            WHERE project_id = ? AND binding_id = ? AND worktree_id = ? AND signal_fingerprint = ?`,
@@ -1596,10 +1633,32 @@ export function createF5Store(
       });
     },
 
-    listProactiveSuggestions(scope: IdentityScope): {
+    listProactiveSuggestions(
+      scope: IdentityScope,
+      nowIso?: string,
+    ): {
       suggestions: ProactiveSuggestionRecord[];
       telemetry: ProactivityTelemetrySummary;
     } {
+      if (nowIso) {
+        write(() => {
+          identity.resolveScope(scope);
+          database
+            .prepare(
+              `UPDATE f5_proactive_suggestions
+               SET status = 'active', snooze_until = NULL, updated_at = ?
+               WHERE project_id = ? AND binding_id = ? AND worktree_id = ?
+                 AND status = 'snoozed' AND snooze_until IS NOT NULL AND snooze_until <= ?`,
+            )
+            .run(
+              nowIso,
+              scope.projectId,
+              scope.bindingId,
+              scope.worktreeId,
+              nowIso,
+            );
+        });
+      }
       return read(() => {
         identity.resolveScope(scope);
         const rows = database

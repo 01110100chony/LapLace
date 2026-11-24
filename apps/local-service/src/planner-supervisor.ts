@@ -45,6 +45,49 @@ type ActiveRun = {
   killProcess: () => void;
 };
 
+const maxCapturedStreamBytes = 32 * 1024;
+const safeProcessEnvKeys = [
+  "PATH",
+  "SYSTEMROOT",
+  "COMSPEC",
+  "WINDIR",
+  "TEMP",
+  "TMP",
+  "PATHEXT",
+  "NODE_ENV",
+] as const;
+
+function sanitizeProcessEnv(sourceEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const filtered: NodeJS.ProcessEnv = {};
+  for (const key of safeProcessEnvKeys) {
+    const entry = Object.entries(sourceEnv).find(
+      ([k]) => k.toUpperCase() === key,
+    );
+    if (entry && entry[1] !== undefined) {
+      filtered[entry[0]] = entry[1];
+    }
+  }
+  return filtered;
+}
+
+function attachBoundedOutputDrain(
+  stream: NodeJS.ReadableStream | null | undefined,
+  onChunk?: (text: string) => void,
+): void {
+  if (!stream) return;
+  let capturedBytes = 0;
+  stream.on("data", (chunk: Buffer | string) => {
+    const buf = typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk;
+    if (capturedBytes < maxCapturedStreamBytes && onChunk) {
+      const remaining = maxCapturedStreamBytes - capturedBytes;
+      const slice = buf.length > remaining ? buf.subarray(0, remaining) : buf;
+      capturedBytes += slice.length;
+      const text = slice.toString("utf8").trim();
+      if (text) onChunk(text);
+    }
+  });
+}
+
 function scopeKey(scope: IdentityScope, executionId: string): string {
   return `${scope.projectId}:${scope.bindingId}:${scope.worktreeId}:${executionId}`;
 }
@@ -742,12 +785,18 @@ export class PlannerSupervisor {
       let timedOut = false;
       const child = spawn(spawnFile, spawnArgs, {
         cwd: params.dedicatedRoot,
-        env: params.sourceEnv,
+        env: sanitizeProcessEnv(params.sourceEnv),
         shell: false,
         windowsHide: true,
         stdio: [useHelper ? "pipe" : "ignore", "pipe", "pipe"],
       });
 
+      this.drainExecutionStreams(
+        params.scope,
+        params.executionId,
+        child.stdout,
+        child.stderr,
+      );
       const killFn = () => {
         try {
           child.stdin?.destroy();
@@ -786,6 +835,28 @@ export class PlannerSupervisor {
     });
   }
 
+  private drainExecutionStreams(
+    scope: IdentityScope,
+    executionId: string,
+    stdout: NodeJS.ReadableStream | null | undefined,
+    stderr: NodeJS.ReadableStream | null | undefined,
+  ): void {
+    const recorded = { stdout: false, stderr: false };
+    const recordOutput = (channel: "stdout" | "stderr", text: string) => {
+      if (recorded[channel]) return;
+      recorded[channel] = true;
+      this.deps.withCatalog((store) =>
+        store.f4.appendExecutionEvent(scope, executionId, {
+          type: "message",
+          at: this.currentIso(),
+          summary: `${channel}: ${text.slice(0, 240)}`,
+        }),
+      );
+    };
+    attachBoundedOutputDrain(stdout, (text) => recordOutput("stdout", text));
+    attachBoundedOutputDrain(stderr, (text) => recordOutput("stderr", text));
+  }
+
   private async spawnCodexHelper(params: {
     scope: IdentityScope;
     executionId: string;
@@ -815,6 +886,12 @@ export class PlannerSupervisor {
           windowsHide: true,
           stdio: ["pipe", "pipe", "pipe"],
         },
+      );
+      this.drainExecutionStreams(
+        params.scope,
+        params.executionId,
+        child.stdout,
+        child.stderr,
       );
       const killFn = () => {
         try {

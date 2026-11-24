@@ -280,6 +280,7 @@ export function createDesktopClient(invoke: Invoke, deadlineMs = 20_000) {
       const response =
         picker ||
         operation === "codex.start" ||
+        operation === "compiler.queryRun" ||
         operation === "planner.verifierRun" ||
         operation === "arena.sessionRun"
           ? await call

@@ -218,8 +218,9 @@ export function createProactivityService(deps: {
 
     suggestionList(scope: IdentityScope): ProactivitySuggestionListResult {
       const cleanScope = scopeOf(scope);
+      const nowIso = now();
       return deps.withCatalog((store) => {
-        const res = store.f5.listProactiveSuggestions(cleanScope);
+        const res = store.f5.listProactiveSuggestions(cleanScope, nowIso);
         return { scope: cleanScope, ...res };
       });
     },

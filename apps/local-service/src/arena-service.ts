@@ -16,6 +16,7 @@ import {
   validateArenaPairedReview,
 } from "@laplace/core";
 import type { openCatalog } from "./catalog.ts";
+import { sha256 } from "./context.ts";
 import { GitError } from "./git.ts";
 import { observeCheckoutForPlanner } from "./planner-git.ts";
 import type { createPlannerService } from "./planner-service.ts";
@@ -172,7 +173,7 @@ export function createArenaService(deps: {
         return { worktree: wt, session: found };
       });
 
-      if (session.status === "invalidated") {
+      if (session.status === "invalidated" || session.status === "reviewed") {
         throw new GitError("arena_session_invalidated");
       }
       if (
@@ -266,9 +267,10 @@ export function createArenaService(deps: {
           return invalidated;
         }
 
+        const planRequestId = `arena-${sha256(`${session.sessionId}:${spec.hypothesisId}:plan`).slice(0, 24)}-plan`;
         const plan = await deps.plannerService.planCreate({
           ...scope,
-          requestId: `arena-${session.sessionId}-${spec.hypothesisId}-plan`,
+          requestId: planRequestId,
           title: `${session.title} · ${spec.label}`.slice(0, 150),
           objective: `${session.criteria.sharedObjective}\n${spec.summary}`,
           operationKind: "worktree_edit",
@@ -287,9 +289,10 @@ export function createArenaService(deps: {
           humanConfirmed: true,
         });
 
+        const execRequestId = `arena-${sha256(`${session.sessionId}:${spec.hypothesisId}:exec`).slice(0, 24)}-exec`;
         const execution = await deps.plannerService.executionStart({
           ...scope,
-          requestId: `arena-${session.sessionId}-${spec.hypothesisId}-exec`,
+          requestId: execRequestId,
           planId: plan.planId,
           grantId: grant.grantId,
           expectedBaseDigest: plan.baseDigest,

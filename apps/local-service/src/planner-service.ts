@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { lstat, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import {
@@ -77,6 +77,22 @@ function resolveInsideBase(baseDir: string, rel: string): string {
   const diff = relative(baseDir, target);
   if (diff.startsWith("..") || isAbsolute(diff)) {
     throw new GitError("planner_invalid_input");
+  }
+  if (existsSync(baseDir)) {
+    const canonicalBase = realpathSync.native(baseDir);
+    let cursor = target;
+    while (!existsSync(cursor)) {
+      const parent = dirname(cursor);
+      if (parent === cursor) break;
+      cursor = parent;
+    }
+    if (existsSync(cursor)) {
+      const canonicalCursor = realpathSync.native(cursor);
+      const canonicalDiff = relative(canonicalBase, canonicalCursor);
+      if (canonicalDiff.startsWith("..") || isAbsolute(canonicalDiff)) {
+        throw new GitError("planner_invalid_input");
+      }
+    }
   }
   return target;
 }

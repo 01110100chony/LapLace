@@ -117,7 +117,9 @@ export function createInboxExportService(deps: {
                 authority: input.promoteCanonical
                   ? ("human_promoted" as const)
                   : ("human_local" as const),
-                visibility: "local_only" as const,
+                visibility: input.promoteCanonical
+                  ? ("canonical_verified" as const)
+                  : ("local_only" as const),
                 validFrom: input.validFrom ?? nowIso,
               }
             : undefined;

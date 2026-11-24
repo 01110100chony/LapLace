@@ -410,15 +410,23 @@ export function diffReplayStates(
   newDeliveries: ReplayDeliverySummary[];
 } {
   const claimsA = new Map(
-    stateA.claims.map((c) => [`${c.claimId}:${c.revision.segmentSeq}`, c]),
+    stateA.claims.map((c) => [`${c.claimId}:${c.revision.revisionId}`, c]),
   );
   const claimsB = new Map(
-    stateB.claims.map((c) => [`${c.claimId}:${c.revision.segmentSeq}`, c]),
+    stateB.claims.map((c) => [`${c.claimId}:${c.revision.revisionId}`, c]),
   );
-  const byClaimIdA = new Map<string, ReplayClaimEntry>();
-  const byClaimIdB = new Map<string, ReplayClaimEntry>();
-  for (const c of stateA.claims) byClaimIdA.set(c.claimId, c);
-  for (const c of stateB.claims) byClaimIdB.set(c.claimId, c);
+  const byClaimIdA = new Map<string, ReplayClaimEntry[]>();
+  const byClaimIdB = new Map<string, ReplayClaimEntry[]>();
+  for (const c of stateA.claims) {
+    const list = byClaimIdA.get(c.claimId) ?? [];
+    list.push(c);
+    byClaimIdA.set(c.claimId, list);
+  }
+  for (const c of stateB.claims) {
+    const list = byClaimIdB.get(c.claimId) ?? [];
+    list.push(c);
+    byClaimIdB.set(c.claimId, list);
+  }
 
   const addedClaims: ReplayClaimEntry[] = [];
   const removedClaims: ReplayClaimEntry[] = [];
@@ -429,24 +437,32 @@ export function diffReplayStates(
   }[] = [];
 
   for (const c of stateB.claims) {
-    const prev = byClaimIdA.get(c.claimId);
-    if (!prev) {
+    const prevList = byClaimIdA.get(c.claimId);
+    if (!prevList || prevList.length === 0) {
       addedClaims.push(c);
-    } else if (
-      !claimsA.has(`${c.claimId}:${c.revision.segmentSeq}`) &&
-      prev.revision.content !== c.revision.content
-    ) {
-      changedClaims.push({ claimId: c.claimId, before: prev, after: c });
+    } else if (!claimsA.has(`${c.claimId}:${c.revision.revisionId}`)) {
+      const prev = prevList[0]!;
+      if (
+        prev.revision.content !== c.revision.content ||
+        prevList.length === 1
+      ) {
+        changedClaims.push({ claimId: c.claimId, before: prev, after: c });
+      }
     }
   }
   for (const c of stateA.claims) {
-    if (!byClaimIdB.has(c.claimId)) {
+    const nextList = byClaimIdB.get(c.claimId);
+    if (!nextList || nextList.length === 0) {
       removedClaims.push(c);
     } else if (
-      !claimsB.has(`${c.claimId}:${c.revision.segmentSeq}`) &&
-      !changedClaims.some((ch) => ch.claimId === c.claimId)
+      !claimsB.has(`${c.claimId}:${c.revision.revisionId}`) &&
+      !changedClaims.some(
+        (ch) =>
+          ch.claimId === c.claimId &&
+          ch.before.revision.revisionId === c.revision.revisionId,
+      )
     ) {
-      const next = byClaimIdB.get(c.claimId)!;
+      const next = nextList[0]!;
       if (next.revision.revisionId !== c.revision.revisionId) {
         changedClaims.push({ claimId: c.claimId, before: c, after: next });
       }

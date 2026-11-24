@@ -3165,6 +3165,19 @@ impl<'a> Operation<'a> {
     }
 }
 
+pub(crate) fn request_timeout_for(operation: Operation<'_>) -> Duration {
+    if matches!(
+        operation,
+        Operation::Compiler(CompilerRequest::QueryRun { .. })
+            | Operation::Planner(PlannerRequest::VerifierRun { .. })
+            | Operation::Intelligence(IntelligenceRequest::ArenaSessionRun { .. })
+    ) {
+        Duration::from_secs(125)
+    } else {
+        REQUEST_TIMEOUT
+    }
+}
+
 pub fn valid_project_id(id: &str) -> bool {
     id.len() == 64
         && id
@@ -3334,15 +3347,7 @@ impl Sidecar {
         if *stopped.borrow() {
             return Err(ErrorCode::ServiceUnavailable);
         }
-        let request_timeout = if matches!(
-            operation,
-            Operation::Planner(PlannerRequest::VerifierRun { .. })
-                | Operation::Intelligence(IntelligenceRequest::ArenaSessionRun { .. })
-        ) {
-            Duration::from_secs(125)
-        } else {
-            REQUEST_TIMEOUT
-        };
+        let request_timeout = request_timeout_for(operation);
         let mut slot = timeout(request_timeout, self.process.lock())
             .await
             .map_err(|_| ErrorCode::IpcTimeout)?;
@@ -4857,5 +4862,46 @@ mod resume_tests {
                 "{op_name} must reject swapped worktreeId"
             );
         }
+    }
+
+    #[test]
+    fn extended_timeout_covers_query_run_verifier_run_and_arena_session_run() {
+        let scope_id = "1".repeat(64);
+        let req = CompilerRequest::QueryRun {
+            project_id: scope_id.clone(),
+            binding_id: scope_id.clone(),
+            worktree_id: scope_id.clone(),
+            grant_id: "grant-1".into(),
+            session_id: "sess-1".into(),
+            manifest_digest: "a".repeat(64),
+            policy_version: "f2-v1".into(),
+            destination_id: "codex_mock".into(),
+            mode: Some("mock_development".into()),
+            channel: "mcp_stdio".into(),
+            unconfined_confirmed: None,
+        };
+        assert_eq!(
+            request_timeout_for(Operation::Compiler(&req)),
+            Duration::from_secs(125)
+        );
+        let compile_req = CompilerRequest::Compile {
+            project_id: scope_id.clone(),
+            binding_id: scope_id.clone(),
+            worktree_id: scope_id,
+            objective: "Obj".into(),
+            destination_id: "codex_mock".into(),
+            budget_bytes: 4096,
+            context_id: None,
+            selection: None,
+            policy_version: None,
+            strategy_version: None,
+            project_preferences: None,
+            personal_preferences: None,
+            extra_candidates: None,
+        };
+        assert_eq!(
+            request_timeout_for(Operation::Compiler(&compile_req)),
+            REQUEST_TIMEOUT
+        );
     }
 }

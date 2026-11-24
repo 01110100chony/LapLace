@@ -186,7 +186,9 @@ export function createBitemporalService(deps: {
           author: input.author,
           reason: input.reason,
           authority: input.promoteCanonical ? "human_promoted" : "human_local",
-          visibility: input.visibility ?? "local_only",
+          visibility:
+            input.visibility ??
+            (input.promoteCanonical ? "canonical_verified" : "local_only"),
           conflictKey: input.conflictKey ?? null,
           conflictPolarity: input.conflictPolarity ?? null,
           validFrom: input.validFrom,
