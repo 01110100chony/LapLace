@@ -1,28 +1,34 @@
 import type {
   GitObservation,
-  GitSummary,
   Health,
   Project,
   ProjectIdentityResult,
   ProjectRecord,
   ResumeSummary,
+  TimelineResult,
 } from "@laplace/contracts";
-import type { RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import { ContextView } from "./ContextView";
-import { ProjectNavigation } from "./DesktopNavigation";
+import { GraphTeaser } from "./graph/GraphTeaser";
+import { ProjectGraphView } from "./graph/ProjectGraphView";
+import { projectGraph } from "./graph/projectGraph";
+import { branchLabel, ChangeSummary, ObservationTime } from "./Home";
+import { IntelligenceView } from "./IntelligenceView";
+import { MemoryWorkspaceView } from "./MemoryWorkspaceView";
+import { PlannerSupervisionView } from "./PlannerSupervisionView";
 import { ProjectTaskDigest } from "./ProjectTaskDigest";
 import { ResumeCockpit } from "./ResumeCockpit";
 import { TaskView, type TaskProposal } from "./TaskView";
 import { SpectralField } from "./SpectralField";
 import { VisualIcon } from "./VisualIcon";
-import type { PreviewId, ProjectSection } from "./navigation";
+import { projectDestinations, type ProjectSection } from "./navigation";
 import { EmptyState } from "./WorkView";
 import type { Theme } from "./appearance";
 import { WorkingTreeView } from "./WorkingTreeView";
-import { MemoryWorkspaceView } from "./MemoryWorkspaceView";
-import { PlannerSupervisionView } from "./PlannerSupervisionView";
-import { IntelligenceView } from "./IntelligenceView";
 import type { createDesktopClient } from "./ipc";
+import { createLatestRequest } from "./workspace";
+
+export { Home } from "./Home";
 
 export type ServiceStatus =
   | { state: "loading" }
@@ -34,336 +40,18 @@ export type ProjectStatus =
   | { state: "ready" }
   | { state: "error"; message: string; canRelocate: boolean };
 
-type HomeProps = {
-  projects: ProjectRecord[];
-  summaries: Readonly<Record<string, GitObservation | undefined>>;
-  recent: ProjectRecord | undefined;
-  service: ServiceStatus;
-  theme: Theme;
-  paused: boolean;
-  spectralPhase: RefObject<number>;
-  add: () => void;
-  clone: () => void;
-  open: (project: ProjectRecord) => void;
-  retryService: () => void;
-  openLab: (id?: PreviewId) => void;
-};
+type IntelligenceTab = "arena" | "replay" | "learning" | "proactivity";
 
-function branchLabel(summary: GitSummary) {
-  return summary.branch ?? "HEAD destacado";
-}
-
-export function Home({
-  projects,
-  summaries,
-  recent,
-  service,
-  theme,
-  paused,
-  spectralPhase,
-  add,
-  clone,
-  open,
-  retryService,
-  openLab,
-}: HomeProps) {
-  const recentSummary = recent ? summaries[recent.id] : undefined;
-  const ready = service.state === "ready";
-  const readings = projects
-    .flatMap((project) => {
-      const reading = summaries[project.id];
-      return reading ? [{ project, reading }] : [];
-    })
-    .sort((left, right) =>
-      right.reading.observedAt.localeCompare(left.reading.observedAt),
-    );
-
-  return (
-    <div className="workspace-view workspace-dashboard">
-      <div className="workspace-flow">
-        <header className="workspace-masthead">
-          <div className="masthead-copy">
-            <p className="eyebrow">Workspace local</p>
-            <h1>Área de trabalho</h1>
-            <p>Projetos, evidências e o próximo passo de cada checkout.</p>
-            <div className="work-actions">
-              <button
-                type="button"
-                className="button primary"
-                disabled={!ready}
-                onClick={add}
-              >
-                <VisualIcon name="plus" /> Adicionar projeto
-              </button>
-              <button
-                type="button"
-                className="button"
-                disabled={!ready}
-                onClick={clone}
-              >
-                <VisualIcon name="download" /> Clonar do GitHub
-              </button>
-            </div>
-          </div>
-          <SpectralField
-            theme={theme}
-            paused={paused}
-            phase={spectralPhase}
-            scene="workspace"
-          />
-        </header>
-
-        <section className="project-register" aria-labelledby="local-projects">
-          <header className="register-heading dashboard-heading">
-            <VisualIcon name="folder" />
-            <h2 id="local-projects">Projetos locais</h2>
-            <span className="badge">{projects.length}</span>
-          </header>
-          {projects.length ? (
-            <div
-              className="directory"
-              role="group"
-              aria-label="Projetos cadastrados"
-            >
-              <ul>
-                {projects.map((project) => {
-                  const observation = summaries[project.id];
-                  return (
-                    <li key={project.id}>
-                      <button
-                        className="directory-row"
-                        type="button"
-                        onClick={() => open(project)}
-                        title={project.root}
-                      >
-                        <span className="directory-project">
-                          <span className="project-initial" aria-hidden="true">
-                            <VisualIcon name="folder" />
-                          </span>
-                          <span className="directory-name">
-                            <strong>{project.name}</strong>
-                            {observation ? (
-                              <code>{branchLabel(observation)}</code>
-                            ) : (
-                              <small>{project.root}</small>
-                            )}
-                          </span>
-                        </span>
-                        <span className="directory-observation">
-                          {observation ? (
-                            <small>
-                              <ObservedTime summary={observation} />
-                            </small>
-                          ) : (
-                            <small>Sem leitura nesta sessão</small>
-                          )}
-                        </span>
-                        <VisualIcon name="forward" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : service.state === "loading" ? (
-            <p className="work-message" role="status">
-              Carregando catálogo…
-            </p>
-          ) : (
-            <EmptyState
-              icon="folder"
-              title={
-                ready ? "Nenhum projeto no catálogo" : "Catálogo indisponível"
-              }
-            >
-              {ready
-                ? "Adicione um checkout ou selecione um repositório do GitHub para clonar."
-                : "Reconecte o serviço local para acessar seus projetos."}
-            </EmptyState>
-          )}
-        </section>
-
-        <section
-          className="dashboard-panel workspace-activity"
-          aria-labelledby="workspace-activity"
-        >
-          <header className="dashboard-heading">
-            <VisualIcon name="clock" />
-            <h2 id="workspace-activity">Leituras recentes</h2>
-          </header>
-          {readings.length ? (
-            <ul>
-              {readings.slice(0, 4).map(({ project, reading }) => (
-                <li key={project.id}>
-                  <button
-                    type="button"
-                    className="activity-row"
-                    onClick={() => open(project)}
-                  >
-                    <span className="dashboard-icon">
-                      <VisualIcon name="git" />
-                    </span>
-                    <span>
-                      <strong>{project.name}</strong>
-                      <small>
-                        Checkout observado · <code>{branchLabel(reading)}</code>
-                      </small>
-                    </span>
-                    <ObservedTime summary={reading} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="work-muted">
-              Abra um projeto para registrar a primeira leitura Git desta
-              sessão.
-            </p>
-          )}
-        </section>
-      </div>
-
-      <aside className="continuity-desk" aria-label="Retomada e ferramentas">
-        <section className="dashboard-panel desk-section desk-resume">
-          <header className="dashboard-heading">
-            <VisualIcon name="overview" />
-            <h2>Retomada</h2>
-          </header>
-          {recent ? (
-            <>
-              <p className="desk-project-name">{recent.name}</p>
-              {recentSummary ? (
-                <>
-                  <p className="desk-branch">
-                    <VisualIcon name="git" />{" "}
-                    <code>{branchLabel(recentSummary)}</code>
-                  </p>
-                  <p className="desk-changes">
-                    {recentSummary.changes.staged} no índice ·{" "}
-                    {recentSummary.changes.unstaged} no disco ·{" "}
-                    {recentSummary.changes.untracked} sem rastreio
-                    {recentSummary.changes.conflicted > 0 && (
-                      <> · {recentSummary.changes.conflicted} em conflito</>
-                    )}
-                  </p>
-                  <p className="work-muted">
-                    Observado em <ObservedTime summary={recentSummary} />
-                  </p>
-                </>
-              ) : (
-                <p className="work-muted">
-                  Abra o projeto para verificar o checkout.
-                </p>
-              )}
-              <button
-                type="button"
-                className="button primary"
-                onClick={() => open(recent)}
-              >
-                Retomar projeto <VisualIcon name="forward" />
-              </button>
-            </>
-          ) : (
-            <p className="work-muted">O último projeto aberto aparece aqui.</p>
-          )}
-        </section>
-
-        <section className="dashboard-panel desk-section">
-          <header className="dashboard-heading">
-            <VisualIcon name="layers" />
-            <h2>Contexto do workspace</h2>
-          </header>
-          <dl className="workspace-facts">
-            <div>
-              <dt>Projetos locais</dt>
-              <dd>{projects.length}</dd>
-            </div>
-            <div>
-              <dt>Projetos lidos</dt>
-              <dd>{readings.length}</dd>
-            </div>
-          </dl>
-          <div className="workspace-health">
-            <span className={"health-signal " + service.state}>
-              <span className="status-dot" aria-hidden="true" />
-              {ready
-                ? "Serviço conectado"
-                : service.state === "loading"
-                  ? "Conectando ao serviço…"
-                  : "Serviço local indisponível"}
-            </span>
-            {service.state === "ready" && (
-              <span>
-                LapLace <code>{service.health.version}</code> · Node.js{" "}
-                <code>{service.health.nodeVersion}</code>
-              </span>
-            )}
-            {service.state === "error" && (
-              <>
-                <span role="alert">{service.message}</span>
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={retryService}
-                >
-                  Reconectar
-                </button>
-              </>
-            )}
-          </div>
-        </section>
-
-        <section className="dashboard-panel desk-section">
-          <header className="dashboard-heading">
-            <VisualIcon name="lab" />
-            <h2>Ferramentas</h2>
-            <span className="badge">Prévia</span>
-          </header>
-          <button
-            className="desk-link"
-            type="button"
-            onClick={() => openLab("agents")}
-          >
-            <span className="dashboard-icon">
-              <VisualIcon name="agent" />
-            </span>
-            <span>
-              <strong>Central de agentes</strong>
-              <small>Sessões, tentativas e revisão</small>
-            </span>
-            <VisualIcon name="chevron" />
-          </button>
-          <button
-            className="desk-link"
-            type="button"
-            onClick={() => openLab("graph")}
-          >
-            <span className="dashboard-icon">
-              <VisualIcon name="graph" />
-            </span>
-            <span>
-              <strong>KGraph</strong>
-              <small>Decisões, fontes e tarefas</small>
-            </span>
-            <VisualIcon name="chevron" />
-          </button>
-        </section>
-      </aside>
-    </div>
-  );
-}
-
-const observedFormat = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeStyle: "medium",
-});
-
-function ObservedTime({ summary }: { summary: GitSummary }) {
-  return (
-    <time dateTime={summary.observedAt}>
-      {observedFormat.format(new Date(summary.observedAt))}
-    </time>
-  );
+function resolveIntelligenceTab(focus?: string): IntelligenceTab | undefined {
+  if (
+    focus === "arena" ||
+    focus === "replay" ||
+    focus === "learning" ||
+    focus === "proactivity"
+  ) {
+    return focus;
+  }
+  return undefined;
 }
 
 export function ProjectView({
@@ -390,10 +78,10 @@ export function ProjectView({
   intelligenceClient,
   onResumeUpdated,
   section,
+  sectionFocus,
   taskProposal,
   onTaskProposal,
   onSection,
-  openLab,
 }: {
   project: ProjectRecord;
   summary: GitObservation | undefined;
@@ -418,114 +106,193 @@ export function ProjectView({
   intelligenceClient: ReturnType<typeof createDesktopClient>["intelligence"];
   onResumeUpdated: () => void;
   section: ProjectSection;
+  sectionFocus?: string;
   taskProposal?: TaskProposal;
   onTaskProposal: (source: TaskProposal["source"], objective: string) => void;
-  onSection: (section: ProjectSection) => void;
-  openLab: (id: PreviewId) => void;
+  onSection: (section: ProjectSection, focus?: string) => void;
 }) {
   const loading = status.state === "loading";
   const overview = section === "overview";
   const observation = resume ? resume.observation.observation : summary;
-  const refreshControl = (overview || status.state !== "ready") && (
-    <button
-      type="button"
-      className="button masthead-refresh"
-      aria-disabled={loading || undefined}
-      onClick={() => {
-        if (!loading) refresh();
-      }}
-    >
-      <VisualIcon name="refresh" /> Atualizar Git
-    </button>
+  const verifiedScope = resume?.scope ?? identity?.scope ?? null;
+  const scopeKey = verifiedScope
+    ? `${verifiedScope.projectId}:${verifiedScope.bindingId}:${verifiedScope.worktreeId}`
+    : null;
+  const [timelineState, setTimelineState] = useState<{
+    scopeKey: string;
+    data: TimelineResult;
+  } | null>(null);
+  const [timelineRequest] = useState(createLatestRequest);
+
+  useEffect(() => () => timelineRequest.invalidate(), [timelineRequest]);
+
+  useEffect(() => {
+    if (!verifiedScope || !scopeKey) {
+      timelineRequest.invalidate();
+      return;
+    }
+    const capturedKey = scopeKey;
+    const targetScope = verifiedScope;
+    void timelineRequest.run(
+      () =>
+        memoryClient.timeline({
+          ...targetScope,
+          knownAt: new Date().toISOString(),
+        }),
+      (data) => setTimelineState({ scopeKey: capturedKey, data }),
+      () => {
+        // Ignore transient timeline errors on passive graph projection.
+      },
+    );
+  }, [
+    memoryClient,
+    resume?.computedAt,
+    scopeKey,
+    section,
+    timelineRequest,
+    verifiedScope,
+  ]);
+
+  const activeTimeline =
+    timelineState && scopeKey && timelineState.scopeKey === scopeKey
+      ? timelineState.data
+      : null;
+
+  const graph = useMemo(
+    () => projectGraph(project, identity, resume, activeTimeline),
+    [project, identity, resume, activeTimeline],
   );
+  const source = graph?.nodes.find((node) => node.kind === "source");
+  const destination = projectDestinations.find((item) => item.id === section)!;
+
+  if (section === "graph" && graph && resume)
+    return (
+      <ProjectGraphView
+        key={sectionFocus ?? "overview"}
+        data={graph}
+        resume={resume}
+        client={decisionClient}
+        initialNode={sectionFocus}
+        navigate={onSection}
+        refresh={refresh}
+      />
+    );
 
   return (
     <>
       <header
-        className={overview ? "project-masthead" : "project-masthead subview"}
+        className={overview ? "checkout-masthead" : "checkout-masthead subview"}
       >
-        <div className="project-identity">
-          {overview && <p className="eyebrow">Retomada do projeto</p>}
-          <h1>{project.name}</h1>
-          <div className="project-identifiers">
-            {observation && (
-              <span className="project-branch-inline">
-                <VisualIcon name="git" />{" "}
-                <code>{branchLabel(observation)}</code>
-              </span>
-            )}
-            <details className="project-path">
-              <summary title={project.root}>
-                <VisualIcon name="folder" />
-                <span className="visually-hidden">Pasta do checkout</span>
+        {overview && (
+          <SpectralField
+            theme={theme}
+            paused={paused}
+            phase={spectralPhase}
+            scene={project.id}
+          />
+        )}
+        <div className="checkout-masthead-body">
+          <div>
+            <p className="eyebrow">
+              <VisualIcon name={overview ? "folder" : destination.icon} />{" "}
+              {overview ? "Checkout local" : project.name}
+            </p>
+            <h1>{overview ? project.name : destination.label}</h1>
+            <div className="checkout-chips">
+              {observation && (
+                <span className="checkout-chip">
+                  <VisualIcon name="git" />
+                  <code>{branchLabel(observation)}</code>
+                </span>
+              )}
+              {overview && observation && (
+                <span className="checkout-observed">
+                  {resume?.observation.state === "fresh"
+                    ? "Leitura Git"
+                    : "Git em cache"}{" "}
+                  · <ObservationTime iso={observation.observedAt} />
+                </span>
+              )}
+              <details className="checkout-path">
+                <summary>
+                  <VisualIcon name="folder" /> Pasta do checkout{" "}
+                  <VisualIcon name="chevron" />
+                </summary>
                 <code>{project.root}</code>
-                <VisualIcon name="chevron" />
-              </summary>
-              <code className="project-path-full">{project.root}</code>
-            </details>
+              </details>
+            </div>
           </div>
+          {(overview || status.state !== "ready") && (
+            <button
+              type="button"
+              className="button checkout-refresh"
+              disabled={loading}
+              onClick={refresh}
+            >
+              <VisualIcon name="refresh" /> Atualizar Git
+            </button>
+          )}
         </div>
-        {overview ? (
-          <div className="project-horizon">
-            <SpectralField
-              theme={theme}
-              paused={paused}
-              phase={spectralPhase}
-              scene={project.id}
-            />
-            {refreshControl}
-          </div>
-        ) : (
-          refreshControl
+        {overview && observation && (
+          <ChangeSummary changes={observation.changes} />
         )}
       </header>
-      {!overview && (
-        <ProjectNavigation section={section} onSection={onSection} />
-      )}
       {loading && (
-        <p className="panel loading inspection-status" role="status">
-          <span aria-hidden="true" /> Consultando o Git…
+        <p className="work-message" role="status">
+          Consultando o checkout…
         </p>
       )}
       {status.state === "error" && (
         <div className="error-banner">
           <strong role="alert">{status.message}</strong>
           {status.canRelocate && (
-            <button className="text-button" onClick={relocate}>
+            <button type="button" className="text-button" onClick={relocate}>
               Relocalizar pasta
             </button>
           )}
         </div>
       )}
-      {section === "tasks" ? (
+      {section === "graph" ? (
+        !loading && (
+          <EmptyState
+            icon="graph"
+            title="Relações indisponíveis neste checkout"
+          >
+            <button type="button" className="text-button" onClick={refresh}>
+              Atualizar leitura do checkout
+            </button>
+          </EmptyState>
+        )
+      ) : section === "tasks" ? (
         <TaskView
           projectId={project.id}
           client={taskClient}
           executionClient={executionClient}
           proposal={taskProposal}
-          openAgents={() => openLab("agents")}
+          openAgents={() => onSection("planner")}
         />
       ) : section === "working" ? (
         <WorkingTreeView
           key={project.root}
           projectId={project.id}
-          cockpitObservation={resume ? resume.observation.observation : summary}
           client={workingClient}
+          cockpitObservation={observation}
         />
       ) : section === "memory" ? (
         <MemoryWorkspaceView
           key={`${project.id}/${project.root}`}
           projectId={project.id}
           projectName={project.name}
-          scope={resume?.scope ?? identity?.scope ?? null}
+          scope={verifiedScope}
           client={memoryClient}
+          onOpenGraph={(nodeId) => onSection("graph", nodeId)}
         />
       ) : section === "planner" ? (
         <PlannerSupervisionView
           key={`${project.id}/${project.root}`}
           projectId={project.id}
           projectName={project.name}
-          scope={resume?.scope ?? identity?.scope ?? null}
+          scope={verifiedScope}
           client={plannerClient}
         />
       ) : section === "intelligence" ? (
@@ -533,15 +300,17 @@ export function ProjectView({
           key={`${project.id}/${project.root}`}
           projectId={project.id}
           projectName={project.name}
-          scope={resume?.scope ?? identity?.scope ?? null}
+          scope={verifiedScope}
           client={intelligenceClient}
+          initialTab={resolveIntelligenceTab(sectionFocus)}
+          onNavigateSection={onSection}
         />
       ) : section === "context" ? (
         <ContextView
           key={`${project.id}/${project.root}`}
           projectId={project.id}
           projectName={project.name}
-          scope={resume?.scope ?? identity?.scope ?? null}
+          scope={verifiedScope}
           client={contextClient}
           codex={codexClient}
           compiler={compilerClient}
@@ -549,12 +318,8 @@ export function ProjectView({
           openMemory={() => onSection("memory")}
         />
       ) : (
-        <>
+        <div className="cockpit-layout">
           <ResumeCockpit
-            navigation={
-              <ProjectNavigation section={section} onSection={onSection} />
-            }
-            key={project.id}
             project={project}
             fallbackSummary={summary}
             identity={identity}
@@ -566,51 +331,119 @@ export function ProjectView({
             decisionClient={decisionClient}
             onResumeUpdated={onResumeUpdated}
             onViewChanges={() => onSection("working")}
+            onViewGraph={
+              graph?.nodes.some((node) => node.kind === "decision")
+                ? () => onSection("graph", "decision")
+                : undefined
+            }
           />
-          {resume && (
-            <div className="project-followup">
+          <aside
+            className="cockpit-aside"
+            aria-label="Fontes, relações e tarefas"
+          >
+            <section className="source-register">
+              <header className="surface-heading">
+                <VisualIcon name="file" />
+                <h2>Fontes e evidências</h2>
+              </header>
+              {source ? (
+                <button
+                  type="button"
+                  className="studio-project-row"
+                  onClick={() => onSection("graph", "source")}
+                >
+                  <span className="artifact-icon" data-kind="source">
+                    <VisualIcon name="file" />
+                  </span>
+                  <span>
+                    <strong>{source.label}</strong>
+                    <small>
+                      {source.target
+                        ? "Prova da decisão"
+                        : "Lacuna na última leitura"}
+                    </small>
+                  </span>
+                  <VisualIcon name="forward" />
+                </button>
+              ) : (
+                <p className="work-muted">
+                  {loading
+                    ? "Lendo a revisão do checkout…"
+                    : "Nenhuma prova vinculada à decisão vigente."}
+                </p>
+              )}
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => onSection("context")}
+              >
+                Abrir contexto e compilador <VisualIcon name="forward" />
+              </button>
+            </section>
+            <section className="source-register">
+              <header className="surface-heading">
+                <VisualIcon name="layers" />
+                <h2>Bancadas operacionais</h2>
+              </header>
+              <button
+                type="button"
+                className="studio-project-row"
+                onClick={() => onSection("memory")}
+              >
+                <span className="artifact-icon" data-kind="decision">
+                  <VisualIcon name="archive" />
+                </span>
+                <span>
+                  <strong>Memória e CAS</strong>
+                  <small>
+                    {activeTimeline
+                      ? `${activeTimeline.claims.length} afirmações · ${activeTimeline.conflicts.length} conflitos`
+                      : "Linha do tempo bitemporal, Inbox e Overlays"}
+                  </small>
+                </span>
+                <VisualIcon name="forward" />
+              </button>
+              <button
+                type="button"
+                className="studio-project-row"
+                onClick={() => onSection("planner")}
+              >
+                <span className="artifact-icon" data-kind="task">
+                  <VisualIcon name="agent" />
+                </span>
+                <span>
+                  <strong>Supervisão e Agentes</strong>
+                  <small>Pre-Flight, worktrees dedicadas e verificadores</small>
+                </span>
+                <VisualIcon name="forward" />
+              </button>
+              <button
+                type="button"
+                className="studio-project-row"
+                onClick={() => onSection("intelligence")}
+              >
+                <span className="artifact-icon" data-kind="git">
+                  <VisualIcon name="split" />
+                </span>
+                <span>
+                  <strong>Inteligência F5</strong>
+                  <small>Arena, Replay V/K, BKM e Proatividade</small>
+                </span>
+                <VisualIcon name="forward" />
+              </button>
+            </section>
+            {graph && (
+              <GraphTeaser data={graph} onOpen={() => onSection("graph")} />
+            )}
+            {resume && (
               <ProjectTaskDigest
                 projectId={project.id}
                 client={taskClient}
                 openTasks={() => onSection("tasks")}
               />
-              <section className="dashboard-panel project-connections">
-                <header className="dashboard-heading">
-                  <VisualIcon name="layers" />
-                  <h2>Contexto e relações</h2>
-                </header>
-                <button
-                  className="desk-link"
-                  type="button"
-                  onClick={() => onSection("context")}
-                >
-                  <span className="dashboard-icon">
-                    <VisualIcon name="archive" />
-                  </span>
-                  <span>
-                    <strong>Fontes do projeto</strong>
-                    <small>Capturas preservadas e índice de busca</small>
-                  </span>
-                  <VisualIcon name="chevron" />
-                </button>
-                <button
-                  className="desk-link"
-                  type="button"
-                  onClick={() => openLab("graph")}
-                >
-                  <span className="dashboard-icon">
-                    <VisualIcon name="graph" />
-                  </span>
-                  <span>
-                    <strong>KGraph · prévia</strong>
-                    <small>Explorar relações no Laboratório</small>
-                  </span>
-                  <VisualIcon name="chevron" />
-                </button>
-              </section>
-            </div>
-          )}
-        </>
+            )}
+          </aside>
+        </div>
       )}
     </>
   );

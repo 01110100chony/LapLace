@@ -1,4 +1,6 @@
+import type { ProjectRecord } from "@laplace/contracts";
 import { themes, type Theme } from "./appearance";
+import type { ProjectSection } from "./navigation";
 import type { ServiceStatus } from "./views";
 import { VisualIcon } from "./VisualIcon";
 
@@ -9,6 +11,8 @@ export function SettingsView({
   changeTheme,
   togglePause,
   openAgents,
+  activeProject,
+  onOpenOperational,
 }: {
   theme: Theme;
   paused: boolean;
@@ -16,6 +20,8 @@ export function SettingsView({
   changeTheme: (theme: Theme) => void;
   togglePause: () => void;
   openAgents: () => void;
+  activeProject?: ProjectRecord;
+  onOpenOperational?: (section: ProjectSection) => void;
 }) {
   return (
     <div className="preferences">
@@ -60,13 +66,25 @@ export function SettingsView({
         <div>
           <h2 id="provider-heading">Agentes</h2>
           <p>
-            A disponibilidade real do Codex é verificada na consulta de cada
-            projeto.
+            A disponibilidade real do Codex é verificada na consulta e na
+            supervisão de cada projeto.
           </p>
         </div>
-        <button type="button" className="button" onClick={openAgents}>
-          Central de agentes · prévia <VisualIcon name="forward" />
-        </button>
+        <div className="work-actions">
+          {activeProject && onOpenOperational && (
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => onOpenOperational("planner")}
+            >
+              Abrir supervisão em {activeProject.name}{" "}
+              <VisualIcon name="forward" />
+            </button>
+          )}
+          <button type="button" className="button" onClick={openAgents}>
+            Central de agentes · prévia <VisualIcon name="forward" />
+          </button>
+        </div>
       </section>
       <section className="settings-row" aria-labelledby="privacy-heading">
         <div>

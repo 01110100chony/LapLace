@@ -6,6 +6,7 @@ import type {
   BkmCategory,
   BkmHypothesisRecord,
   BkmHypothesisState,
+  HeldOutEvalCase,
   IdentityScope,
   PlannerBackendMode,
   ProactiveScheduleListResult,
@@ -16,6 +17,10 @@ import type {
 } from "@laplace/contracts";
 import type { createDesktopClient } from "./ipc";
 import { errorMessage } from "./ipc";
+import { CopyableHash } from "./CopyableHash";
+import { Chronoscope, DivergenceField } from "./instruments/LivingInstruments";
+import type { ProjectSection } from "./navigation";
+import { TextComparison } from "./TextComparison";
 
 type IntelligenceClient = ReturnType<
   typeof createDesktopClient
@@ -26,15 +31,77 @@ function nextClientRequestId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+const suggestionBandLabels: Record<string, string> = {
+  critical: "Crítica",
+  high: "Alta",
+  medium: "Média",
+  low: "Baixa",
+};
+
+const suggestionStatusLabels: Record<string, string> = {
+  active: "Ativa",
+  snoozed: "Adiada",
+  dismissed: "Dispensada",
+  accepted: "Aceita",
+};
+
+function defaultHeldOutJson(scope: IdentityScope, queryAt: string): string {
+  const cases: HeldOutEvalCase[] = [
+    {
+      caseId: "case-heldout-1",
+      query: "token contrato",
+      queryAt,
+      topK: 1,
+      candidates: [
+        {
+          itemId: "cand-baseline",
+          scope,
+          path: "notes/legacy.md",
+          title: "Nota antiga fora do prefixo",
+          text: "token historico antigo",
+          recordedAt: "2026-01-01T00:00:00.000Z",
+          validAt: "2026-01-01T00:00:00.000Z",
+          isCurrent: false,
+          isMandatory: false,
+          isCanonical: false,
+          isSecretOrCanary: false,
+          ftsScore: 5.0,
+          isRelevant: false,
+        },
+        {
+          itemId: "cand-canonical",
+          scope,
+          path: "docs/contrato.md",
+          title: "Contrato vigente token",
+          text: "token contrato canonico vigente",
+          recordedAt: "2026-06-01T00:00:00.000Z",
+          validAt: "2026-06-01T00:00:00.000Z",
+          isCurrent: true,
+          isMandatory: false,
+          isCanonical: true,
+          isSecretOrCanary: false,
+          ftsScore: 4.5,
+          isRelevant: true,
+        },
+      ],
+    },
+  ];
+  return JSON.stringify(cases, null, 2);
+}
+
 export function IntelligenceView({
   projectName,
   scope,
   client,
+  initialTab,
+  onNavigateSection,
 }: {
   projectId: string;
   projectName: string;
   scope: IdentityScope | null;
   client: IntelligenceClient;
+  initialTab?: IntelligenceTab;
+  onNavigateSection?: (section: ProjectSection, focus?: string) => void;
 }) {
   const scopeKey = scope
     ? `${scope.projectId}:${scope.bindingId}:${scope.worktreeId}`
@@ -43,7 +110,7 @@ export function IntelligenceView({
   activeScopeKeyRef.current = scopeKey;
   const generationRef = useRef(0);
 
-  const [tab, setTab] = useState<IntelligenceTab>("arena");
+  const [tab, setTab] = useState<IntelligenceTab>(initialTab ?? "arena");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -109,6 +176,14 @@ export function IntelligenceView({
   const [bkmNote, setBkmNote] = useState("Evidencia local verificada");
   const [bkmTransitionConfirmed, setBkmTransitionConfirmed] = useState(false);
   const [adaptiveConfirmed, setAdaptiveConfirmed] = useState(false);
+  const [evalSplitAt, setEvalSplitAt] = useState(() =>
+    new Date(Date.now() + 60_000).toISOString(),
+  );
+  const [evalCasesJson, setEvalCasesJson] = useState(() =>
+    scope
+      ? defaultHeldOutJson(scope, new Date(Date.now() + 120_000).toISOString())
+      : "[]",
+  );
 
   // Proactivity state (F5-M04)
   const [proactSuggestions, setProactSuggestions] =
@@ -167,6 +242,10 @@ export function IntelligenceView({
   );
 
   useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
     generationRef.current += 1;
     const gen = generationRef.current;
     setSessions([]);
@@ -180,6 +259,12 @@ export function IntelligenceView({
     setProactSchedules(null);
     setError(null);
     setNotice(null);
+    if (scope) {
+      const splitIso = new Date(Date.now() + 60_000).toISOString();
+      const queryIso = new Date(Date.now() + 120_000).toISOString();
+      setEvalSplitAt(splitIso);
+      setEvalCasesJson(defaultHeldOutJson(scope, queryIso));
+    }
 
     if (!scope || !scopeKey) return;
     void refreshAll(scope, scopeKey, gen);
@@ -470,7 +555,10 @@ export function IntelligenceView({
                     <div>
                       <strong>{selectedSession.title}</strong> · status{" "}
                       <code>{selectedSession.status}</code> · base{" "}
-                      <code>{selectedSession.baseDigest.slice(0, 12)}</code>
+                      <CopyableHash
+                        value={selectedSession.baseDigest}
+                        label="Copiar baseDigest"
+                      />
                       {selectedSession.invalidationReason && (
                         <span className="badge warning">
                           {selectedSession.invalidationReason}
@@ -481,6 +569,18 @@ export function IntelligenceView({
                       appliedToLocal: {String(selectedSession.appliedToLocal)}
                     </span>
                   </div>
+
+                  <DivergenceField
+                    revisionLabel={selectedSession.baseDigest.slice(0, 12)}
+                    items={selectedSession.hypotheses.map((h, index) => ({
+                      id: h.hypothesisId,
+                      title: `${h.label} (${h.state})`,
+                      toneIndex: index,
+                      selected:
+                        selectedSession.pairedReview?.winnerHypothesisId ===
+                        h.hypothesisId,
+                    }))}
+                  />
 
                   {selectedSession.status === "created" && (
                     <button
@@ -520,11 +620,28 @@ export function IntelligenceView({
                         </p>
                         <p className="muted">
                           Diff SHA-256:{" "}
-                          <code>
-                            {h.diffDigest?.slice(0, 16) ?? "sem diff"}
-                          </code>{" "}
+                          {h.diffDigest ? (
+                            <CopyableHash
+                              value={h.diffDigest}
+                              length={16}
+                              label="Copiar diffDigest"
+                            />
+                          ) : (
+                            <code>sem diff</code>
+                          )}{" "}
                           ({h.diffFiles.length} arquivo(s))
                         </p>
+                        {h.diffFiles.map((df) => (
+                          <details key={df.path}>
+                            <summary>
+                              <code>{df.action}</code> <code>{df.path}</code>
+                            </summary>
+                            <TextComparison
+                              before={df.beforeText}
+                              after={df.afterText}
+                            />
+                          </details>
+                        ))}
                         <p className="muted">
                           Fontes independentes: {h.sourceRefs.length}
                         </p>
@@ -790,6 +907,36 @@ export function IntelligenceView({
 
           {replayResult && (
             <div className="work-stack">
+              <Chronoscope
+                events={replayResult.versionTimeline.map((pt, idx) => ({
+                  id: `${pt.subjectId}:${idx}`,
+                  label: pt.label,
+                  revision: pt.kind.replace(/_/g, " "),
+                  effectiveAt: pt.at,
+                  recordedAt: pt.at,
+                  effectiveLabel: new Date(pt.at).toLocaleString("pt-BR"),
+                  recordedLabel: pt.subjectId.slice(0, 8),
+                }))}
+                baseId={
+                  replayResult.versionTimeline[0]
+                    ? `${replayResult.versionTimeline[0].subjectId}:0`
+                    : ""
+                }
+                targetId={
+                  replayResult.versionTimeline.length > 0
+                    ? `${replayResult.versionTimeline[replayResult.versionTimeline.length - 1]!.subjectId}:${replayResult.versionTimeline.length - 1}`
+                    : ""
+                }
+                onTarget={(eventId) => {
+                  const idxStr = eventId.split(":").pop();
+                  const idx = Number.parseInt(idxStr ?? "-1", 10);
+                  const pt = replayResult.versionTimeline[idx];
+                  if (pt) {
+                    setPointBKnownAt(pt.at);
+                    setNotice(`Ponto B alinhado com ${pt.label} (${pt.at}).`);
+                  }
+                }}
+              />
               <div className="work-grid">
                 <div className="panel">
                   <h4>Afirmações F3 ({replayResult.claims.length})</h4>
@@ -815,6 +962,35 @@ export function IntelligenceView({
                   </ul>
                 </div>
               </div>
+
+              {(replayResult.relations.length > 0 ||
+                replayResult.conflicts.length > 0) && (
+                <div className="work-grid">
+                  <div className="panel">
+                    <h4>Relações KGRAPH ({replayResult.relations.length})</h4>
+                    <ul>
+                      {replayResult.relations.map((rel) => (
+                        <li key={rel.relationId}>
+                          <code>{rel.kind}</code> ({rel.signalKind}) ·{" "}
+                          {rel.rationale}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="panel">
+                    <h4>
+                      Conflitos bitemporais ({replayResult.conflicts.length})
+                    </h4>
+                    <ul>
+                      {replayResult.conflicts.map((conf, idx) => (
+                        <li key={`${conf.conflictKey}-${idx}`}>
+                          <code>{conf.conflictKey}</code> — {conf.summary}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
 
               <div className="panel">
                 <h4>
@@ -844,8 +1020,11 @@ export function IntelligenceView({
                 <ul>
                   {replayResult.deliveries.map((d) => (
                     <li key={d.manifestDigest}>
-                      <code>{d.manifestDigest.slice(0, 12)}</code> · destino{" "}
-                      <code>{d.destinationId}</code> · política{" "}
+                      <CopyableHash
+                        value={d.manifestDigest}
+                        label="Copiar manifestDigest"
+                      />{" "}
+                      · destino <code>{d.destinationId}</code> · política{" "}
                       <code>{d.policyVersion}</code> ({d.includedCount}{" "}
                       incluídos, {d.omittedCount} omissões){" "}
                       <button
@@ -898,7 +1077,7 @@ export function IntelligenceView({
           )}
 
           {replayDiff && (
-            <div className="panel">
+            <div className="panel work-stack">
               <h4>Diff Temporal (Ponto A ↔ Ponto B)</h4>
               <p className="muted">
                 Claims: +{replayDiff.addedClaims.length} / -
@@ -910,6 +1089,55 @@ export function IntelligenceView({
                 {replayDiff.newGaps.length} · Novas entregas:{" "}
                 {replayDiff.newDeliveries.length}
               </p>
+              {replayDiff.addedClaims.length > 0 && (
+                <div>
+                  <strong>Afirmações adicionadas</strong>
+                  <ul>
+                    {replayDiff.addedClaims.map((c) => (
+                      <li key={c.revision.revisionId}>
+                        +{c.title} (tx#{c.revision.txSeq})
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {replayDiff.removedClaims.length > 0 && (
+                <div>
+                  <strong>Afirmações removidas</strong>
+                  <ul>
+                    {replayDiff.removedClaims.map((c) => (
+                      <li key={c.revision.revisionId}>
+                        -{c.title} (tx#{c.revision.txSeq})
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {replayDiff.changedClaims.length > 0 && (
+                <div>
+                  <strong>Afirmações alteradas</strong>
+                  <ul>
+                    {replayDiff.changedClaims.map((c) => (
+                      <li key={c.claimId}>
+                        <code>{c.claimId.slice(0, 8)}</code> · tx#
+                        {c.before.revision.txSeq} → tx#{c.after.revision.txSeq}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {replayDiff.newGaps.length > 0 && (
+                <div>
+                  <strong>Novas lacunas</strong>
+                  <ul>
+                    {replayDiff.newGaps.map((g) => (
+                      <li key={g.gapId}>
+                        {g.kind}: {g.detail}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -1107,6 +1335,58 @@ export function IntelligenceView({
           {strategyStatus && (
             <div className="panel work-stack">
               <h4>Gate Held-Out F5-M03.A2 &amp; Rollback</h4>
+              <div className="work-stack">
+                <label>
+                  Corte temporal (splitBoundaryAt)
+                  <input
+                    value={evalSplitAt}
+                    onChange={(e) => setEvalSplitAt(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Casos held-out JSON (queryAt &gt;= splitBoundaryAt)
+                  <textarea
+                    rows={4}
+                    value={evalCasesJson}
+                    onChange={(e) => setEvalCasesJson(e.target.value)}
+                  />
+                </label>
+                <div className="work-actions">
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={busy}
+                    onClick={() => {
+                      let heldOutCases: HeldOutEvalCase[];
+                      try {
+                        heldOutCases = JSON.parse(
+                          evalCasesJson,
+                        ) as HeldOutEvalCase[];
+                      } catch (err) {
+                        setError(
+                          `JSON inválido em heldOutCases: ${err instanceof Error ? err.message : String(err)}`,
+                        );
+                        return;
+                      }
+                      void runScoped(async (gen) => {
+                        const evalRun = await client.learning.evaluateAdaptive({
+                          ...activeScope,
+                          requestId: nextClientRequestId("bkm-eval"),
+                          splitBoundaryAt: evalSplitAt.trim(),
+                          heldOutCases,
+                        });
+                        if (!isCurrent(activeKey, gen)) return;
+                        setNotice(
+                          `Avaliação held-out concluída: ${evalRun.decision} (recallGain=${evalRun.recallGain.toFixed(4)}).`,
+                        );
+                        await refreshAll(activeScope, activeKey, gen);
+                      });
+                    }}
+                  >
+                    Executar avaliação held-out
+                  </button>
+                </div>
+              </div>
               <div className="work-actions">
                 <label>
                   <input
@@ -1164,15 +1444,31 @@ export function IntelligenceView({
                 </button>
               </div>
               {strategyStatus.latestEvaluation && (
-                <p className="muted">
-                  Última avaliação:{" "}
-                  <code>{strategyStatus.latestEvaluation.decision}</code> ·
-                  Ganho recall:{" "}
-                  {strategyStatus.latestEvaluation.recallGain.toFixed(4)} ·
-                  Falhas:{" "}
-                  {strategyStatus.latestEvaluation.failedGates.join(", ") ||
-                    "nenhuma"}
-                </p>
+                <div className="work-stack">
+                  <p className="muted">
+                    Última avaliação:{" "}
+                    <code>{strategyStatus.latestEvaluation.decision}</code> ·
+                    Ganho recall:{" "}
+                    {strategyStatus.latestEvaluation.recallGain.toFixed(4)} ·
+                    Falhas:{" "}
+                    {strategyStatus.latestEvaluation.failedGates.join(", ") ||
+                      "nenhuma"}
+                  </p>
+                  {strategyStatus.latestEvaluation.explanations.length > 0 && (
+                    <ul>
+                      {strategyStatus.latestEvaluation.explanations.map(
+                        (ex) => (
+                          <li key={`${ex.caseId}-${ex.itemId}`}>
+                            <code>{ex.caseId}</code> / <code>{ex.itemId}</code>:
+                            base {ex.baselineScore.toFixed(2)} → adaptativo{" "}
+                            {ex.adaptiveScore.toFixed(2)} (
+                            {ex.reasons.join(", ")})
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -1224,16 +1520,28 @@ export function IntelligenceView({
               {proactSuggestions.suggestions.map((s) => (
                 <article key={s.suggestionId} className="panel">
                   <strong>
-                    [{s.priorityBand} · {s.priorityScore}] {s.title}
+                    [{suggestionBandLabels[s.priorityBand] ?? s.priorityBand} ·{" "}
+                    {s.priorityScore}] {s.title}
                   </strong>{" "}
-                  · <code>{s.status}</code> ·{" "}
-                  <span className="badge">autoExecutable: false</span>
+                  · <code>{suggestionStatusLabels[s.status] ?? s.status}</code>{" "}
+                  · <span className="badge">Execução manual assistida</span>
                   <p className="muted">{s.rationale}</p>
                   <p className="muted">
                     Fontes:{" "}
                     {s.sourceRefs.map((r) => `${r.kind}:${r.id}`).join(", ")}
                   </p>
                   <div className="work-actions">
+                    {onNavigateSection && (
+                      <button
+                        type="button"
+                        className="button primary"
+                        onClick={() =>
+                          onNavigateSection(s.proposedAction.targetSection)
+                        }
+                      >
+                        {s.proposedAction.label}
+                      </button>
+                    )}
                     {(
                       [
                         [

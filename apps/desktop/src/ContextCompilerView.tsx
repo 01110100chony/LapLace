@@ -15,6 +15,15 @@ import {
   type SessionGrantRecord,
 } from "@laplace/contracts";
 import { errorMessage, type createDesktopClient } from "./ipc";
+import { CopyableHash } from "./CopyableHash";
+import {
+  BudgetSpectrum,
+  PreFlightAstrolabe,
+} from "./instruments/LivingInstruments";
+
+function nextSessionId() {
+  return `session-${crypto.randomUUID().slice(0, 8)}`;
+}
 
 type CompilerClient = ReturnType<typeof createDesktopClient>["compiler"];
 
@@ -65,11 +74,12 @@ export function ContextCompilerView({
   const [personalPrefKey, setPersonalPrefKey] = useState("");
   const [personalPrefContent, setPersonalPrefContent] = useState("");
 
-  const [sessionId] = useState(
-    () => `session-${Math.random().toString(36).slice(2, 10)}`,
-  );
+  const [sessionId, setSessionId] = useState(nextSessionId);
   const [humanConfirmed, setHumanConfirmed] = useState(false);
   const [unconfinedConfirmed, setUnconfinedConfirmed] = useState(false);
+  const [mcpQuery, setMcpQuery] = useState("decisão");
+  const [mcpOpaqueRef, setMcpOpaqueRef] = useState("");
+  const [handoffJson, setHandoffJson] = useState("");
 
   const [preview, setPreview] = useState<CompiledContextPreview | null>(null);
   const [grants, setGrants] = useState<SessionGrantRecord[]>([]);
@@ -148,11 +158,14 @@ export function ContextCompilerView({
     activeScopeKeyRef.current = scopeKey;
     const nextGen = generationRef.current + 1;
     generationRef.current = nextGen;
+    setSessionId(nextSessionId());
     setPreview(null);
     setGrants([]);
     setSelectedGrantId("");
     setMcpPreview(null);
+    setMcpOpaqueRef("");
     setBundle(null);
+    setHandoffJson("");
     setHandoffEval(null);
     setAudits([]);
     setReviewDrafts({});
@@ -280,8 +293,12 @@ export function ContextCompilerView({
     (item) => item.grantId === selectedGrantId && item.status === "active",
   );
 
-  async function handleMcpSummary() {
+  async function handleMcpCall(method: "summary" | "search" | "read") {
     if (!scope || !activeGrant || busy) return;
+    if (method === "read" && !mcpOpaqueRef.trim()) {
+      setProblem("Informe ou selecione um opaqueRef para leitura via MCP.");
+      return;
+    }
     const capturedScopeKey = scopeKey;
     const capturedGen = generationRef.current;
     setBusy(true);
@@ -294,7 +311,9 @@ export function ContextCompilerView({
         manifestDigest: activeGrant.manifestDigest,
         policyVersion: activeGrant.policyVersion,
         destinationId: activeGrant.destinationId,
-        method: "summary",
+        method,
+        ...(method === "search" ? { query: mcpQuery.trim() || objective } : {}),
+        ...(method === "read" ? { opaqueRef: mcpOpaqueRef.trim() } : {}),
       });
       if (!isCurrentRequest(capturedScopeKey, capturedGen)) return;
       setMcpPreview(response);
@@ -325,6 +344,17 @@ export function ContextCompilerView({
       });
       if (!isCurrentRequest(capturedScopeKey, capturedGen)) return;
       setBundle(exported);
+      setHandoffJson(
+        JSON.stringify(
+          {
+            destinationId: exported.contextPackage.destinationId,
+            contextPackage: exported.contextPackage,
+            ...(exported.handoff ? { handoff: exported.handoff } : {}),
+          },
+          null,
+          2,
+        ),
+      );
     } catch (error) {
       if (!isCurrentRequest(capturedScopeKey, capturedGen)) return;
       setProblem(errorMessage(error));
@@ -334,7 +364,34 @@ export function ContextCompilerView({
   }
 
   async function handleReevaluateHandoff() {
-    if (!scope || !bundle || busy) return;
+    if (!scope || busy) return;
+    let parsed: {
+      destinationId?: string;
+      contextPackage?: ContextPackageBundle["contextPackage"];
+      handoff?: ContextPackageBundle["handoff"];
+    } | null = null;
+    if (handoffJson.trim()) {
+      try {
+        parsed = JSON.parse(handoffJson) as typeof parsed;
+      } catch (parseErr) {
+        setProblem(
+          `JSON inválido no payload de handoff: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`,
+        );
+        return;
+      }
+    } else if (bundle) {
+      parsed = {
+        destinationId: bundle.contextPackage.destinationId,
+        contextPackage: bundle.contextPackage,
+        handoff: bundle.handoff,
+      };
+    }
+    if (!parsed || (!parsed.contextPackage && !parsed.handoff)) {
+      setProblem(
+        "Exporte um pacote ou cole um JSON válido contendo contextPackage e/ou handoff.",
+      );
+      return;
+    }
     const capturedScopeKey = scopeKey;
     const capturedGen = generationRef.current;
     setBusy(true);
@@ -342,10 +399,15 @@ export function ContextCompilerView({
     try {
       const evaluation = await client.handoffImport({
         ...scope,
-        destinationId: bundle.contextPackage.destinationId,
+        destinationId:
+          parsed.destinationId ??
+          parsed.contextPackage?.destinationId ??
+          effectiveDestination,
         humanConfirmed: true,
-        contextPackage: bundle.contextPackage,
-        ...(bundle.handoff ? { handoff: bundle.handoff } : {}),
+        ...(parsed.contextPackage
+          ? { contextPackage: parsed.contextPackage }
+          : {}),
+        ...(parsed.handoff ? { handoff: parsed.handoff } : {}),
       });
       if (!isCurrentRequest(capturedScopeKey, capturedGen)) return;
       setHandoffEval(evaluation);
@@ -629,14 +691,93 @@ export function ContextCompilerView({
           </div>
 
           <p className="observed">
-            Manifesto SHA-256 <code>{preview.manifestDigest}</code> ·{" "}
-            {preview.publicManifest.budget.selectedBytes} /{" "}
+            Manifesto SHA-256{" "}
+            <CopyableHash
+              value={preview.manifestDigest}
+              label="Copiar digest do manifesto"
+            />{" "}
+            · {preview.publicManifest.budget.selectedBytes} /{" "}
             {preview.publicManifest.budget.limitBytes} B (~
             {preview.publicManifest.budget.estimatedTokens} tokens) ·
             Obrigatório: {preview.publicManifest.budget.mandatoryBytes} B
             {preview.publicManifest.budget.exceededByBytes > 0 &&
               ` · Excesso: ${preview.publicManifest.budget.exceededByBytes} B`}
           </p>
+
+          <BudgetSpectrum
+            budget={Math.max(
+              1,
+              Math.ceil(preview.publicManifest.budget.limitBytes / 4),
+            )}
+            usedTokens={preview.publicManifest.budget.estimatedTokens}
+            requestedTokens={Math.max(
+              preview.publicManifest.budget.estimatedTokens,
+              Math.ceil(
+                (preview.publicManifest.budget.selectedBytes +
+                  preview.localOmissions.reduce((sum, o) => sum + o.bytes, 0)) /
+                  4,
+              ),
+            )}
+            omittedCount={preview.localOmissions.length}
+            entries={[
+              ...preview.localItems.map((item) => ({
+                key: item.opaqueRef,
+                kind:
+                  item.tier === "invariant_canonical"
+                    ? "Decisão"
+                    : item.tier === "project_preference"
+                      ? "Código"
+                      : "Documento",
+                tokens: Math.max(1, Math.ceil(item.bytes / 4)),
+                included: true,
+              })),
+              ...preview.localOmissions.map((o, idx) => ({
+                key: `omit-${o.candidateId}-${idx}`,
+                kind:
+                  o.tier === "invariant_canonical"
+                    ? "Decisão"
+                    : o.tier === "project_preference"
+                      ? "Código"
+                      : "Documento",
+                tokens: Math.max(1, Math.ceil(o.bytes / 4)),
+                included: false,
+              })),
+            ]}
+          />
+
+          <PreFlightAstrolabe
+            title="Prontidão de entrega F2"
+            detail={statusLabels[preview.publicManifest.status]}
+            conditions={[
+              {
+                label: "Escopo",
+                value: `${scope.projectId.slice(0, 8)} · worktree verificada`,
+                ok: true,
+              },
+              {
+                label: "Destino",
+                value: preview.destination.deliveryAllowed
+                  ? preview.destination.label
+                  : `${preview.destination.label} (${preview.destination.blockReason ?? "bloqueado"})`,
+                ok: preview.destination.deliveryAllowed,
+              },
+              {
+                label: "Obrigatório",
+                value:
+                  preview.publicManifest.budget.exceededByBytes === 0
+                    ? `${preview.publicManifest.budget.mandatoryBytes} B dentro do limite`
+                    : `Excesso de ${preview.publicManifest.budget.exceededByBytes} B`,
+                ok: preview.publicManifest.budget.exceededByBytes === 0,
+              },
+              {
+                label: "Conflitos",
+                value: preview.publicManifest.recommendationSuspended
+                  ? `${preview.publicManifest.conflicts.filter((c) => c.blocking).length} bloqueante(s)`
+                  : `${preview.publicManifest.conflicts.length} registrado(s)`,
+                ok: !preview.publicManifest.recommendationSuspended,
+              },
+            ]}
+          />
 
           {preview.destination.blockReason && (
             <p className="service-error">
@@ -794,39 +935,86 @@ export function ContextCompilerView({
           </ul>
 
           {activeGrant && (
-            <div className="cockpit-actions">
-              <button
-                type="button"
-                className="button"
-                disabled={busy}
-                onClick={() => void handleMcpSummary()}
-              >
-                Inspecionar via MCP (summary)
-              </button>
-              <button
-                type="button"
-                className="button"
-                disabled={busy}
-                onClick={() => void handleExportPackage()}
-              >
-                Exportar ContextPackage + Handoff
-              </button>
-              <button
-                type="button"
-                className="button primary"
-                disabled={busy}
-                onClick={() => void handleRunAuditedQuery("mcp_stdio")}
-              >
-                Consultar via MCP stdio
-              </button>
-              <button
-                type="button"
-                className="button primary"
-                disabled={busy}
-                onClick={() => void handleRunAuditedQuery("context_package")}
-              >
-                Consultar via ContextPackage
-              </button>
+            <div className="cockpit-form">
+              <div className="cockpit-header-meta">
+                <div className="cockpit-field">
+                  <label htmlFor="f2-mcp-query">Busca MCP (search)</label>
+                  <input
+                    id="f2-mcp-query"
+                    value={mcpQuery}
+                    onChange={(e) => setMcpQuery(e.target.value)}
+                  />
+                </div>
+                <div className="cockpit-field">
+                  <label htmlFor="f2-mcp-ref">Referência opaca (read)</label>
+                  <input
+                    id="f2-mcp-ref"
+                    list="f2-opaque-refs"
+                    placeholder={preview?.localItems[0]?.opaqueRef ?? "ctx-ref"}
+                    value={mcpOpaqueRef}
+                    onChange={(e) => setMcpOpaqueRef(e.target.value)}
+                  />
+                  {preview && preview.localItems.length > 0 && (
+                    <datalist id="f2-opaque-refs">
+                      {preview.localItems.map((item) => (
+                        <option key={item.opaqueRef} value={item.opaqueRef}>
+                          {item.title}
+                        </option>
+                      ))}
+                    </datalist>
+                  )}
+                </div>
+              </div>
+              <div className="cockpit-actions">
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => void handleMcpCall("summary")}
+                >
+                  MCP summary
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => void handleMcpCall("search")}
+                >
+                  MCP search
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => void handleMcpCall("read")}
+                >
+                  MCP read
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => void handleExportPackage()}
+                >
+                  Exportar ContextPackage + Handoff
+                </button>
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={busy}
+                  onClick={() => void handleRunAuditedQuery("mcp_stdio")}
+                >
+                  Consultar via MCP stdio
+                </button>
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={busy}
+                  onClick={() => void handleRunAuditedQuery("context_package")}
+                >
+                  Consultar via ContextPackage
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -834,44 +1022,60 @@ export function ContextCompilerView({
 
       {mcpPreview && (
         <div className="cockpit-evidence-box">
-          <strong>Resposta MCP (summary)</strong>
+          <strong>Resposta MCP ({mcpPreview.method})</strong>
           <pre className="cockpit-excerpt">
             {JSON.stringify(mcpPreview.payload, null, 2)}
           </pre>
         </div>
       )}
 
-      {bundle && (
-        <div className="cockpit-evidence-box">
-          <strong>ContextPackage & Handoff exportados</strong>
+      <div className="cockpit-evidence-box">
+        <strong>
+          Importar &amp; Reavaliar ContextPackage / Handoff (INV-05)
+        </strong>
+        {bundle && (
           <p className="observed">
-            Pacote SHA-256 <code>{bundle.contextPackage.packageDigest}</code> ·{" "}
-            {bundle.contextPackage.items.length} itens
+            Pacote exportado SHA-256{" "}
+            <CopyableHash
+              value={bundle.contextPackage.packageDigest}
+              label="Copiar packageDigest"
+            />{" "}
+            · {bundle.contextPackage.items.length} itens
             {bundle.handoff &&
               ` · Handoff ${bundle.handoff.handoffId.slice(0, 8)} (requiresReevaluation: ${String(bundle.handoff.requiresReevaluation)})`}
           </p>
-          <div className="cockpit-actions">
-            <button
-              type="button"
-              className="button"
-              disabled={busy}
-              onClick={() => void handleReevaluateHandoff()}
-            >
-              Reavaliar Handoff no escopo
-            </button>
-          </div>
-          {handoffEval && (
-            <p className="observed">
-              Avaliação: <code>{handoffEval.evaluation}</code> ·{" "}
-              {handoffEval.reason} (
-              <code>
-                requiresNewGrant={String(handoffEval.requiresNewGrant)}
-              </code>
-              )
-            </p>
-          )}
+        )}
+        <div className="cockpit-field">
+          <label htmlFor="f2-handoff-json">
+            Payload JSON de ContextPackage / Handoff
+          </label>
+          <textarea
+            id="f2-handoff-json"
+            rows={4}
+            placeholder="Exporte um pacote acima ou cole o JSON de um pacote externo para reavaliar no escopo atual."
+            value={handoffJson}
+            onChange={(e) => setHandoffJson(e.target.value)}
+          />
         </div>
-      )}
+        <div className="cockpit-actions">
+          <button
+            type="button"
+            className="button"
+            disabled={busy || (!bundle && !handoffJson.trim())}
+            onClick={() => void handleReevaluateHandoff()}
+          >
+            Reavaliar Handoff / Pacote no escopo
+          </button>
+        </div>
+        {handoffEval && (
+          <p className="observed">
+            Avaliação: <code>{handoffEval.evaluation}</code> ·{" "}
+            {handoffEval.reason} (
+            <code>requiresNewGrant={String(handoffEval.requiresNewGrant)}</code>
+            )
+          </p>
+        )}
+      </div>
 
       {audits.length > 0 && (
         <div className="cockpit-evidence-box">
@@ -903,7 +1107,11 @@ export function ContextCompilerView({
                     </span>
                   </div>
                   <p className="observed">
-                    Entregue: <code>{audit.delivered.digest.slice(0, 12)}</code>{" "}
+                    Entregue:{" "}
+                    <CopyableHash
+                      value={audit.delivered.digest}
+                      label="Copiar digest entregue"
+                    />{" "}
                     · {audit.delivered.bytes} B · refs:{" "}
                     {audit.delivered.opaqueRefs.join(", ") || "nenhuma"}
                   </p>

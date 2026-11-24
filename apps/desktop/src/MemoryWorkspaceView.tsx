@@ -12,11 +12,17 @@ import type {
   MemoryVisibility,
   OverlayReconstructResult,
   OverlayVerifyResult,
+  PinVerifyResult,
   PurgeJobRecord,
   RelationKind,
   TimelineResult,
   TimelineSignalKind,
 } from "@laplace/contracts";
+import { CopyableHash } from "./CopyableHash";
+import {
+  ConflictComparison,
+  RevisionStrata,
+} from "./instruments/LivingInstruments";
 import { errorMessage, type createDesktopClient } from "./ipc";
 import { EmptyState, WorkDisclosure, WorkHeading } from "./WorkView";
 
@@ -41,11 +47,13 @@ export function MemoryWorkspaceView({
   projectName,
   scope,
   client,
+  onOpenGraph,
 }: {
   projectId: string;
   projectName: string;
   scope: IdentityScope | null;
   client: MemoryClient;
+  onOpenGraph?: (focusNodeId?: string) => void;
 }) {
   const scopeKey = scope
     ? `${projectId}:${scope.projectId}:${scope.bindingId}:${scope.worktreeId}`
@@ -94,6 +102,11 @@ export function MemoryWorkspaceView({
     usedBytes: number;
     items: CasPinRecord[];
   } | null>(null);
+  const [pinVerifyResult, setPinVerifyResult] =
+    useState<PinVerifyResult | null>(null);
+  const [selectedRevisionId, setSelectedRevisionId] = useState<string>("");
+  const [inboxConfirmed, setInboxConfirmed] = useState(false);
+  const [pinDestructiveConfirmed, setPinDestructiveConfirmed] = useState(false);
   const [gcReport, setGcReport] = useState<GcReport | null>(null);
   const [purgeJob, setPurgeJob] = useState<PurgeJobRecord | null>(null);
   const [purgeReason, setPurgeReason] = useState(
@@ -137,6 +150,10 @@ export function MemoryWorkspaceView({
     setInboxItems([]);
     setOverlays([]);
     setLastClaim(null);
+    setSelectedRevisionId("");
+    setPinVerifyResult(null);
+    setInboxConfirmed(false);
+    setPinDestructiveConfirmed(false);
     setGcReport(null);
     setPurgeJob(null);
     setExportPreview(null);
@@ -219,8 +236,8 @@ export function MemoryWorkspaceView({
       <section className="investigation-surface" aria-label="Memória F3">
         <WorkHeading
           id="f3-memory-heading"
-          title="Memória durável, CAS & Dirty Overlays (F3)"
-          description={`Projeto ${projectName}`}
+          icon="archive"
+          title={`Memória durável, CAS & Overlays · ${projectName}`}
         />
         <EmptyState icon="archive" title="Identidade de checkout pendente">
           Confirme o vínculo do checkout na aba Retomada antes de registrar
@@ -237,8 +254,8 @@ export function MemoryWorkspaceView({
     >
       <WorkHeading
         id="f3-memory-heading"
+        icon="archive"
         title="Memória durável, CAS & Dirty Overlays (F3)"
-        description={`Escopo ${scope.projectId.slice(0, 8)} · worktree ${scope.worktreeId.slice(0, 8)}`}
         actions={
           <button
             type="button"
@@ -337,15 +354,58 @@ export function MemoryWorkspaceView({
             </div>
 
             {timeline && timeline.conflicts.length > 0 && (
-              <div className="error-banner" role="status">
-                <strong>Conflitos materiais no recorte K/V:</strong>
-                <ul className="work-list">
-                  {timeline.conflicts.map((conflict, idx) => (
-                    <li key={`${conflict.conflictKey}-${idx}`}>
-                      <code>{conflict.conflictKey}</code> — {conflict.summary}
-                    </li>
-                  ))}
-                </ul>
+              <div className="cockpit-stack">
+                {timeline.conflicts.map((conflict, idx) => {
+                  const leftEntry = timeline.claims.find(
+                    (c) => c.revision.revisionId === conflict.revisionIds[0],
+                  );
+                  const rightEntry = timeline.claims.find(
+                    (c) => c.revision.revisionId === conflict.revisionIds[1],
+                  );
+                  return (
+                    <ConflictComparison
+                      key={`${conflict.conflictKey}-${idx}`}
+                      title={`Conflito · ${conflict.conflictKey}`}
+                      detail={conflict.summary}
+                      leftTitle={
+                        leftEntry
+                          ? `${leftEntry.title} (tx#${leftEntry.revision.txSeq})`
+                          : (conflict.revisionIds[0] ?? "Revisão A")
+                      }
+                      leftBody={
+                        leftEntry
+                          ? leftEntry.revision.content
+                          : "Revisão fora do recorte atual V/K."
+                      }
+                      leftFooter={
+                        leftEntry && (
+                          <small>
+                            {leftEntry.revision.authority} ·{" "}
+                            {leftEntry.revision.visibility}
+                          </small>
+                        )
+                      }
+                      rightTitle={
+                        rightEntry
+                          ? `${rightEntry.title} (tx#${rightEntry.revision.txSeq})`
+                          : (conflict.revisionIds[1] ?? "Revisão B")
+                      }
+                      rightBody={
+                        rightEntry
+                          ? rightEntry.revision.content
+                          : "Revisão fora do recorte atual V/K."
+                      }
+                      rightFooter={
+                        rightEntry && (
+                          <small>
+                            {rightEntry.revision.authority} ·{" "}
+                            {rightEntry.revision.visibility}
+                          </small>
+                        )
+                      }
+                    />
+                  );
+                })}
               </div>
             )}
 
@@ -355,7 +415,11 @@ export function MemoryWorkspaceView({
                   <li className="work-list-row" key={entry.revision.revisionId}>
                     <div>
                       <strong>{entry.title}</strong>{" "}
-                      <code>{entry.claimId.slice(0, 8)}</code>
+                      <CopyableHash
+                        value={entry.claimId}
+                        length={8}
+                        label="Copiar claimId"
+                      />
                       <p>{entry.revision.content}</p>
                       <small>
                         V:[{entry.revision.validFrom},{" "}
@@ -364,6 +428,19 @@ export function MemoryWorkspaceView({
                         {entry.revision.knownTo ?? "∞"}) · autor:{" "}
                         {entry.revision.author}
                       </small>
+                      {onOpenGraph && (
+                        <div>
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={() =>
+                              onOpenGraph(`claim:${entry.claimId}`)
+                            }
+                          >
+                            Localizar no KGraph
+                          </button>
+                        </div>
+                      )}
                     </div>
                     <div className="cockpit-badges">
                       <span
@@ -390,6 +467,30 @@ export function MemoryWorkspaceView({
               <p className="empty">
                 Nenhuma afirmação visível neste instante bitemporal.
               </p>
+            )}
+
+            {timeline && timeline.edges.length > 0 && (
+              <div className="cockpit-evidence-box">
+                <h4>Relações KGRAPH visíveis ({timeline.edges.length})</h4>
+                <ul className="work-list">
+                  {timeline.edges.map((edge) => (
+                    <li className="work-list-row" key={edge.relationId}>
+                      <div>
+                        <span
+                          className={`badge ${signalBadgeClass[edge.signalKind]}`}
+                        >
+                          {signalLabels[edge.signalKind]}
+                        </span>{" "}
+                        <code>{edge.kind}</code> ·{" "}
+                        <code>{edge.fromId.slice(0, 8)}</code> →{" "}
+                        <code>{edge.toId.slice(0, 8)}</code>
+                        <p>{edge.rationale}</p>
+                      </div>
+                      <small>{edge.knownAt}</small>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             {timeline && timeline.signals.length > 0 && (
@@ -481,77 +582,120 @@ export function MemoryWorkspaceView({
             </form>
 
             {inboxItems.length > 0 && (
-              <ul className="work-list">
-                {inboxItems.map((item) => (
-                  <li className="work-list-row" key={item.proposalId}>
-                    <div>
-                      <strong>{item.title}</strong>{" "}
-                      <span className="badge">{item.status}</span>{" "}
-                      <span className="badge">dup ×{item.duplicateCount}</span>
-                      <p>{item.content}</p>
-                      <small>Origens: {item.origins.join(", ")}</small>
-                    </div>
-                    {item.status === "pending" && (
-                      <div className="cockpit-actions">
-                        <button
-                          type="button"
-                          className="button primary"
-                          disabled={busy}
-                          onClick={() =>
-                            void runScoped(async (s) => {
-                              await client.inboxReview({
-                                ...s,
-                                proposalId: item.proposalId,
-                                decision: "approve",
-                                reviewer: "Autor Local",
-                                note: "Aprovado pelo cockpit F3.",
-                                promoteCanonical: true,
-                                humanConfirmed: true,
-                              });
-                              await refreshAll(
-                                s,
-                                scopeKeyRef.current,
-                                generationRef.current,
-                                knownAt,
-                              );
-                            })
-                          }
-                        >
-                          Promover (humano)
-                        </button>
-                        <button
-                          type="button"
-                          className="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void runScoped(async (s) => {
-                              await client.inboxReview({
-                                ...s,
-                                proposalId: item.proposalId,
-                                decision: "reject",
-                                reviewer: "Autor Local",
-                                note: "Rejeitado pelo cockpit F3.",
-                                humanConfirmed: true,
-                              });
-                              await refreshAll(
-                                s,
-                                scopeKeyRef.current,
-                                generationRef.current,
-                                knownAt,
-                              );
-                            })
-                          }
-                        >
-                          Rejeitar
-                        </button>
+              <>
+                <label className="cockpit-check">
+                  <input
+                    type="checkbox"
+                    checked={inboxConfirmed}
+                    onChange={(e) => setInboxConfirmed(e.target.checked)}
+                  />
+                  Confirmo decisão humana explícita (promover/rejeitar) na Caixa
+                  de Entrada
+                </label>
+                <ul className="work-list">
+                  {inboxItems.map((item) => (
+                    <li className="work-list-row" key={item.proposalId}>
+                      <div>
+                        <strong>{item.title}</strong>{" "}
+                        <span className="badge">{item.status}</span>{" "}
+                        <span className="badge">
+                          dup ×{item.duplicateCount}
+                        </span>
+                        <p>{item.content}</p>
+                        <small>Origens: {item.origins.join(", ")}</small>
                       </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                      {item.status === "pending" && (
+                        <div className="cockpit-actions">
+                          <button
+                            type="button"
+                            className="button primary"
+                            disabled={busy || !inboxConfirmed}
+                            onClick={() =>
+                              void runScoped(async (s) => {
+                                await client.inboxReview({
+                                  ...s,
+                                  proposalId: item.proposalId,
+                                  decision: "approve",
+                                  reviewer: "Autor Local",
+                                  note: "Aprovado pelo cockpit F3.",
+                                  promoteCanonical: true,
+                                  humanConfirmed: inboxConfirmed,
+                                });
+                                setInboxConfirmed(false);
+                                await refreshAll(
+                                  s,
+                                  scopeKeyRef.current,
+                                  generationRef.current,
+                                  knownAt,
+                                );
+                              })
+                            }
+                          >
+                            Promover (humano)
+                          </button>
+                          <button
+                            type="button"
+                            className="button"
+                            disabled={busy || !inboxConfirmed}
+                            onClick={() =>
+                              void runScoped(async (s) => {
+                                await client.inboxReview({
+                                  ...s,
+                                  proposalId: item.proposalId,
+                                  decision: "reject",
+                                  reviewer: "Autor Local",
+                                  note: "Rejeitado pelo cockpit F3.",
+                                  humanConfirmed: inboxConfirmed,
+                                });
+                                setInboxConfirmed(false);
+                                await refreshAll(
+                                  s,
+                                  scopeKeyRef.current,
+                                  generationRef.current,
+                                  knownAt,
+                                );
+                              })
+                            }
+                          >
+                            Rejeitar
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
 
             <div className="cockpit-form">
+              {timeline && timeline.claims.length > 0 && (
+                <div className="cockpit-field">
+                  <label htmlFor="f3-exp-claim">
+                    Carregar afirmação existente (opcional)
+                  </label>
+                  <select
+                    id="f3-exp-claim"
+                    defaultValue=""
+                    onChange={(e) => {
+                      const chosen = timeline.claims.find(
+                        (c) => c.claimId === e.target.value,
+                      );
+                      if (chosen) {
+                        setExportContent(chosen.revision.content);
+                        setExportVisibility(chosen.revision.visibility);
+                        setExportPreview(null);
+                      }
+                    }}
+                  >
+                    <option value="">Selecionar afirmação da timeline…</option>
+                    {timeline.claims.map((c) => (
+                      <option key={c.claimId} value={c.claimId}>
+                        {c.title} ({c.revision.visibility})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
                   <label htmlFor="f3-exp-dest">Destino</label>
@@ -685,11 +829,31 @@ export function MemoryWorkspaceView({
                   >
                     {exportPreview.reason}
                   </span>{" "}
-                  <code>digest:{exportPreview.bundleDigest.slice(0, 12)}</code>
+                  <CopyableHash
+                    value={exportPreview.bundleDigest}
+                    label="Copiar bundleDigest"
+                  />
+                  {exportPreview.findings.length > 0 && (
+                    <ul className="work-list">
+                      {exportPreview.findings.map((finding, idx) => (
+                        <li key={`${finding.itemId}-${finding.pattern}-${idx}`}>
+                          <span className="badge error">
+                            {finding.severity}
+                          </span>{" "}
+                          <code>{finding.pattern}</code> em{" "}
+                          <code>{finding.itemId}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {exportAudit && (
                     <p>
                       Auditado em {exportAudit.executedAt} ·{" "}
-                      <code>{exportAudit.exportId.slice(0, 8)}</code>
+                      <CopyableHash
+                        value={exportAudit.exportId}
+                        length={8}
+                        label="Copiar exportId"
+                      />
                     </p>
                   )}
                 </div>
@@ -809,10 +973,31 @@ export function MemoryWorkspaceView({
             </form>
 
             {lastClaim && (
-              <p className="context-muted">
-                Última afirmação: <code>{lastClaim.claimId}</code> (
-                {lastClaim.activeCount} segmentos ativos)
-              </p>
+              <div className="cockpit-stack">
+                <p className="context-muted">
+                  Última afirmação:{" "}
+                  <CopyableHash
+                    value={lastClaim.claimId}
+                    length={8}
+                    label="Copiar claimId"
+                  />{" "}
+                  ({lastClaim.activeCount} segmentos ativos)
+                </p>
+                {lastClaim.revisions.length > 0 && (
+                  <RevisionStrata
+                    title={`Estratigrafia · ${lastClaim.title}`}
+                    revisions={lastClaim.revisions.map((rev) => ({
+                      key: rev.revisionId,
+                      indexLabel: `tx#${rev.txSeq}`,
+                      description: `${rev.content.slice(0, 48)}${rev.content.length > 48 ? "…" : ""}`,
+                    }))}
+                    selectedKey={
+                      selectedRevisionId || lastClaim.revisions[0]!.revisionId
+                    }
+                    onSelect={setSelectedRevisionId}
+                  />
+                )}
+              </div>
             )}
 
             <form
@@ -1034,13 +1219,14 @@ export function MemoryWorkspaceView({
                 <button
                   type="button"
                   className="button"
-                  disabled={busy}
+                  disabled={busy || !pinDestructiveConfirmed}
                   onClick={() =>
                     void runScoped(async (s) => {
                       const report = await client.gcRun({
                         ...s,
-                        humanConfirmed: true,
+                        humanConfirmed: pinDestructiveConfirmed,
                       });
+                      setPinDestructiveConfirmed(false);
                       setGcReport(report);
                       await refreshAll(
                         s,
@@ -1054,6 +1240,15 @@ export function MemoryWorkspaceView({
                   Executar GC protegido
                 </button>
               </div>
+              <label className="cockpit-check">
+                <input
+                  type="checkbox"
+                  checked={pinDestructiveConfirmed}
+                  onChange={(e) => setPinDestructiveConfirmed(e.target.checked)}
+                />
+                Confirmo operações destrutivas em CAS (GC / liberar pin /
+                expurgar)
+              </label>
             </form>
 
             {gcReport && (
@@ -1063,13 +1258,47 @@ export function MemoryWorkspaceView({
               </p>
             )}
 
+            {pinVerifyResult && (
+              <div className="cockpit-evidence-box">
+                <span
+                  className={`badge ${
+                    pinVerifyResult.state === "verified" ? "verified" : "error"
+                  }`}
+                >
+                  Verificação CAS: {pinVerifyResult.state}
+                </span>{" "}
+                {pinVerifyResult.digest && (
+                  <CopyableHash
+                    value={pinVerifyResult.digest}
+                    label="Copiar digest CAS"
+                  />
+                )}
+                <small>
+                  {" "}
+                  · {pinVerifyResult.bytes ?? 0} B
+                  {pinVerifyResult.gapReason
+                    ? ` · lacuna: ${pinVerifyResult.gapReason}`
+                    : ""}
+                </small>
+                {pinVerifyResult.textPreview && (
+                  <pre className="cockpit-excerpt">
+                    {pinVerifyResult.textPreview}
+                  </pre>
+                )}
+              </div>
+            )}
+
             {pinsData && pinsData.items.length > 0 && (
               <ul className="work-list">
                 {pinsData.items.map((pin) => (
                   <li className="work-list-row" key={pin.pinId}>
                     <div>
                       <strong>{pin.label}</strong>{" "}
-                      <code>{pin.pinId.slice(0, 8)}</code>
+                      <CopyableHash
+                        value={pin.pinId}
+                        length={8}
+                        label="Copiar pinId"
+                      />
                       <small>
                         {" "}
                         · {pin.bytes} B · {pin.status}
@@ -1082,7 +1311,11 @@ export function MemoryWorkspaceView({
                         disabled={busy}
                         onClick={() =>
                           void runScoped(async (s) => {
-                            await client.pinVerify({ ...s, pinId: pin.pinId });
+                            const verified = await client.pinVerify({
+                              ...s,
+                              pinId: pin.pinId,
+                            });
+                            setPinVerifyResult(verified);
                             await refreshAll(
                               s,
                               scopeKeyRef.current,
@@ -1097,14 +1330,15 @@ export function MemoryWorkspaceView({
                       <button
                         type="button"
                         className="text-button"
-                        disabled={busy}
+                        disabled={busy || !pinDestructiveConfirmed}
                         onClick={() =>
                           void runScoped(async (s) => {
                             await client.pinRelease({
                               ...s,
                               pinId: pin.pinId,
-                              humanConfirmed: true,
+                              humanConfirmed: pinDestructiveConfirmed,
                             });
+                            setPinDestructiveConfirmed(false);
                             await refreshAll(
                               s,
                               scopeKeyRef.current,
@@ -1119,7 +1353,7 @@ export function MemoryWorkspaceView({
                       <button
                         type="button"
                         className="text-button"
-                        disabled={busy}
+                        disabled={busy || !pinDestructiveConfirmed}
                         onClick={() =>
                           void runScoped(async (s) => {
                             const job = await client.purgeStart({
@@ -1127,9 +1361,10 @@ export function MemoryWorkspaceView({
                               targetKind: "pin",
                               targetId: pin.pinId,
                               reason: purgeReason,
-                              humanConfirmed: true,
+                              humanConfirmed: pinDestructiveConfirmed,
                               maxSteps: 1,
                             });
+                            setPinDestructiveConfirmed(false);
                             setPurgeJob(job);
                             await refreshAll(
                               s,

@@ -1,7 +1,7 @@
 import type { PreviewId } from "../navigation";
 
 export const fixtureName = "Atlas · documentação técnica";
-export type Scenario = "ready" | "empty" | "error" | "unavailable";
+export type Scenario = "ready" | "medium" | "empty" | "error" | "unavailable";
 export type PreviewState =
   | { kind: "loading" }
   | { kind: "ready" }
@@ -13,7 +13,8 @@ export function readFixture(
   experience: PreviewId,
   scenario: Scenario,
 ): PreviewState {
-  if (scenario === "ready") return { kind: "ready" };
+  if (scenario === "ready" || (experience === "graph" && scenario === "medium"))
+    return { kind: "ready" };
   if (scenario === "empty") return { kind: "empty" };
   if (scenario === "error")
     return {
@@ -134,69 +135,6 @@ export const memoryRecords: readonly MemoryRecord[] = [
   },
 ];
 
-export type GraphKind = "Decisão" | "Fonte" | "Tarefa";
-export type GraphNode = {
-  id: string;
-  type: GraphKind;
-  name: string;
-  x: number;
-  y: number;
-  evidence: string;
-};
-export const graphNodes: readonly GraphNode[] = [
-  {
-    id: "n1",
-    type: "Decisão",
-    name: "Prova de continuidade",
-    x: 318,
-    y: 143,
-    evidence: "s3",
-  },
-  {
-    id: "n2",
-    type: "Fonte",
-    name: "Roteiro de retomada",
-    x: 102,
-    y: 66,
-    evidence: "s1",
-  },
-  {
-    id: "n3",
-    type: "Tarefa",
-    name: "Revisar a prova",
-    x: 527,
-    y: 72,
-    evidence: "s4",
-  },
-  {
-    id: "n4",
-    type: "Fonte",
-    name: "Relatório local",
-    x: 501,
-    y: 223,
-    evidence: "s2",
-  },
-  {
-    id: "n5",
-    type: "Tarefa",
-    name: "Checar alterações",
-    x: 110,
-    y: 222,
-    evidence: "s2",
-  },
-];
-export const graphEdges: readonly {
-  from: string;
-  to: string;
-  relation: string;
-}[] = [
-  { from: "n2", to: "n1", relation: "fundamenta" },
-  { from: "n1", to: "n3", relation: "orienta" },
-  { from: "n4", to: "n3", relation: "evidencia" },
-  { from: "n4", to: "n5", relation: "é inspecionado por" },
-  { from: "n5", to: "n1", relation: "verifica" },
-];
-
 export const sessions = [
   {
     id: "a17",
@@ -250,6 +188,7 @@ export const proposals = [
     title: "Priorizar sempre o arquivo vivo",
     source: "s2",
     conflict: "Conflita com a decisão vigente sobre fontes preservadas.",
+    conflictsWith: "m1",
     text: "Preferir a leitura da árvore atual para revisar cada nota.",
   },
   {
@@ -279,29 +218,6 @@ export const plannerSteps = [
     name: "Preparar revisão das alterações",
     condition: "Roteiro e fonte preservada selecionados",
     risk: "Revisão necessária",
-  },
-] as const;
-
-export const preflightChecks = [
-  {
-    id: "c1",
-    label: "Checkout identificado",
-    evidence: "Raiz e revisão conferidas no cenário.",
-  },
-  {
-    id: "c2",
-    label: "Fontes selecionadas",
-    evidence: "Roteiro e decisão disponíveis na fixture.",
-  },
-  {
-    id: "c3",
-    label: "Risco revisado",
-    evidence: "A comparação é apenas uma leitura.",
-  },
-  {
-    id: "c4",
-    label: "Destino revisado",
-    evidence: "O pacote demonstrativo fica nesta tela.",
   },
 ] as const;
 
@@ -338,6 +254,8 @@ export const replayEvents = [
     label: "Captura inicial",
     effective: "19 nov · 10:10",
     recorded: "19 nov · 10:14",
+    effectiveAt: "2026-11-19T10:10:00-03:00",
+    recordedAt: "2026-11-19T10:14:00-03:00",
     revision: "0f71bd0",
     content: "Política de continuidade\nConferir o roteiro antes de editar.\n",
   },
@@ -346,6 +264,8 @@ export const replayEvents = [
     label: "Prova vinculada",
     effective: "20 nov · 09:30",
     recorded: "20 nov · 09:42",
+    effectiveAt: "2026-11-20T09:30:00-03:00",
+    recordedAt: "2026-11-20T09:42:00-03:00",
     revision: "bf194dd",
     content:
       "Política de continuidade\nConferir o roteiro antes de editar.\nPreservar a fonte usada na decisão.\n",
@@ -355,6 +275,8 @@ export const replayEvents = [
     label: "Decisão revisada",
     effective: "22 nov · 13:11",
     recorded: "22 nov · 14:40",
+    effectiveAt: "2026-11-22T13:11:00-03:00",
+    recordedAt: "2026-11-22T14:40:00-03:00",
     revision: "dc62a51",
     content:
       "Política de continuidade\nConferir o roteiro e a origem da captura antes de editar.\nPreservar a fonte e o instante usados na decisão.\n",

@@ -2,8 +2,9 @@ import type { IconName } from "./VisualIcon";
 
 export const projectDestinations = [
   { id: "overview", label: "Retomada", icon: "overview" },
-  { id: "context", label: "Contexto", icon: "archive" },
+  { id: "context", label: "Contexto", icon: "layers" },
   { id: "memory", label: "Memória", icon: "archive" },
+  { id: "graph", label: "KGraph", icon: "graph" },
   { id: "tasks", label: "Tarefas", icon: "tasks" },
   { id: "planner", label: "Supervisão", icon: "agent" },
   { id: "intelligence", label: "Inteligência", icon: "split" },
@@ -89,4 +90,4 @@ export type Route =
   | { kind: "workspace" }
   | { kind: "project" }
   | { kind: "settings" }
-  | { kind: "lab"; preview?: PreviewId };
+  | { kind: "lab"; preview?: PreviewId; focus?: string };

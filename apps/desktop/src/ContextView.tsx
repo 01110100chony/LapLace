@@ -15,6 +15,7 @@ import { createLatestRequest } from "./workspace";
 import { CodexQueryView } from "./CodexQueryView";
 import { ContextCompilerView } from "./ContextCompilerView";
 import { ContextSearchView } from "./ContextSearchView";
+import { CopyableHash } from "./CopyableHash";
 import { omissionLabels } from "./contextLabels";
 import { EmptyState, WorkDisclosure, WorkHeading } from "./WorkView";
 import { VisualIcon } from "./VisualIcon";
@@ -95,7 +96,11 @@ function SnapshotDetail({
         <div>
           <dt>HEAD observado</dt>
           <dd>
-            {snapshot.head ? <code>{snapshot.head}</code> : "Sem commits"}
+            {snapshot.head ? (
+              <CopyableHash value={snapshot.head} label="Copiar HEAD" />
+            ) : (
+              "Sem commits"
+            )}
           </dd>
         </div>
         <div>
@@ -107,7 +112,10 @@ function SnapshotDetail({
         <div>
           <dt>SHA-256 do manifesto</dt>
           <dd>
-            <code>{snapshot.digest}</code>
+            <CopyableHash
+              value={snapshot.digest}
+              label="Copiar digest do manifesto"
+            />
           </dd>
         </div>
       </dl>
@@ -305,8 +313,8 @@ export function ContextView({
     >
       <WorkHeading
         id="context-heading"
+        icon="layers"
         title="Contexto"
-        description="Pesquise nas capturas e confira a origem das evidências."
         actions={
           <button
             className="button"
@@ -689,7 +697,7 @@ export function ContextView({
             />
           </WorkDisclosure>
           <button type="button" className="desk-link" onClick={openMemory}>
-            <VisualIcon name="archive" /> Memória · prévia{" "}
+            <VisualIcon name="archive" /> Abrir memória do projeto{" "}
             <VisualIcon name="chevron" />
           </button>
         </aside>

@@ -18,6 +18,13 @@ import type {
 } from "@laplace/contracts";
 import type { createDesktopClient } from "./ipc";
 import { errorMessage } from "./ipc";
+import { CopyableHash } from "./CopyableHash";
+import {
+  AgentObservatory,
+  GitTopology,
+  PreFlightAstrolabe,
+} from "./instruments/LivingInstruments";
+import { TextComparison } from "./TextComparison";
 
 type PlannerClient = ReturnType<typeof createDesktopClient>["planner"];
 
@@ -70,9 +77,11 @@ export function PlannerSupervisionView({
   const [sessionGrantId, setSessionGrantId] = useState("");
 
   // Review / Apply controls (distinct human confirmations)
+  const [grantConfirmed, setGrantConfirmed] = useState(false);
   const [reviewer, setReviewer] = useState("operador");
   const [reviewNote, setReviewNote] = useState("");
   const [applyConfirmed, setApplyConfirmed] = useState(false);
+  const [targetExecutionId, setTargetExecutionId] = useState("");
 
   // Verifier form state
   const [verId, setVerId] = useState("verif-local");
@@ -145,7 +154,9 @@ export function PlannerSupervisionView({
     setDiffView(null);
     setVerifiers([]);
     setVerifierRuns([]);
+    setGrantConfirmed(false);
     setApplyConfirmed(false);
+    setTargetExecutionId("");
 
     if (scope && scopeKey) {
       void refreshAll(scope, scopeKey, currentGen);
@@ -240,6 +251,7 @@ export function PlannerSupervisionView({
   }
 
   async function handleIssueGrant(plan: GitPlanRecord, gen: number) {
+    if (!grantConfirmed) return;
     const effects: OperationEffect[] = [
       "create_worktree",
       "write_worktree",
@@ -253,9 +265,10 @@ export function PlannerSupervisionView({
       expectedBaseDigest: plan.baseDigest,
       backendMode: plan.backendMode,
       allowedEffects: effects,
-      humanConfirmed: true,
+      humanConfirmed: grantConfirmed,
     });
     if (!isCurrent(activeKey, gen)) return;
+    setGrantConfirmed(false);
     setNotice("OperationGrant emitido com confirmação humana.");
     await refreshAll(activeScope, activeKey, gen);
   }
@@ -515,14 +528,97 @@ export function PlannerSupervisionView({
           </button>
         </form>
 
+        {plans.length > 0 && (
+          <div className="work-actions" role="group" aria-label="Planos salvos">
+            {plans.map((p) => (
+              <button
+                key={p.planId}
+                type="button"
+                className="button"
+                aria-pressed={selectedPlan?.planId === p.planId}
+                onClick={() => {
+                  setSelectedPlanId(p.planId);
+                  setGrantConfirmed(false);
+                }}
+              >
+                {p.title} ({p.riskLevel})
+              </button>
+            ))}
+          </div>
+        )}
+
         {selectedPlan && (
           <div className="panel">
             <p>
               <strong>Plano selecionado:</strong> {selectedPlan.title} ·{" "}
               <code>{selectedPlan.backendMode}</code> · risco{" "}
               <strong>{selectedPlan.riskLevel}</strong> · preflight:{" "}
-              <code>{selectedPlan.preflightStatus}</code>
+              <code>{selectedPlan.preflightStatus}</code> · base:{" "}
+              <CopyableHash
+                value={selectedPlan.baseDigest}
+                label="Copiar baseDigest"
+              />
             </p>
+            <GitTopology
+              title="Topologia checkout ↔ worktree dedicada"
+              baseLabel={selectedPlan.base.branch ?? "Checkout base"}
+              branchLabel={selectedPlan.targetBranch ?? "Worktree dedicada"}
+              binding={
+                !selectedPlan.conflicts.some(
+                  (c) => c.kind === "drift_detected" && c.blocking,
+                )
+              }
+              reviewed={diffView?.latestReview?.choice === "approved"}
+              steps={[
+                {
+                  id: "preconditions",
+                  shortLabel: "Vínculo",
+                  name: "Precondições do plano",
+                  selected: selectedPlan.preconditions.every(
+                    (p) => p.satisfied,
+                  ),
+                },
+                {
+                  id: "preflight",
+                  shortLabel: "Pre-Flight",
+                  name: "Comparação base ↔ disco",
+                  selected:
+                    preflight?.planId === selectedPlan.planId
+                      ? preflight.executionAllowed
+                      : selectedPlan.preflightStatus === "valid",
+                },
+                {
+                  id: "review",
+                  shortLabel: "Revisão",
+                  name: "Revisão humana do diff",
+                  selected: Boolean(diffView?.latestReview),
+                },
+              ]}
+            />
+            <PreFlightAstrolabe
+              title="Astrolábio de precondições (F4)"
+              detail={
+                preflight?.planId === selectedPlan.planId
+                  ? preflight.status
+                  : selectedPlan.preflightStatus
+              }
+              conditions={(preflight?.planId === selectedPlan.planId
+                ? preflight.preconditions
+                : selectedPlan.preconditions
+              ).map((cond) => ({
+                label: cond.label,
+                value: cond.detail,
+                ok: cond.satisfied,
+              }))}
+            />
+            <label className="cockpit-check">
+              <input
+                type="checkbox"
+                checked={grantConfirmed}
+                onChange={(e) => setGrantConfirmed(e.target.checked)}
+              />
+              Confirmo emissão de OperationGrant escopado para este baseDigest
+            </label>
             <div className="work-actions">
               <button
                 type="button"
@@ -539,7 +635,9 @@ export function PlannerSupervisionView({
               <button
                 type="button"
                 className="button primary"
-                disabled={busy || selectedPlan.status !== "ready"}
+                disabled={
+                  busy || selectedPlan.status !== "ready" || !grantConfirmed
+                }
                 onClick={() =>
                   void runScoped((gen) => handleIssueGrant(selectedPlan, gen))
                 }
@@ -699,6 +797,31 @@ export function PlannerSupervisionView({
           ))}
         </ul>
 
+        {(eventsView || executions.length > 0) && (
+          <AgentObservatory
+            title="Observatório da execução selecionada"
+            attemptLabel={`Execução ${(eventsView?.execution ?? executions[0])!.executionId.slice(0, 8)}`}
+            stateLabel={(eventsView?.execution ?? executions[0])!.state}
+            blocked={
+              (eventsView?.execution ?? executions[0])!.state === "failed" ||
+              (eventsView?.execution ?? executions[0])!.state === "timeout"
+            }
+            events={
+              eventsView
+                ? eventsView.events.map((ev) => ({
+                    key: String(ev.seq),
+                    label: `#${ev.seq} [${ev.type}] ${ev.summary}`,
+                  }))
+                : [
+                    {
+                      key: "summary",
+                      label: `${executions[0]!.backendMode} · worktree ${executions[0]!.worktreeStatus}`,
+                    },
+                  ]
+            }
+          />
+        )}
+
         {eventsView && (
           <div className="panel">
             <strong>
@@ -721,8 +844,12 @@ export function PlannerSupervisionView({
             <h2>Revisão de Diff &amp; Aplicação Local OCC (F4-M03)</h2>
           </header>
           <p>
-            <strong>SHA-256 Diff:</strong> <code>{diffView.diffDigest}</code> ·{" "}
-            <strong>Revisão atual:</strong>{" "}
+            <strong>SHA-256 Diff:</strong>{" "}
+            <CopyableHash
+              value={diffView.diffDigest}
+              label="Copiar diffDigest"
+            />{" "}
+            · <strong>Revisão atual:</strong>{" "}
             {diffView.latestReview
               ? `${diffView.latestReview.choice} (rev ${diffView.latestReview.revision})`
               : "pendente"}
@@ -732,6 +859,12 @@ export function PlannerSupervisionView({
               <li key={f.path}>
                 <code>{f.action}</code> <code>{f.path}</code> (
                 {f.afterBytes ?? 0} bytes, {f.afterCrlf ? "CRLF" : "LF"})
+                {(f.beforeText !== null || f.afterText !== null) && (
+                  <details>
+                    <summary>Comparar texto ({f.path})</summary>
+                    <TextComparison before={f.beforeText} after={f.afterText} />
+                  </details>
+                )}
               </li>
             ))}
           </ul>
@@ -880,13 +1013,34 @@ export function PlannerSupervisionView({
           </button>
         </form>
 
+        {executions.length > 0 && (
+          <label className="cockpit-field">
+            Alvo de execução do verificador (opcional)
+            <select
+              value={targetExecutionId}
+              onChange={(e) => setTargetExecutionId(e.target.value)}
+            >
+              <option value="">Checkout de origem (escopo)</option>
+              {executions.map((exec) => (
+                <option key={exec.executionId} value={exec.executionId}>
+                  Worktree dedicada {exec.executionId.slice(0, 8)} ({exec.state}
+                  )
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         <ul>
           {verifiers.map((v) => (
             <li key={v.definitionId} className="panel">
               <p>
                 <strong>{v.label}</strong> (<code>{v.definitionId}</code>) ·{" "}
                 status: <code>{v.approvalStatus}</code> · digest:{" "}
-                <code>{v.definitionDigest.slice(0, 12)}</code>
+                <CopyableHash
+                  value={v.definitionDigest}
+                  label="Copiar definitionDigest"
+                />
               </p>
               <div className="work-actions">
                 <button
@@ -919,6 +1073,9 @@ export function PlannerSupervisionView({
                         requestId: crypto.randomUUID(),
                         definitionId: v.definitionId,
                         expectedDefinitionDigest: v.definitionDigest,
+                        ...(targetExecutionId
+                          ? { executionId: targetExecutionId }
+                          : {}),
                       });
                       if (!isCurrent(activeKey, gen)) return;
                       setNotice(
@@ -943,7 +1100,12 @@ export function PlannerSupervisionView({
                 <li key={r.runId}>
                   <code>{r.definitionId}</code> · {r.state} (exit=
                   {r.exitCode ?? "null"}, {r.durationMs}ms)
-                  {r.stdoutExcerpt ? <pre>{r.stdoutExcerpt}</pre> : null}
+                  {r.stdoutExcerpt ? (
+                    <pre className="cockpit-excerpt">{r.stdoutExcerpt}</pre>
+                  ) : null}
+                  {r.stderrExcerpt ? (
+                    <pre className="cockpit-excerpt">{r.stderrExcerpt}</pre>
+                  ) : null}
                 </li>
               ))}
             </ul>
