@@ -895,3 +895,196 @@ test("encaminha operacoes F5 (arena, replay, learning e proactivity) por intelli
     /disabled_deferred/,
   );
 });
+
+test("isenta compiler.queryRun, planner.verifierRun e arena.sessionRun do timeout cliente de 20s", async () => {
+  const scopeId = "e".repeat(64);
+  const scope = {
+    projectId: scopeId,
+    bindingId: scopeId,
+    worktreeId: scopeId,
+  };
+  const wait = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  const slowClient = createDesktopClient(async (command, args) => {
+    const req = args.request as Record<string, unknown> | undefined;
+    const op = typeof req?.operation === "string" ? req.operation : command;
+    await wait(30);
+    if (op === "compiler.queryRun") {
+      return {
+        version: protocolVersion,
+        id: args.id,
+        ok: true,
+        operation: op,
+        data: {
+          auditId: "audit-1",
+          scope,
+          grantId: "grant-1",
+          sessionId: "sess-1",
+          manifestDigest: "f".repeat(64),
+          policyVersion: "f2-v1",
+          destinationId: "codex_mock",
+          channel: "mcp_stdio",
+          mode: "mock_development",
+          objective: "Qual é o plano?",
+          state: "completed",
+          failureCode: null,
+          delivered: {
+            digest: "f".repeat(64),
+            bytes: 128,
+            opaqueRefs: [],
+          },
+          observability: "mcp_observed",
+          observedReads: [],
+          mcpAdherence: "observed",
+          responseText: "OK",
+          citations: { declared: [], unknown: [] },
+          durationMs: 30,
+          usage: null,
+          startedAt: "2026-11-24T12:00:00.000Z",
+          finishedAt: "2026-11-24T12:00:01.000Z",
+          review: {
+            status: "pending",
+            reviewer: null,
+            note: null,
+            reviewedAt: null,
+          },
+        },
+      };
+    }
+    if (op === "planner.verifierRun") {
+      return {
+        version: protocolVersion,
+        id: args.id,
+        ok: true,
+        operation: op,
+        data: {
+          scope,
+          runId: "run-1",
+          requestId: "req-1",
+          definitionId: "ver-1",
+          definitionDigest: "a".repeat(64),
+          executionId: null,
+          privilegeProfile: "readonly_check",
+          state: "passed",
+          exitCode: 0,
+          timedOut: false,
+          stdoutExcerpt: "ok",
+          stderrExcerpt: "",
+          durationMs: 30,
+          ranAt: "2026-11-24T12:00:01.000Z",
+        },
+      };
+    }
+    if (op === "arena.sessionRun") {
+      return {
+        version: protocolVersion,
+        id: args.id,
+        ok: true,
+        operation: op,
+        data: {
+          scope,
+          sessionId: "arena-1",
+          requestId: "req-arena-1",
+          title: "Arena",
+          objective: "Obj",
+          backendMode: "mock_supervised",
+          status: "ready_for_review",
+          invalidationReason: null,
+          base: {
+            head: "a".repeat(40),
+            branch: "main",
+            indexStamp: "stamp-1",
+            worktreeRoot: "C:\\Repo",
+            dirtyDigest: "b".repeat(64),
+          },
+          baseDigest: "c".repeat(64),
+          criteria: {
+            sharedObjective: "Obj",
+            items: [{ criterionId: "c1", label: "Corretude", weight: 1 }],
+          },
+          criteriaDigest: "d".repeat(64),
+          hypotheses: [
+            {
+              ordinal: 0,
+              hypothesisId: "hyp-a",
+              label: "Hipotese A",
+              summary: "Resumo A",
+              targetPaths: ["a.txt"],
+              proposedEdits: [],
+              observedBaseHead: "a".repeat(40),
+              observedBaseIndexStamp: "stamp-1",
+              observedBaseDigest: "c".repeat(64),
+              criteriaDigest: "d".repeat(64),
+              planId: null,
+              grantId: null,
+              executionId: null,
+              dedicatedWorktreeId: null,
+              dedicatedRoot: null,
+              diffDigest: "e".repeat(64),
+              diffFiles: [],
+              sourceRefs: [],
+              state: "completed",
+              failureCode: null,
+            },
+            {
+              ordinal: 1,
+              hypothesisId: "hyp-b",
+              label: "Hipotese B",
+              summary: "Resumo B",
+              targetPaths: ["b.txt"],
+              proposedEdits: [],
+              observedBaseHead: "a".repeat(40),
+              observedBaseIndexStamp: "stamp-1",
+              observedBaseDigest: "c".repeat(64),
+              criteriaDigest: "d".repeat(64),
+              planId: null,
+              grantId: null,
+              executionId: null,
+              dedicatedWorktreeId: null,
+              dedicatedRoot: null,
+              diffDigest: "f".repeat(64),
+              diffFiles: [],
+              sourceRefs: [],
+              state: "completed",
+              failureCode: null,
+            },
+          ],
+          pairedReview: null,
+          appliedToLocal: false,
+          createdAt: "2026-11-24T12:00:00.000Z",
+          updatedAt: "2026-11-24T12:00:01.000Z",
+        },
+      };
+    }
+    assert.fail(`unexpected op: ${op}`);
+  }, 5);
+
+  const queryRes = await slowClient.compiler.queryRun({
+    ...scope,
+    grantId: "grant-1",
+    sessionId: "sess-1",
+    manifestDigest: "f".repeat(64),
+    policyVersion: "f2-v1",
+    destinationId: "codex_mock",
+    channel: "mcp_stdio",
+  });
+  assert.equal(queryRes.state, "completed");
+
+  const verRes = await slowClient.planner.verifierRun({
+    ...scope,
+    requestId: "req-1",
+    definitionId: "ver-1",
+    expectedDefinitionDigest: "a".repeat(64),
+  });
+  assert.equal(verRes.state, "passed");
+
+  const arenaRes = await slowClient.intelligence.arena.sessionRun({
+    ...scope,
+    sessionId: "arena-1",
+    humanConfirmed: true,
+  });
+  assert.equal(arenaRes.status, "ready_for_review");
+
+  await assert.rejects(slowClient.health(), { code: "ipc_timeout" });
+});
