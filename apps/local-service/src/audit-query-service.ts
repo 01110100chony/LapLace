@@ -133,7 +133,23 @@ async function runMcpStdioSession(params: {
     child.stdin.write(
       `${JSON.stringify({ jsonrpc: "2.0", id, method, params: rpcParams })}\n`,
     );
-    const next = await lines.next();
+    const next = await new Promise<IteratorResult<string, unknown>>(
+      (resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new GitError("codex_execution_unavailable"));
+        }, 25_000);
+        lines.next().then(
+          (res) => {
+            clearTimeout(timer);
+            resolve(res);
+          },
+          (err) => {
+            clearTimeout(timer);
+            reject(err);
+          },
+        );
+      },
+    );
     if (next.done || typeof next.value !== "string") {
       throw new GitError("codex_execution_unavailable");
     }
@@ -190,7 +206,22 @@ async function runMcpStdioSession(params: {
     }
 
     child.stdin.end();
-    await closed;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (child.exitCode === null) child.kill();
+        reject(new GitError("codex_execution_unavailable"));
+      }, 10_000);
+      closed.then(
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      );
+    });
     return readItems;
   } finally {
     if (child.exitCode === null) child.kill();

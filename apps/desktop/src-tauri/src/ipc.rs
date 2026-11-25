@@ -3169,7 +3169,14 @@ pub(crate) fn request_timeout_for(operation: Operation<'_>) -> Duration {
     if matches!(
         operation,
         Operation::Compiler(CompilerRequest::QueryRun { .. })
-            | Operation::Planner(PlannerRequest::VerifierRun { .. })
+            | Operation::Planner(
+                PlannerRequest::VerifierRun { .. }
+                    | PlannerRequest::ExecutionStart { .. }
+                    | PlannerRequest::ApplyLocal { .. }
+            )
+            | Operation::Memory(
+                MemoryRequest::OverlayCapture { .. } | MemoryRequest::OverlayReconstruct { .. }
+            )
             | Operation::Intelligence(IntelligenceRequest::ArenaSessionRun { .. })
     ) {
         Duration::from_secs(125)
@@ -4882,6 +4889,58 @@ mod resume_tests {
         };
         assert_eq!(
             request_timeout_for(Operation::Compiler(&req)),
+            Duration::from_secs(125)
+        );
+        let exec_start_req = PlannerRequest::ExecutionStart {
+            project_id: scope_id.clone(),
+            binding_id: scope_id.clone(),
+            worktree_id: scope_id.clone(),
+            request_id: "req-exec-1".into(),
+            plan_id: "plan-1".into(),
+            grant_id: "grant-1".into(),
+            expected_base_digest: "b".repeat(64),
+            mock_behavior: None,
+            command_argv: None,
+            session_grant_id: None,
+        };
+        assert_eq!(
+            request_timeout_for(Operation::Planner(&exec_start_req)),
+            Duration::from_secs(125)
+        );
+        let apply_local_req = PlannerRequest::ApplyLocal {
+            project_id: scope_id.clone(),
+            binding_id: scope_id.clone(),
+            worktree_id: scope_id.clone(),
+            request_id: "req-apply-1".into(),
+            execution_id: "exec-1".into(),
+            grant_id: "grant-1".into(),
+            expected_diff_digest: "c".repeat(64),
+            apply_confirmed: true,
+        };
+        assert_eq!(
+            request_timeout_for(Operation::Planner(&apply_local_req)),
+            Duration::from_secs(125)
+        );
+        let overlay_capture_req = MemoryRequest::OverlayCapture {
+            project_id: scope_id.clone(),
+            binding_id: scope_id.clone(),
+            worktree_id: scope_id.clone(),
+            label: "snap".into(),
+        };
+        assert_eq!(
+            request_timeout_for(Operation::Memory(&overlay_capture_req)),
+            Duration::from_secs(125)
+        );
+        let overlay_reconstruct_req = MemoryRequest::OverlayReconstruct {
+            project_id: scope_id.clone(),
+            binding_id: scope_id.clone(),
+            worktree_id: scope_id.clone(),
+            overlay_id: "ov-1".into(),
+            target_dir: "C:\\temp\\overlay-out".into(),
+            disposable_target_confirmed: true,
+        };
+        assert_eq!(
+            request_timeout_for(Operation::Memory(&overlay_reconstruct_req)),
             Duration::from_secs(125)
         );
         let compile_req = CompilerRequest::Compile {

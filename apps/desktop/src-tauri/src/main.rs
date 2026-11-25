@@ -428,21 +428,159 @@ async fn compiler_request(
     Ok(sidecar.request(id, Operation::Compiler(&request)).await?)
 }
 
+async fn confirm_native_dialog(
+    window: &WebviewWindow,
+    title: &str,
+    message: String,
+    confirm_label: &str,
+) -> bool {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .message(message)
+        .title(title)
+        .parent(window)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            confirm_label.into(),
+            "Cancelar".into(),
+        ))
+        .show(move |accepted| {
+            let _ = sender.send(accepted);
+        });
+    receiver.await.unwrap_or(false)
+}
+
 #[tauri::command]
 async fn memory_request(
     id: String,
-    request: MemoryRequest,
+    mut request: MemoryRequest,
+    window: WebviewWindow,
     sidecar: State<'_, Sidecar>,
 ) -> Result<Response, Fault> {
+    match &mut request {
+        MemoryRequest::PurgeStart {
+            target_kind,
+            target_id,
+            reason,
+            human_confirmed,
+            ..
+        } => {
+            let accepted = confirm_native_dialog(
+                &window,
+                "Confirmar expurgo definitivo",
+                format!(
+                    "Confirma expurgar permanentemente {} ({})?\n\nMotivo: {}",
+                    target_kind, target_id, reason
+                ),
+                "Confirmar expurgo",
+            )
+            .await;
+            if !accepted {
+                return Err(ErrorCode::PermissionDenied.into());
+            }
+            *human_confirmed = true;
+        }
+        MemoryRequest::ExportExceptionGrant {
+            destination_id,
+            bundle_digest,
+            reason,
+            human_confirmed,
+            ..
+        } => {
+            let accepted = confirm_native_dialog(
+                &window,
+                "Confirmar exceção de exportação",
+                format!(
+                    "Confirma conceder exceção escopada para destino {}?\n\nBundle SHA-256: {}\nMotivo: {}",
+                    destination_id, bundle_digest, reason
+                ),
+                "Conceder exceção",
+            )
+            .await;
+            if !accepted {
+                return Err(ErrorCode::ExportExceptionInvalid.into());
+            }
+            *human_confirmed = true;
+        }
+        MemoryRequest::OverlayReconstruct {
+            overlay_id,
+            target_dir,
+            disposable_target_confirmed,
+            ..
+        } => {
+            let accepted = confirm_native_dialog(
+                &window,
+                "Confirmar reconstrução de DirtyOverlay",
+                format!(
+                    "Confirma reconstruir o overlay {} no diretório descartável abaixo?\n\n{}",
+                    overlay_id, target_dir
+                ),
+                "Reconstruir overlay",
+            )
+            .await;
+            if !accepted {
+                return Err(ErrorCode::OverlayUnsafeTarget.into());
+            }
+            *disposable_target_confirmed = true;
+        }
+        _ => {}
+    }
     Ok(sidecar.request(id, Operation::Memory(&request)).await?)
 }
 
 #[tauri::command]
 async fn planner_request(
     id: String,
-    request: PlannerRequest,
+    mut request: PlannerRequest,
+    window: WebviewWindow,
     sidecar: State<'_, Sidecar>,
 ) -> Result<Response, Fault> {
+    match &mut request {
+        PlannerRequest::ApplyLocal {
+            execution_id,
+            expected_diff_digest,
+            apply_confirmed,
+            ..
+        } => {
+            let accepted = confirm_native_dialog(
+                &window,
+                "Confirmar aplicação local (OCC)",
+                format!(
+                    "Confirma capturar DirtyOverlay preventivo e aplicar o diff da execução {} na worktree de origem?\n\nDiff SHA-256: {}",
+                    execution_id, expected_diff_digest
+                ),
+                "Aplicar localmente",
+            )
+            .await;
+            if !accepted {
+                return Err(ErrorCode::ApplyNotApproved.into());
+            }
+            *apply_confirmed = true;
+        }
+        PlannerRequest::VerifierApprove {
+            definition_id,
+            expected_definition_digest,
+            reviewer,
+            human_confirmed,
+            ..
+        } => {
+            let accepted = confirm_native_dialog(
+                &window,
+                "Confirmar aprovação de verificador",
+                format!(
+                    "Confirma aprovar a tupla exata do verificador {}?\n\nRevisor: {}\nDefinition SHA-256: {}",
+                    definition_id, reviewer, expected_definition_digest
+                ),
+                "Aprovar verificador",
+            )
+            .await;
+            if !accepted {
+                return Err(ErrorCode::VerifierApprovalInvalid.into());
+            }
+            *human_confirmed = true;
+        }
+        _ => {}
+    }
     Ok(sidecar.request(id, Operation::Planner(&request)).await?)
 }
 

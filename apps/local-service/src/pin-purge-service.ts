@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   defaultCasQuotaBytes,
   type CasPinRecord,
@@ -21,6 +20,7 @@ import {
 import type { openCatalog } from "./catalog.ts";
 import { sha256 } from "./context.ts";
 import { GitError } from "./git.ts";
+import { resolveContainmentPath } from "./safe-path.ts";
 
 type CatalogStore = ReturnType<typeof openCatalog>;
 type WithCatalog = <T>(operation: (store: CatalogStore) => T) => T;
@@ -251,7 +251,11 @@ export function createPinPurgeService(deps: {
         }
 
         if (input.unpinnedRef !== undefined) {
-          const diskPath = join(worktree.root, input.unpinnedRef.path);
+          const diskPath = resolveContainmentPath(
+            worktree.root,
+            input.unpinnedRef.path,
+            () => new GitError("memory_invalid_input"),
+          );
           if (!existsSync(diskPath)) {
             return {
               scope,

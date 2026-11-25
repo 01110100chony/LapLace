@@ -133,6 +133,8 @@ export function IntelligenceView({
   const [hypBPath, setHypBPath] = useState("hyp-b.txt");
   const [hypBContent, setHypBContent] = useState("Implementacao B\n");
   const [arenaConfirmed, setArenaConfirmed] = useState(false);
+  const [arenaRunConfirmed, setArenaRunConfirmed] = useState(false);
+  const [scheduleRevokeConfirmed, setScheduleRevokeConfirmed] = useState(false);
 
   const [reviewOutcome, setReviewOutcome] =
     useState<ArenaReviewOutcome>("winner_selected");
@@ -257,6 +259,8 @@ export function IntelligenceView({
     setStrategyStatus(null);
     setProactSuggestions(null);
     setProactSchedules(null);
+    setArenaRunConfirmed(false);
+    setScheduleRevokeConfirmed(false);
     setError(null);
     setNotice(null);
     if (scope) {
@@ -583,27 +587,41 @@ export function IntelligenceView({
                   />
 
                   {selectedSession.status === "created" && (
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void runScoped(async (gen) => {
-                          const ran = await client.arena.sessionRun({
-                            ...activeScope,
-                            sessionId: selectedSession.sessionId,
-                            humanConfirmed: true,
-                          });
-                          if (!isCurrent(activeKey, gen)) return;
-                          setNotice(
-                            `Execução concluída: estado ${ran.status}.`,
-                          );
-                          await refreshAll(activeScope, activeKey, gen);
-                        })
-                      }
-                    >
-                      Executar hipóteses em paralelo
-                    </button>
+                    <div className="work-actions">
+                      <label className="cockpit-checkbox">
+                        <input
+                          type="checkbox"
+                          checked={arenaRunConfirmed}
+                          onChange={(e) =>
+                            setArenaRunConfirmed(e.target.checked)
+                          }
+                        />
+                        Confirmo execução paralela das hipóteses na mesma base
+                        Git
+                      </label>
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={busy || !arenaRunConfirmed}
+                        onClick={() =>
+                          void runScoped(async (gen) => {
+                            const ran = await client.arena.sessionRun({
+                              ...activeScope,
+                              sessionId: selectedSession.sessionId,
+                              humanConfirmed: arenaRunConfirmed,
+                            });
+                            if (!isCurrent(activeKey, gen)) return;
+                            setArenaRunConfirmed(false);
+                            setNotice(
+                              `Execução concluída: estado ${ran.status}.`,
+                            );
+                            await refreshAll(activeScope, activeKey, gen);
+                          })
+                        }
+                      >
+                        Executar hipóteses em paralelo
+                      </button>
+                    </div>
                   )}
 
                   <div className="work-grid">
@@ -1686,10 +1704,24 @@ export function IntelligenceView({
                     >
                       Executar janela agora
                     </button>
+                    <label className="cockpit-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={scheduleRevokeConfirmed}
+                        onChange={(e) =>
+                          setScheduleRevokeConfirmed(e.target.checked)
+                        }
+                      />
+                      Confirmo revogar opt-in da janela
+                    </label>
                     <button
                       type="button"
                       className="button"
-                      disabled={busy || sc.status === "revoked"}
+                      disabled={
+                        busy ||
+                        sc.status === "revoked" ||
+                        !scheduleRevokeConfirmed
+                      }
                       onClick={() =>
                         void runScoped(async (gen) => {
                           await client.proactivity.scheduleControl({
@@ -1697,9 +1729,10 @@ export function IntelligenceView({
                             scheduleId: sc.scheduleId,
                             action: "revoke",
                             reason: "Revogado pelo usuário",
-                            humanConfirmed: true,
+                            humanConfirmed: scheduleRevokeConfirmed,
                           });
                           if (!isCurrent(activeKey, gen)) return;
+                          setScheduleRevokeConfirmed(false);
                           await refreshAll(activeScope, activeKey, gen);
                         })
                       }

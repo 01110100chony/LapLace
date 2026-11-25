@@ -105,7 +105,10 @@ export function MemoryWorkspaceView({
   const [pinVerifyResult, setPinVerifyResult] =
     useState<PinVerifyResult | null>(null);
   const [selectedRevisionId, setSelectedRevisionId] = useState<string>("");
+  const [claimPromoteCanonical, setClaimPromoteCanonical] = useState(false);
   const [inboxConfirmed, setInboxConfirmed] = useState(false);
+  const [exportExceptionConfirmed, setExportExceptionConfirmed] =
+    useState(false);
   const [pinDestructiveConfirmed, setPinDestructiveConfirmed] = useState(false);
   const [gcReport, setGcReport] = useState<GcReport | null>(null);
   const [purgeJob, setPurgeJob] = useState<PurgeJobRecord | null>(null);
@@ -152,7 +155,9 @@ export function MemoryWorkspaceView({
     setLastClaim(null);
     setSelectedRevisionId("");
     setPinVerifyResult(null);
+    setClaimPromoteCanonical(false);
     setInboxConfirmed(false);
+    setExportExceptionConfirmed(false);
     setPinDestructiveConfirmed(false);
     setGcReport(null);
     setPurgeJob(null);
@@ -764,27 +769,41 @@ export function MemoryWorkspaceView({
                 {exportPreview &&
                   !exportPreview.hardDenied &&
                   exportPreview.requiresException && (
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void runScoped(async (s) => {
-                          const exc = await client.exportExceptionGrant({
-                            ...s,
-                            bundleDigest: exportPreview.bundleDigest,
-                            destinationId: exportPreview.destinationId,
-                            policyVersion: exportPreview.policyVersion,
-                            reviewer: "Autor Local",
-                            reason: "Exceção escopada via cockpit",
-                            humanConfirmed: true,
-                          });
-                          setExportException(exc);
-                        })
-                      }
-                    >
-                      Conceder exceção escopada
-                    </button>
+                    <>
+                      <label className="cockpit-checkbox">
+                        <input
+                          type="checkbox"
+                          checked={exportExceptionConfirmed}
+                          onChange={(e) =>
+                            setExportExceptionConfirmed(e.target.checked)
+                          }
+                        />
+                        Confirmo exceção explícita de exportação para{" "}
+                        <code>{exportPreview.destinationId}</code>
+                      </label>
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={busy || !exportExceptionConfirmed}
+                        onClick={() =>
+                          void runScoped(async (s) => {
+                            const exc = await client.exportExceptionGrant({
+                              ...s,
+                              bundleDigest: exportPreview.bundleDigest,
+                              destinationId: exportPreview.destinationId,
+                              policyVersion: exportPreview.policyVersion,
+                              reviewer: "Autor Local",
+                              reason: "Exceção escopada via cockpit",
+                              humanConfirmed: exportExceptionConfirmed,
+                            });
+                            setExportException(exc);
+                            setExportExceptionConfirmed(false);
+                          })
+                        }
+                      >
+                        Conceder exceção escopada
+                      </button>
+                    </>
                   )}
                 <button
                   type="button"
@@ -880,7 +899,7 @@ export function MemoryWorkspaceView({
                     content: claimContent,
                     author: "Autor Local",
                     reason: claimReason || "Registro no cockpit",
-                    promoteCanonical: true,
+                    promoteCanonical: claimPromoteCanonical,
                     conflictKey: claimConflictKey.trim() || undefined,
                     conflictPolarity: claimConflictKey.trim()
                       ? "require"
@@ -967,6 +986,15 @@ export function MemoryWorkspaceView({
                   onChange={(e) => setClaimReason(e.target.value)}
                 />
               </div>
+              <label className="cockpit-checkbox">
+                <input
+                  type="checkbox"
+                  checked={claimPromoteCanonical}
+                  onChange={(e) => setClaimPromoteCanonical(e.target.checked)}
+                />
+                Promover como decisão canônica (requer intenção humana
+                explícita)
+              </label>
               <button type="submit" className="button primary" disabled={busy}>
                 Registrar afirmação bitemporal
               </button>

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -38,6 +39,7 @@ import {
 } from "./context.ts";
 import { pathKey } from "./context-files.ts";
 import { GitError } from "./git.ts";
+import { resolveContainmentPath } from "./safe-path.ts";
 
 type CatalogStore = ReturnType<typeof openCatalog>;
 type WithCatalog = <T>(operation: (store: CatalogStore) => T) => T;
@@ -200,6 +202,14 @@ export function createDirtyOverlayService(deps: {
       const gitlinkStage = stageList.find((s) => s.mode === "160000");
       const symlinkStage = stageList.find((s) => s.mode === "120000");
 
+      const parentRel = dirname(path);
+      if (parentRel !== "." && parentRel !== "") {
+        resolveContainmentPath(
+          repo.root,
+          parentRel,
+          () => new GitError("overlay_unsafe_target"),
+        );
+      }
       const absPath = join(repo.root, path);
       let diskStat: Awaited<ReturnType<typeof lstat>> | null = null;
       try {
@@ -271,7 +281,12 @@ export function createDirtyOverlayService(deps: {
           fileGap = "worktree_too_large";
           gaps.push(`too_large:${path}`);
         } else {
-          const rawBytes = await readFile(absPath);
+          const verifiedReadPath = resolveContainmentPath(
+            repo.root,
+            path,
+            () => new GitError("overlay_unsafe_target"),
+          );
+          const rawBytes = await readFile(verifiedReadPath);
           const digest = sha256(rawBytes);
           pendingBlobs.set(digest, rawBytes);
           worktreeSha256 = digest;
@@ -559,7 +574,22 @@ export function createDirtyOverlayService(deps: {
         }
       }
 
+      if (
+        existsSync(input.targetDir) &&
+        lstatSync(input.targetDir).isSymbolicLink()
+      ) {
+        throw new GitError("overlay_unsafe_target");
+      }
       mkdirSync(input.targetDir, { recursive: true });
+      if (lstatSync(input.targetDir).isSymbolicLink()) {
+        throw new GitError("overlay_unsafe_target");
+      }
+      const canonicalTargetDir = realpathSync.native(input.targetDir);
+      for (const boundary of forbidden) {
+        if (pathsOverlap(canonicalTargetDir, boundary)) {
+          throw new GitError("overlay_unsafe_target");
+        }
+      }
       const results: OverlayReconstructFileResult[] = [];
       let verifiedCount = 0;
       let deletedCount = 0;
@@ -579,10 +609,11 @@ export function createDirtyOverlayService(deps: {
           continue;
         }
 
-        const dest = resolve(input.targetDir, file.path);
-        if (!pathsOverlap(dest, input.targetDir)) {
-          throw new GitError("overlay_unsafe_target");
-        }
+        const dest = resolveContainmentPath(
+          input.targetDir,
+          file.path,
+          () => new GitError("overlay_unsafe_target"),
+        );
 
         if (file.kind === "symlink" || file.kind === "gitlink") {
           skippedCount++;
@@ -617,8 +648,13 @@ export function createDirtyOverlayService(deps: {
           const rawBytes = verifiedBlobs.get(file.worktreeSha256);
           if (!rawBytes) throw new GitError("overlay_blob_missing");
           mkdirSync(dirname(dest), { recursive: true });
-          writeFileSync(dest, rawBytes);
-          const written = readFileSync(dest);
+          const verifiedDest = resolveContainmentPath(
+            input.targetDir,
+            file.path,
+            () => new GitError("overlay_unsafe_target"),
+          );
+          writeFileSync(verifiedDest, rawBytes);
+          const written = readFileSync(verifiedDest);
           const writtenDigest = sha256(written);
           if (writtenDigest !== file.worktreeSha256) {
             throw new GitError("overlay_blob_missing");

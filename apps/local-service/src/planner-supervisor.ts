@@ -2,14 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, stat, unlink, writeFile } from "node:fs/promises";
-import {
-  delimiter,
-  dirname,
-  isAbsolute,
-  join,
-  relative,
-  resolve,
-} from "node:path";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
 import {
   codexEnvironment,
   detectCodex,
@@ -35,6 +28,7 @@ import {
   observeCheckoutForPlanner,
 } from "./planner-git.ts";
 import type { createSessionGrantService } from "./session-grant-store.ts";
+import { resolveContainmentPath } from "./safe-path.ts";
 
 type CatalogStore = ReturnType<typeof openCatalog>;
 type WithCatalog = <T>(operation: (store: CatalogStore) => T) => T;
@@ -96,7 +90,9 @@ export async function resolveExecutablePath(
   cmd: string,
   env: NodeJS.ProcessEnv,
 ): Promise<string> {
-  if (!cmd || cmd.includes("\0")) throw new GitError("planner_invalid_input");
+  if (!cmd || cmd.includes("\0") || /\.(?:cmd|bat)$/i.test(cmd)) {
+    throw new GitError("planner_invalid_input");
+  }
   if (isAbsolute(cmd)) {
     const st = await stat(cmd).catch(() => null);
     if (!st || !st.isFile()) throw new GitError("planner_invalid_input");
@@ -106,7 +102,9 @@ export async function resolveExecutablePath(
     Object.entries(env).find(([k]) => k.toUpperCase() === "PATH")?.[1] ?? "";
   const exts =
     process.platform === "win32" && !/\.[a-z0-9]+$/i.test(cmd)
-      ? (env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM").split(";").filter(Boolean)
+      ? (env.PATHEXT ?? ".EXE;.COM")
+          .split(";")
+          .filter((ext) => ext && !/^\.(?:cmd|bat)$/i.test(ext))
       : [""];
   for (const dir of pathEnv.split(delimiter)) {
     const cleaned = dir.replace(/^"(.*)"$/, "$1");
@@ -143,18 +141,23 @@ async function applyProposedEditsInWorktree(
   edits: readonly PlannerProposedEdit[],
 ): Promise<void> {
   for (const edit of edits) {
-    const target = resolve(dedicatedRoot, edit.path);
-    const rel = relative(dedicatedRoot, target);
-    if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
-      throw new GitError("planner_invalid_input");
-    }
+    const target = resolveContainmentPath(
+      dedicatedRoot,
+      edit.path,
+      () => new GitError("planner_invalid_input"),
+    );
     if (edit.action === "delete") {
       await unlink(target).catch((error: NodeJS.ErrnoException) => {
         if (error.code !== "ENOENT") throw error;
       });
     } else {
       await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, Buffer.from(edit.content ?? "", "utf8"));
+      const verified = resolveContainmentPath(
+        dedicatedRoot,
+        edit.path,
+        () => new GitError("planner_invalid_input"),
+      );
+      await writeFile(verified, Buffer.from(edit.content ?? "", "utf8"));
     }
   }
 }

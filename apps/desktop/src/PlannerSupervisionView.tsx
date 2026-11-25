@@ -78,6 +78,10 @@ export function PlannerSupervisionView({
 
   // Review / Apply controls (distinct human confirmations)
   const [grantConfirmed, setGrantConfirmed] = useState(false);
+  const [execActionConfirmed, setExecActionConfirmed] = useState(false);
+  const [diffReviewConfirmed, setDiffReviewConfirmed] = useState(false);
+  const [verifierApproveConfirmed, setVerifierApproveConfirmed] =
+    useState(false);
   const [reviewer, setReviewer] = useState("operador");
   const [reviewNote, setReviewNote] = useState("");
   const [applyConfirmed, setApplyConfirmed] = useState(false);
@@ -155,6 +159,9 @@ export function PlannerSupervisionView({
     setVerifiers([]);
     setVerifierRuns([]);
     setGrantConfirmed(false);
+    setExecActionConfirmed(false);
+    setDiffReviewConfirmed(false);
+    setVerifierApproveConfirmed(false);
     setApplyConfirmed(false);
     setTargetExecutionId("");
 
@@ -182,7 +189,7 @@ export function PlannerSupervisionView({
   const selectedPlan = plans.find((p) => p.planId === selectedPlanId) ?? null;
 
   async function runScoped(action: (gen: number) => Promise<void>) {
-    const gen = generationRef.current;
+    const gen = ++generationRef.current;
     const key = activeKey;
     setBusy(true);
     setError(null);
@@ -252,13 +259,19 @@ export function PlannerSupervisionView({
 
   async function handleIssueGrant(plan: GitPlanRecord, gen: number) {
     if (!grantConfirmed) return;
-    const effects: OperationEffect[] = [
-      "create_worktree",
-      "write_worktree",
-      "run_agent",
-      "run_verifier",
-      "apply_local",
-    ];
+    const effects: OperationEffect[] =
+      plan.operationKind === "verifier_only"
+        ? ["run_verifier"]
+        : plan.operationKind === "worktree_edit" ||
+            plan.operationKind === "branch_patch"
+          ? ["create_worktree", "write_worktree", "apply_local"]
+          : [
+              "create_worktree",
+              "write_worktree",
+              "run_agent",
+              "run_verifier",
+              "apply_local",
+            ];
     await client.grantIssue({
       ...activeScope,
       planId: plan.planId,
@@ -295,7 +308,7 @@ export function PlannerSupervisionView({
   }
 
   async function handleReview(choice: "approved" | "rejected", gen: number) {
-    if (!diffView) return;
+    if (!diffView || !diffReviewConfirmed) return;
     const rev = diffView.latestReview?.revision ?? 0;
     await client.diffReview({
       ...activeScope,
@@ -306,9 +319,10 @@ export function PlannerSupervisionView({
       choice,
       reviewer: reviewer.trim() || "operador",
       note: reviewNote.trim() || `Revisão ${choice}`,
-      humanConfirmed: true,
+      humanConfirmed: diffReviewConfirmed,
     });
     if (!isCurrent(activeKey, gen)) return;
+    setDiffReviewConfirmed(false);
     const updated = await client.diffGet(activeScope, diffView.executionId);
     if (!isCurrent(activeKey, gen)) return;
     setDiffView(updated);
@@ -735,23 +749,38 @@ export function PlannerSupervisionView({
                   Eventos
                 </button>
                 {(exec.state === "running" || exec.state === "cancelling") && (
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runScoped(async (gen) => {
-                        await client.executionCancel({
-                          ...activeScope,
-                          executionId: exec.executionId,
-                          humanConfirmed: true,
-                        });
-                        await refreshAll(activeScope, activeKey, gen);
-                      })
-                    }
-                  >
-                    Cancelar árvore
-                  </button>
+                  <>
+                    <label className="cockpit-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={execActionConfirmed}
+                        onChange={(e) =>
+                          setExecActionConfirmed(e.target.checked)
+                        }
+                      />
+                      Confirmo ação sobre execução/worktree dedicada
+                    </label>
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={busy || !execActionConfirmed}
+                      onClick={() =>
+                        void runScoped(async (gen) => {
+                          await client.executionCancel({
+                            ...activeScope,
+                            executionId: exec.executionId,
+                            humanConfirmed: execActionConfirmed,
+                          });
+                          if (isCurrent(activeKey, gen)) {
+                            setExecActionConfirmed(false);
+                          }
+                          await refreshAll(activeScope, activeKey, gen);
+                        })
+                      }
+                    >
+                      Cancelar árvore
+                    </button>
+                  </>
                 )}
                 {exec.diffDigest && (
                   <button
@@ -774,23 +803,38 @@ export function PlannerSupervisionView({
                 {exec.worktreeStatus !== "cleaned" &&
                   exec.state !== "running" &&
                   exec.state !== "cancelling" && (
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void runScoped(async (gen) => {
-                          await client.worktreeCleanup({
-                            ...activeScope,
-                            executionId: exec.executionId,
-                            humanConfirmed: true,
-                          });
-                          await refreshAll(activeScope, activeKey, gen);
-                        })
-                      }
-                    >
-                      Limpar worktree
-                    </button>
+                    <>
+                      <label className="cockpit-checkbox">
+                        <input
+                          type="checkbox"
+                          checked={execActionConfirmed}
+                          onChange={(e) =>
+                            setExecActionConfirmed(e.target.checked)
+                          }
+                        />
+                        Confirmo limpeza da worktree dedicada
+                      </label>
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={busy || !execActionConfirmed}
+                        onClick={() =>
+                          void runScoped(async (gen) => {
+                            await client.worktreeCleanup({
+                              ...activeScope,
+                              executionId: exec.executionId,
+                              humanConfirmed: execActionConfirmed,
+                            });
+                            if (isCurrent(activeKey, gen)) {
+                              setExecActionConfirmed(false);
+                            }
+                            await refreshAll(activeScope, activeKey, gen);
+                          })
+                        }
+                      >
+                        Limpar worktree
+                      </button>
+                    </>
                   )}
               </div>
             </li>
@@ -884,11 +928,20 @@ export function PlannerSupervisionView({
               />
             </label>
           </div>
+          <label className="cockpit-checkbox">
+            <input
+              type="checkbox"
+              checked={diffReviewConfirmed}
+              onChange={(e) => setDiffReviewConfirmed(e.target.checked)}
+            />
+            Confirmo revisão humana explícita do diff antes de aprovar ou
+            recusar
+          </label>
           <div className="work-actions">
             <button
               type="button"
               className="button primary"
-              disabled={busy}
+              disabled={busy || !diffReviewConfirmed}
               onClick={() =>
                 void runScoped((gen) => handleReview("approved", gen))
               }
@@ -898,7 +951,7 @@ export function PlannerSupervisionView({
             <button
               type="button"
               className="button"
-              disabled={busy}
+              disabled={busy || !diffReviewConfirmed}
               onClick={() =>
                 void runScoped((gen) => handleReview("rejected", gen))
               }
@@ -1043,10 +1096,20 @@ export function PlannerSupervisionView({
                 />
               </p>
               <div className="work-actions">
+                <label className="cockpit-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={verifierApproveConfirmed}
+                    onChange={(e) =>
+                      setVerifierApproveConfirmed(e.target.checked)
+                    }
+                  />
+                  Confirmo aprovar a tupla exata (argv, cwd, env, perfil)
+                </label>
                 <button
                   type="button"
                   className="button"
-                  disabled={busy}
+                  disabled={busy || !verifierApproveConfirmed}
                   onClick={() =>
                     void runScoped(async (gen) => {
                       await client.verifierApprove({
@@ -1054,8 +1117,11 @@ export function PlannerSupervisionView({
                         definitionId: v.definitionId,
                         expectedDefinitionDigest: v.definitionDigest,
                         reviewer: reviewer.trim() || "operador",
-                        humanConfirmed: true,
+                        humanConfirmed: verifierApproveConfirmed,
                       });
+                      if (isCurrent(activeKey, gen)) {
+                        setVerifierApproveConfirmed(false);
+                      }
                       await refreshAll(activeScope, activeKey, gen);
                     })
                   }

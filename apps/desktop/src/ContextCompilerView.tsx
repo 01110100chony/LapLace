@@ -77,6 +77,7 @@ export function ContextCompilerView({
   const [sessionId, setSessionId] = useState(nextSessionId);
   const [humanConfirmed, setHumanConfirmed] = useState(false);
   const [unconfinedConfirmed, setUnconfinedConfirmed] = useState(false);
+  const [handoffConfirmed, setHandoffConfirmed] = useState(false);
   const [mcpQuery, setMcpQuery] = useState("decisão");
   const [mcpOpaqueRef, setMcpOpaqueRef] = useState("");
   const [handoffJson, setHandoffJson] = useState("");
@@ -172,6 +173,7 @@ export function ContextCompilerView({
     setProblem("");
     setHumanConfirmed(false);
     setUnconfinedConfirmed(false);
+    setHandoffConfirmed(false);
     setBusy(false);
     if (!scope) return;
     void refreshGrantsAndAudits(scope, scopeKey, nextGen);
@@ -392,6 +394,12 @@ export function ContextCompilerView({
       );
       return;
     }
+    if (!handoffConfirmed) {
+      setProblem(
+        "Confirme explicitamente a reavaliação de Handoff no escopo antes de prosseguir.",
+      );
+      return;
+    }
     const capturedScopeKey = scopeKey;
     const capturedGen = generationRef.current;
     setBusy(true);
@@ -403,7 +411,7 @@ export function ContextCompilerView({
           parsed.destinationId ??
           parsed.contextPackage?.destinationId ??
           effectiveDestination,
-        humanConfirmed: true,
+        humanConfirmed: handoffConfirmed,
         ...(parsed.contextPackage
           ? { contextPackage: parsed.contextPackage }
           : {}),
@@ -1057,11 +1065,22 @@ export function ContextCompilerView({
             onChange={(e) => setHandoffJson(e.target.value)}
           />
         </div>
+        <label className="cockpit-checkbox">
+          <input
+            type="checkbox"
+            checked={handoffConfirmed}
+            onChange={(e) => setHandoffConfirmed(e.target.checked)}
+          />
+          Confirmo reavaliar o Handoff / ContextPackage explicitamente no escopo
+          atual
+        </label>
         <div className="cockpit-actions">
           <button
             type="button"
             className="button"
-            disabled={busy || (!bundle && !handoffJson.trim())}
+            disabled={
+              busy || !handoffConfirmed || (!bundle && !handoffJson.trim())
+            }
             onClick={() => void handleReevaluateHandoff()}
           >
             Reavaliar Handoff / Pacote no escopo

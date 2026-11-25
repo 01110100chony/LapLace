@@ -173,7 +173,7 @@ export function createArenaService(deps: {
         return { worktree: wt, session: found };
       });
 
-      if (session.status === "invalidated" || session.status === "reviewed") {
+      if (session.status !== "created") {
         throw new GitError("arena_session_invalidated");
       }
       if (

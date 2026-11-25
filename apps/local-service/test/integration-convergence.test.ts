@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
-import { rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { openCatalog } from "../src/catalog.ts";
 import { createDirtyOverlayService } from "../src/dirty-overlay-service.ts";
 import { createPlannerService } from "../src/planner-service.ts";
-import { PlannerSupervisor } from "../src/planner-supervisor.ts";
+import {
+  PlannerSupervisor,
+  resolveExecutablePath,
+} from "../src/planner-supervisor.ts";
+import { resolveContainmentPath } from "../src/safe-path.ts";
 import { createSessionGrantService } from "../src/session-grant-store.ts";
 import { fixture, git } from "./fixtures/ipc-harness.ts";
 
@@ -436,5 +440,167 @@ test(
       await supervisor.close();
       directCatalog.close();
     }
+  },
+);
+
+test(
+  "Gate F: contenção de symlinks/junctions/ADS, bloqueio .cmd/.bat, redação db_only no compilador e bloqueio de reexecução na Arena",
+  { timeout: 60_000 },
+  async (t) => {
+    const env = await fixture(t);
+    const repo = await env.repository("gate-f-security");
+    const outsideDir = join(env.root, "outside-target");
+    await mkdir(outsideDir, { recursive: true });
+    await writeFile(join(repo, "app.txt"), "base\n", "utf8");
+    git(repo, "add", ".");
+    git(repo, "commit", "--quiet", "-m", "Base Gate F");
+
+    // 1. resolveExecutablePath rejeita scripts .cmd / .bat.
+    await assert.rejects(
+      resolveExecutablePath("malicious.cmd", process.env),
+      /planner_invalid_input/,
+    );
+    await assert.rejects(
+      resolveExecutablePath("C:\\tools\\evil.BAT", process.env),
+      /planner_invalid_input/,
+    );
+
+    // 2. resolveContainmentPath rejeita ADS (:) e junction intermediária.
+    assert.throws(
+      () =>
+        resolveContainmentPath(
+          repo,
+          "app.txt:hidden_ads",
+          () => new Error("containment_blocked"),
+        ),
+      /containment_blocked/,
+    );
+    const junctionPath = join(repo, "linked-dir");
+    await symlink(outsideDir, junctionPath, "junction");
+    assert.throws(
+      () =>
+        resolveContainmentPath(
+          repo,
+          join("linked-dir", "escape.txt"),
+          () => new Error("containment_blocked"),
+        ),
+      /containment_blocked/,
+    );
+    await rm(junctionPath, { recursive: true, force: true });
+
+    // 3. Compilador redige claims db_only conflitantes e Arena bloqueia reexecução após ready_for_review.
+    const client = env.start(env.dataDir, "completed");
+    const added = await client.request("workspace.addLocal", { path: repo });
+    const identity = await client.request("project.identity", {
+      projectId: added.id,
+    });
+    const scope = identity.scope;
+
+    await writeFile(join(repo, "dirty.txt"), "sujo\n", "utf8");
+    const overlay = await client.request("memory.overlayCapture", {
+      ...scope,
+      label: "Gate F overlay",
+    });
+    const linkTarget = join(env.root, "overlay-junction-target");
+    await symlink(outsideDir, linkTarget, "junction");
+    await assert.rejects(
+      client.request("memory.overlayReconstruct", {
+        ...scope,
+        overlayId: overlay.overlayId,
+        targetDir: linkTarget,
+        disposableTargetConfirmed: true,
+      }),
+      /overlay_unsafe_target/,
+    );
+
+    const secretKey = "segredo-privado-db-only-gatef";
+    await client.request("memory.claimRecord", {
+      ...scope,
+      requestId: "req-claim-pub-gatef",
+      title: "Contrato Público",
+      content: "Usar porta 3000",
+      visibility: "local_only",
+      author: "Autor",
+      reason: "Regra pública",
+      promoteCanonical: true,
+      conflictKey: secretKey,
+      conflictPolarity: "require",
+      validFrom: "2026-01-01T00:00:00.000Z",
+      knownAt: "2026-01-01T00:00:00.000Z",
+    });
+    await client.request("memory.claimRecord", {
+      ...scope,
+      requestId: "req-claim-priv-gatef",
+      title: "Restrição Interna Secreta",
+      content: "Segredo confidencial token-db-only",
+      visibility: "db_only",
+      author: "Autor",
+      reason: "Sigilo absoluto",
+      promoteCanonical: true,
+      conflictKey: secretKey,
+      conflictPolarity: "forbid",
+      validFrom: "2026-01-01T00:00:00.000Z",
+      knownAt: "2026-01-02T00:00:00.000Z",
+    });
+
+    const compiled = await client.request("compiler.compile", {
+      ...scope,
+      objective: "Compilar contexto com conflito privado oculto",
+      destinationId: "codex_mock",
+      budgetBytes: 8192,
+    });
+    assert.equal(compiled.publicManifest.recommendationSuspended, true);
+    assert.ok(compiled.publicManifest.conflicts.some((c) => c.blocking));
+    assert.ok(!JSON.stringify(compiled.publicManifest).includes(secretKey));
+    assert.ok(
+      !JSON.stringify(compiled.publicManifest).includes(
+        "Restrição Interna Secreta",
+      ),
+    );
+
+    const session = await client.request("arena.sessionCreate", {
+      ...scope,
+      requestId: "req-arena-gatef",
+      title: "Gate F Arena",
+      objective: "Impedir reexecucao",
+      backendMode: "mock_supervised",
+      humanConfirmed: true,
+      criteria: {
+        sharedObjective: "Comparar",
+        items: [{ criterionId: "c1", label: "Qualidade", weight: 1 }],
+      },
+      hypotheses: [
+        {
+          hypothesisId: "ha",
+          label: "A",
+          summary: "A",
+          targetPaths: ["a.txt"],
+          proposedEdits: [{ path: "a.txt", action: "create", content: "A\n" }],
+          mockBehavior: "complete",
+        },
+        {
+          hypothesisId: "hb",
+          label: "B",
+          summary: "B",
+          targetPaths: ["b.txt"],
+          proposedEdits: [{ path: "b.txt", action: "create", content: "B\n" }],
+          mockBehavior: "complete",
+        },
+      ],
+    });
+    const ran = await client.request("arena.sessionRun", {
+      ...scope,
+      sessionId: session.sessionId,
+      humanConfirmed: true,
+    });
+    assert.equal(ran.status, "ready_for_review");
+    await assert.rejects(
+      client.request("arena.sessionRun", {
+        ...scope,
+        sessionId: session.sessionId,
+        humanConfirmed: true,
+      }),
+      /arena_session_invalidated/,
+    );
   },
 );

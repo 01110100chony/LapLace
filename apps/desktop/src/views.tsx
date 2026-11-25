@@ -168,7 +168,7 @@ export function ProjectView({
   if (section === "graph" && graph && resume)
     return (
       <ProjectGraphView
-        key={sectionFocus ?? "overview"}
+        key={`${resume.scope.projectId}:${resume.scope.worktreeId}:${sectionFocus ?? "overview"}`}
         data={graph}
         resume={resume}
         client={decisionClient}

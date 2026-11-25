@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { lstat, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { dirname, isAbsolute, relative } from "node:path";
 import {
   plannerGrantDefaultTtlMs,
   type ApplyLocalInput,
@@ -46,6 +46,7 @@ import {
 } from "@laplace/core";
 import type { openCatalog } from "./catalog.ts";
 import { sha256 } from "./context.ts";
+import { resolveContainmentPath } from "./safe-path.ts";
 import type { createDirtyOverlayService } from "./dirty-overlay-service.ts";
 import { canonicalPath, GitError } from "./git.ts";
 import {
@@ -73,28 +74,11 @@ function excerpt(chunks: Buffer[]): string {
 }
 
 function resolveInsideBase(baseDir: string, rel: string): string {
-  const target = rel === "" || rel === "." ? baseDir : resolve(baseDir, rel);
-  const diff = relative(baseDir, target);
-  if (diff.startsWith("..") || isAbsolute(diff)) {
-    throw new GitError("planner_invalid_input");
-  }
-  if (existsSync(baseDir)) {
-    const canonicalBase = realpathSync.native(baseDir);
-    let cursor = target;
-    while (!existsSync(cursor)) {
-      const parent = dirname(cursor);
-      if (parent === cursor) break;
-      cursor = parent;
-    }
-    if (existsSync(cursor)) {
-      const canonicalCursor = realpathSync.native(cursor);
-      const canonicalDiff = relative(canonicalBase, canonicalCursor);
-      if (canonicalDiff.startsWith("..") || isAbsolute(canonicalDiff)) {
-        throw new GitError("planner_invalid_input");
-      }
-    }
-  }
-  return target;
+  return resolveContainmentPath(
+    baseDir,
+    rel,
+    () => new GitError("planner_invalid_input"),
+  );
 }
 
 export function buildWhitelistedEnv(
@@ -412,7 +396,7 @@ export function createPlannerService(deps: {
           {
             mode: "codex_cli_workspace",
             available: helperAvailable,
-            verified: helperAvailable,
+            verified: false,
             blockedReason: helperAvailable
               ? null
               : "Helper nativo laplace-codex-job ausente no ambiente atual.",
@@ -746,15 +730,17 @@ export function createPlannerService(deps: {
             await deps.beforeFileWriteHook(file.path);
           }
 
+          const verifiedPath = resolveInsideBase(worktree.root, file.path);
           if (file.action === "deleted") {
-            await unlink(absPath);
+            await unlink(verifiedPath);
           } else {
             const blob = afterBlobs.get(file.path);
             if (!blob || blob.sha256 !== file.afterSha256) {
               throw new GitError("apply_conflict_detected");
             }
-            await mkdir(dirname(absPath), { recursive: true });
-            await writeFile(absPath, blob.content);
+            await mkdir(dirname(verifiedPath), { recursive: true });
+            const postMkdirPath = resolveInsideBase(worktree.root, file.path);
+            await writeFile(postMkdirPath, blob.content);
           }
 
           appliedRollback.push({ absPath, existed, originalBytes });

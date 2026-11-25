@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import type {
   ClaimCorrectInput,
   ClaimDetailResult,
@@ -24,6 +23,7 @@ import {
 import type { openCatalog } from "./catalog.ts";
 import { sha256 } from "./context.ts";
 import { GitError } from "./git.ts";
+import { resolveContainmentPath } from "./safe-path.ts";
 
 type CatalogStore = ReturnType<typeof openCatalog>;
 type WithCatalog = <T>(operation: (store: CatalogStore) => T) => T;
@@ -97,7 +97,11 @@ function resolveAttachment(
       sha256: ref.sha256,
       chunk: ref.chunk,
     });
-    const diskPath = join(worktreeRoot, ref.path);
+    const diskPath = resolveContainmentPath(
+      worktreeRoot,
+      ref.path,
+      () => new GitError("memory_invalid_input"),
+    );
     if (!existsSync(diskPath)) {
       return {
         state: "gap",

@@ -112,10 +112,36 @@ export function createContextCompilerService(deps: {
 
         const f3Data = store.f3.listAllScopeClaimsAndRevisions(scope);
         if (f3Data.revisions.length > 0) {
-          const projected = projectBitemporalState(f3Data.revisions, {
+          const publicRevisions = f3Data.revisions.filter(
+            (rev) => rev.visibility !== "db_only",
+          );
+          const hasDbOnlyRevisions =
+            publicRevisions.length < f3Data.revisions.length;
+          const projected = projectBitemporalState(publicRevisions, {
             knownAt: compiledAt,
             validAt: compiledAt,
           });
+          if (hasDbOnlyRevisions) {
+            const fullProjected = projectBitemporalState(f3Data.revisions, {
+              knownAt: compiledAt,
+              validAt: compiledAt,
+            });
+            const publicConflictKeys = new Set(
+              projected.conflicts.map((c) => c.conflictKey),
+            );
+            const hasPrivateConflict = fullProjected.conflicts.some(
+              (c) => !publicConflictKeys.has(c.conflictKey),
+            );
+            if (hasPrivateConflict) {
+              blockingConflicts.push({
+                kind: "canonical_contradiction",
+                blocking: true,
+                summary:
+                  "Contradição material envolvendo restrição privada; recomendação suspensa.",
+                detectedAt: compiledAt,
+              });
+            }
+          }
           for (const conflict of projected.conflicts) {
             blockingConflicts.push({
               kind: "canonical_contradiction",
