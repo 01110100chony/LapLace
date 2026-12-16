@@ -25,6 +25,14 @@ Levantamento documental de 16/12/2026. Os links descrevem comportamentos de seus
 
 ## Viabilidade e próximos experimentos
 
+### Decisão ADE-01 · Editor local
+
+Em `8b6b06c`, Alterações Git permite revisar versões capturadas, mas abrir um arquivo limpo para editar ainda exige sair do LapLace. A extensão mínima adiciona `working.openFile` e `working.saveFile` ao grupo IPC existente. A alternativa de instalar um editor com servidor de linguagens ampliaria dependências, leitura e execução no checkout antes de provar o ciclo de edição.
+
+O identificador do catálogo resolve a worktree no serviço. O serviço confere a identidade Git e reaproveita as regras de caminhos da captura, incluindo exclusões, links e projetos aninhados. O editor trabalha sobre arquivos regulares UTF-8 existentes de até 12 KiB. O recibo combina identidade, versão do arquivo, bytes e revisão Git. Salvar é explícito, refaz a inspeção e usa substituição com arquivo temporário no mesmo diretório. A última comparação reduz a janela de corrida externa, pois o sistema de arquivos não oferece uma operação condicional pelo hash. A gravação não executa comandos do projeto nem entrega contexto a um agente.
+
+O incremento é aditivo e não migra SQLite. A reversão remove a superfície de edição e as duas operações. Arquivos já salvos permanecem na worktree para revisão via Git. Preferências locais de navegação podem ser apagadas sem afetar arquivos ou evidências.
+
 As opções abaixo são propostas, sem promessas de disponibilidade na RC. Todas exigem uma decisão específica antes de ampliar permissões ou persistência.
 
 - **Editor.** Avaliar [CodeMirror 6](https://codemirror.net/) carregado sob demanda sobre o comparador de texto. Começar por leitura de snapshots e diffs. Só oferecer gravação após validar identidade, digest anterior, codificação, BOM, CRLF e escrita recuperável. Prova eliminatória com dois escritores, substituição por link e falha de disco. Preservar a edição externa em todos os casos. Medir o custo de abertura antes de incluir mais linguagens.
