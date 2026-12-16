@@ -25,6 +25,7 @@
     "allow-codex-request",
     "allow-task-request",
     "allow-working-request",
+    "allow-studio-create-worktree",
     "allow-resume-request",
     "allow-compiler-request",
     "allow-memory-request",
