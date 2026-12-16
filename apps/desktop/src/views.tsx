@@ -20,6 +20,7 @@ import { ProjectTaskDigest } from "./ProjectTaskDigest";
 import { ResumeCockpit } from "./ResumeCockpit";
 import { TaskView, type TaskProposal } from "./TaskView";
 import { SpectralField } from "./SpectralField";
+import { StudioView } from "./StudioView";
 import { VisualIcon } from "./VisualIcon";
 import { projectDestinations, type ProjectSection } from "./navigation";
 import { EmptyState } from "./WorkView";
@@ -271,6 +272,36 @@ export function ProjectView({
           proposal={taskProposal}
           openAgents={() => onSection("planner")}
         />
+      ) : section === "studio" ? (
+        !loading &&
+        (status.state === "ready" &&
+        identity?.verification === "verified" &&
+        !identity.requiresConfirmation &&
+        identity.legacyProjectId === project.id &&
+        identity.root === project.root ? (
+          <StudioView
+            key={JSON.stringify([
+              identity.scope,
+              project.root,
+              resume?.computedAt,
+            ])}
+            identity={identity}
+            resume={resume}
+            working={workingClient}
+            planner={plannerClient}
+            navigate={onSection}
+          />
+        ) : (
+          <EmptyState icon="git" title="Confirme o checkout antes de comparar">
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => onSection("overview")}
+            >
+              Verificar identidade na Retomada
+            </button>
+          </EmptyState>
+        ))
       ) : section === "working" ? (
         <WorkingTreeView
           key={project.root}
