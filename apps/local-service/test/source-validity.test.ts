@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { writeFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
 import { fixture, git } from "./fixtures/ipc-harness.ts";
 
 test("A fonte muda entre prévia, aprovação e entrega, inclusive após reinício", async (t) => {
@@ -77,6 +78,14 @@ test("A fonte muda entre prévia, aprovação e entrega, inclusive após reiníc
   await client.close();
   await writeFile(file, original.replace("centavos", "reais"));
   client = env.start(env.dataDir);
+  await assert.rejects(
+    client.request("compiler.mcpCall", {
+      ...auth,
+      grantId: grant.grantId,
+      method: "summary",
+    }),
+    { message: "codex_selection_invalid" },
+  );
   await assert.rejects(deliver(), { message: "codex_selection_invalid" });
   await assert.rejects(approve(), { message: "codex_selection_invalid" });
   assert.equal((await compile()).publicManifest.status, "conflict_suspended");
@@ -102,4 +111,29 @@ test("A fonte muda entre prévia, aprovação e entrega, inclusive após reiníc
   await assert.rejects(deliver(), { message: "codex_selection_invalid" });
   await unlink(file);
   assert.equal((await compile()).publicManifest.status, "conflict_suspended");
+  const other = await env.repository("other");
+  await client.request("workspace.addLocal", { path: other });
+  await client.request("project.select", { projectId: project.id });
+  await assert.rejects(deliver(), { message: "grant_revoked" });
+  await client.request("decision.purge", {
+    ...scope,
+    assertionId: decision.assertionId,
+    expectedRevision: 2,
+    confirmedScope: true,
+    reason: "Expurgo das cópias compiladas",
+  });
+  await client.close();
+  const db = new DatabaseSync(env.database, { readOnly: true });
+  try {
+    assert.equal(
+      db
+        .prepare(
+          "SELECT 1 FROM f2_compiled_manifests WHERE instr(payloads_json,?)>0",
+        )
+        .get(decision.content),
+      undefined,
+    );
+  } finally {
+    db.close();
+  }
 });

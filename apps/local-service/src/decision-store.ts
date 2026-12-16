@@ -160,6 +160,41 @@ export function createDecisionStore(
 ) {
   const journalPath = join(dataDir, "purge-tombstones.json");
   const purgeEpochs = new Map<string, number>();
+  // Compiled payloads are private cached copies, distinct from shared C01
+  // blobs. Redact only this assertion, including on backup reconciliation.
+  function redactCompiledCopies(assertionId: string, purgedAt: string) {
+    const copies = database
+      .prepare(
+        `SELECT m.rowid AS id, m.manifest_digest AS digest,
+      m.project_id AS project, m.binding_id AS binding, m.worktree_id AS tree, p.key AS ref
+      FROM f2_compiled_manifests m, json_each(m.payloads_json) p
+      WHERE json_extract(p.value,'$.anchor.kind') = 'decision'
+        AND json_extract(p.value,'$.anchor.assertionId') = ?`,
+      )
+      .all(assertionId);
+    for (const row of copies) {
+      // Even the mock answer can quote the source verbatim. Preserve the
+      // audit envelope and human verdict, never the generated quotation.
+      database
+        .prepare(
+          `UPDATE f2_query_audits SET record_json=json_set(record_json,'$.responseText',NULL)
+        WHERE manifest_digest=? AND project_id=? AND binding_id=? AND worktree_id=?`,
+        )
+        .run(row.digest!, row.project!, row.binding!, row.tree!);
+      database
+        .prepare(
+          `UPDATE f2_session_grants SET revoked_at=?, revoke_reason='Expurgo de decisão'
+        WHERE manifest_digest=? AND project_id=? AND binding_id=? AND worktree_id=? AND revoked_at IS NULL`,
+        )
+        .run(purgedAt, row.digest!, row.project!, row.binding!, row.tree!);
+      database
+        .prepare(
+          `UPDATE f2_compiled_manifests SET payloads_json=json_remove(payloads_json,?),
+        preview_json=json_remove(preview_json,'$.sourceSeal') WHERE rowid=?`,
+        )
+        .run("$." + JSON.stringify(row.ref), row.id!);
+    }
+  }
 
   const selectDecision = database.prepare(`
     SELECT assertion_id, project_id, binding_id, worktree_id, current_revision, status
@@ -436,6 +471,7 @@ export function createDecisionStore(
           deleteLinksByAssertion.run(entry.assertionId);
           deleteRevisionsByAssertion.run(entry.assertionId);
           deleteDecisionByAssertion.run(entry.assertionId);
+          redactCompiledCopies(entry.assertionId, entry.purgedAt);
         }
       });
 
@@ -741,6 +777,7 @@ export function createDecisionStore(
           deleteRevisionsByAssertion.run(input.assertionId).changes,
         );
         deleteDecisionByAssertion.run(input.assertionId);
+        redactCompiledCopies(input.assertionId, purgedAt);
 
         return {
           scope,

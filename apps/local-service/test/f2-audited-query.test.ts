@@ -33,7 +33,7 @@ test(
     );
     assert.ok(entry?.outcome === "included");
 
-    await mock.request("decision.record", {
+    const promoted = await mock.request("decision.record", {
       ...idA.scope,
       requestId: "req-m03-canon",
       assertionId: null,
@@ -266,6 +266,21 @@ test(
       3,
     );
 
+    await offline.request("decision.purge", {
+      ...idA.scope,
+      assertionId: promoted.assertionId,
+      expectedRevision: 1,
+      confirmedScope: true,
+      reason: "Retirar cópias derivadas da decisão",
+    });
+    const redacted = await offline.request("compiler.auditList", idA.scope);
+    const preserved = redacted.items.find(
+      (item) => item.auditId === mcpRun.auditId,
+    );
+    assert.ok(mcpRun.responseText?.includes("regraAuditoria"));
+    assert.ok(preserved);
+    assert.equal(preserved.responseText, null);
+    assert.deepEqual(preserved.delivered, mcpRun.delivered);
     await offline.close();
   },
 );

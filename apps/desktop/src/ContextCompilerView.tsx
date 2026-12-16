@@ -1160,7 +1160,15 @@ export function ContextCompilerView({
                     </span>
                     <span className="badge">
                       MCP: <code>{audit.mcpAdherence}</code> (
-                      {audit.observedReads.length} leituras)
+                      {audit.observedReads.length} chamadas ·{" "}
+                      {
+                        audit.observedReads.filter(
+                          (r) =>
+                            r.tool === "laplace_context_read" &&
+                            r.outcome === "allowed",
+                        ).length
+                      }{" "}
+                      leituras de fonte permitidas)
                     </span>
                   </div>
                   <p className="observed">
