@@ -9,5 +9,6 @@ import "./preview/instruments.css";
 import "./shell.css";
 import "./graph/graph.css";
 import "./studio.css";
+import "./workbench.css";
 
 createRoot(document.getElementById("root")!).render(<App />);

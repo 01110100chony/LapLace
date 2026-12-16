@@ -8,7 +8,7 @@ export const projectDestinations = [
   { id: "graph", label: "KGraph", icon: "graph" },
   { id: "tasks", label: "Tarefas", icon: "tasks" },
   { id: "planner", label: "Supervisão", icon: "agent" },
-  { id: "intelligence", label: "Inteligência", icon: "split" },
+  { id: "intelligence", label: "Inteligência", icon: "spark" },
   { id: "working", label: "Alterações Git", icon: "git" },
 ] as const satisfies readonly { id: string; label: string; icon: IconName }[];
 

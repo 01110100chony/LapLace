@@ -1,3 +1,5 @@
+import { BenchHeading, WorkbenchNav, executionLabels } from "./Workbench";
+import { VisualIcon } from "./VisualIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   BoundaryStatusResult,
@@ -26,6 +28,14 @@ import {
 } from "./instruments/LivingInstruments";
 import { TextComparison } from "./TextComparison";
 
+const preflightLabels = {
+  valid: "Base válida",
+  blocked: "Bloqueada",
+  invalidated_by_drift: "Base alterada",
+};
+const riskLabels = { low: "baixo", medium: "médio", high: "alto" };
+type PlannerTab = "plans" | "runs" | "checks";
+
 type PlannerClient = ReturnType<typeof createDesktopClient>["planner"];
 
 export function PlannerSupervisionView({
@@ -45,6 +55,7 @@ export function PlannerSupervisionView({
   activeScopeKeyRef.current = scopeKey;
   const generationRef = useRef(0);
 
+  const [tab, setTab] = useState<PlannerTab>("plans");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -78,10 +89,11 @@ export function PlannerSupervisionView({
 
   // Review / Apply controls (distinct human confirmations)
   const [grantConfirmed, setGrantConfirmed] = useState(false);
-  const [execActionConfirmed, setExecActionConfirmed] = useState(false);
+  const [confirmedAction, setConfirmedAction] = useState<string | null>(null);
   const [diffReviewConfirmed, setDiffReviewConfirmed] = useState(false);
-  const [verifierApproveConfirmed, setVerifierApproveConfirmed] =
-    useState(false);
+  const [confirmedVerifier, setConfirmedVerifier] = useState<string | null>(
+    null,
+  );
   const [reviewer, setReviewer] = useState("operador");
   const [reviewNote, setReviewNote] = useState("");
   const [applyConfirmed, setApplyConfirmed] = useState(false);
@@ -159,9 +171,9 @@ export function PlannerSupervisionView({
     setVerifiers([]);
     setVerifierRuns([]);
     setGrantConfirmed(false);
-    setExecActionConfirmed(false);
+    setConfirmedAction(null);
     setDiffReviewConfirmed(false);
-    setVerifierApproveConfirmed(false);
+    setConfirmedVerifier(null);
     setApplyConfirmed(false);
     setTargetExecutionId("");
 
@@ -187,6 +199,16 @@ export function PlannerSupervisionView({
   const activeScope = scope;
   const activeKey = scopeKey;
   const selectedPlan = plans.find((p) => p.planId === selectedPlanId) ?? null;
+  const planReview =
+    selectedPlan &&
+    diffView &&
+    executions.some(
+      (exec) =>
+        exec.planId === selectedPlan.planId &&
+        exec.executionId === diffView.executionId,
+    )
+      ? diffView.latestReview
+      : null;
 
   async function runScoped(action: (gen: number) => Promise<void>) {
     const gen = ++generationRef.current;
@@ -237,14 +259,15 @@ export function PlannerSupervisionView({
       targetBranch: targetBranch.trim() || null,
       targetPaths: paths.length > 0 ? paths : ["README.md"],
       ...(edits ? { proposedEdits: edits } : {}),
-      ...(sessionGrantId.trim()
+      ...(backendMode.startsWith("codex_cli_") && sessionGrantId.trim()
         ? { sessionGrantId: sessionGrantId.trim() }
         : {}),
     });
     if (!isCurrent(activeKey, gen)) return;
     setSelectedPlanId(created.planId);
+    setGrantConfirmed(false);
     setNotice(
-      `Plano criado (${created.riskLevel}, pre-flight: ${created.preflightStatus}).`,
+      `Plano criado · risco ${riskLabels[created.riskLevel]} · ${preflightLabels[created.preflightStatus]}.`,
     );
     await refreshAll(activeScope, activeKey, gen);
   }
@@ -253,7 +276,7 @@ export function PlannerSupervisionView({
     const res = await client.planPreflight({ ...activeScope, planId });
     if (!isCurrent(activeKey, gen)) return;
     setPreflight(res);
-    setNotice(`Pre-Flight: ${res.status}`);
+    setNotice(preflightLabels[res.status]);
     await refreshAll(activeScope, activeKey, gen);
   }
 
@@ -282,7 +305,10 @@ export function PlannerSupervisionView({
     });
     if (!isCurrent(activeKey, gen)) return;
     setGrantConfirmed(false);
-    setNotice("OperationGrant emitido com confirmação humana.");
+    setNotice(
+      "Autorização emitida. Confira o plano antes de iniciar a execução.",
+    );
+    setTab("runs");
     await refreshAll(activeScope, activeKey, gen);
   }
 
@@ -375,7 +401,29 @@ export function PlannerSupervisionView({
   }
 
   return (
-    <div className="workspace-flow" aria-busy={busy || undefined}>
+    <div className="workspace-flow workbench" aria-busy={busy || undefined}>
+      <WorkbenchNav<PlannerTab>
+        label="Ferramentas de supervisão"
+        current={tab}
+        select={(next) => {
+          if (next === tab) return;
+          setConfirmedAction(null);
+          setConfirmedVerifier(null);
+          setGrantConfirmed(false);
+          setApplyConfirmed(false);
+          setDiffReviewConfirmed(false);
+          setTab(next);
+        }}
+        busy={busy}
+        refresh={() =>
+          void runScoped((gen) => refreshAll(activeScope, activeKey, gen))
+        }
+        items={[
+          ["plans", "Planejamento", "git"],
+          ["runs", "Execuções", "agent"],
+          ["checks", "Verificadores", "terminal"],
+        ]}
+      />
       {error && (
         <div className="error-banner" role="alert">
           <strong>{error}</strong>
@@ -387,797 +435,974 @@ export function PlannerSupervisionView({
         </p>
       )}
 
-      <section className="dashboard-panel">
-        <header className="dashboard-heading">
-          <h2>Fronteira de Isolamento &amp; LPAC (INV-07)</h2>
-          <button
-            type="button"
-            className="button"
-            disabled={busy}
-            onClick={() =>
-              void runScoped((gen) => refreshAll(activeScope, activeKey, gen))
-            }
-          >
-            Atualizar estado
-          </button>
-        </header>
-        {boundary && (
-          <div>
-            <p>
-              <strong>LPAC estrito:</strong>{" "}
-              {boundary.lpacVerified ? "Verificado" : "Bloqueado"} ·{" "}
-              <code>{boundary.lpacDetail}</code>
-            </p>
-            <p className="muted">
-              Helper nativo (`laplace-codex-job`):{" "}
-              {boundary.supervisionHelperAvailable ? "Disponível" : "Ausente"}
-            </p>
-            <ul>
-              {boundary.backends.map((b) => (
-                <li key={b.mode}>
-                  <code>{b.mode}</code> —{" "}
-                  {b.available ? "disponível" : "bloqueado"}
-                  {b.blockedReason ? ` (${b.blockedReason})` : ""}
+      {boundary && (
+        <details className="bench-details bench-boundary">
+          <summary>
+            <VisualIcon name="shield" />
+            <strong>Ambiente de execução</strong>
+            <span
+              className={
+                boundary.strictBackendAllowed && boundary.lpacVerified
+                  ? "bench-status"
+                  : "bench-status warning"
+              }
+            >
+              <VisualIcon name="lock" />
+              {boundary.strictBackendAllowed && boundary.lpacVerified
+                ? "Isolamento verificado"
+                : "Isolamento estrito bloqueado"}
+            </span>
+            <span className="boundary-summary">Diagnóstico</span>
+            <VisualIcon name="chevron" />
+          </summary>
+          <div className="work-stack">
+            <ul className="boundary-modes">
+              {boundary.backends.map((mode) => (
+                <li key={mode.mode}>
+                  <strong>{executionLabels[mode.mode]}</strong>
+                  <span
+                    className={
+                      mode.available ? "bench-status" : "bench-status warning"
+                    }
+                  >
+                    <VisualIcon name={mode.available ? "check" : "lock"} />
+                    {mode.available ? "Disponível" : "Bloqueado"}
+                  </span>
+                  {mode.blockedReason &&
+                    mode.blockedReason !== boundary.lpacDetail && (
+                      <small>{mode.blockedReason}</small>
+                    )}
                 </li>
               ))}
             </ul>
-          </div>
-        )}
-      </section>
-
-      <section className="dashboard-panel">
-        <header className="dashboard-heading">
-          <h2>Planejador Git &amp; Pre-Flight (F4-M01)</h2>
-          <button
-            type="button"
-            className="button"
-            disabled={busy}
-            onClick={() => void runScoped(handleExplore)}
-          >
-            Explorar Checkout (Read-Only)
-          </button>
-        </header>
-        {exploration && (
-          <div className="panel">
             <p>
-              <strong>HEAD:</strong>{" "}
-              <code>{exploration.base.head ?? "(unborn)"}</code> ·{" "}
-              <strong>Branch:</strong>{" "}
-              <code>{exploration.base.branch ?? "(detached)"}</code> ·{" "}
-              <strong>Worktrees dedicadas ativas:</strong>{" "}
-              {exploration.dedicatedWorktreeCount}
+              Serviço nativo de supervisão ·{" "}
+              {boundary.supervisionHelperAvailable ? "Disponível" : "Ausente"}
             </p>
-            <p className="muted">
-              Sujos: {exploration.dirtyPaths.length} · Conflitos:{" "}
-              {exploration.conflictedPaths.length}
-            </p>
+            <code>LPAC · {boundary.lpacDetail}</code>
           </div>
-        )}
+        </details>
+      )}
+      {tab === "plans" && (
+        <section className="dashboard-panel">
+          <BenchHeading
+            icon="git"
+            title="Planejar alteração"
+            detail="Defina o escopo e confira a base Git antes de autorizar qualquer execução."
+          >
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={() => void runScoped(handleExplore)}
+            >
+              <VisualIcon name="search" />
+              Inspecionar checkout
+            </button>
+          </BenchHeading>
+          {exploration && (
+            <div className="panel">
+              <p>
+                <strong>HEAD:</strong>{" "}
+                <code>{exploration.base.head ?? "(unborn)"}</code> ·{" "}
+                <strong>Branch:</strong>{" "}
+                <code>{exploration.base.branch ?? "(detached)"}</code> ·{" "}
+                <strong>Worktrees dedicadas ativas:</strong>{" "}
+                {exploration.dedicatedWorktreeCount}
+              </p>
+              <p className="muted">
+                Arquivos alterados: {exploration.dirtyPaths.length} · Conflitos:{" "}
+                {exploration.conflictedPaths.length}
+              </p>
+            </div>
+          )}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void runScoped(handlePlanCreate);
-          }}
-        >
-          <div className="field-group">
+          <form
+            className="work-stack"
+            aria-label="Criar plano Git"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void runScoped(handlePlanCreate);
+            }}
+          >
+            <div className="bench-fields plan-fields">
+              <label>
+                Título do plano
+                <input
+                  value={planTitle}
+                  onChange={(e) => setPlanTitle(e.target.value)}
+                  placeholder="Atualizar a documentação"
+                />
+              </label>
+              <label>
+                Objetivo
+                <input
+                  value={planObjective}
+                  onChange={(e) => setPlanObjective(e.target.value)}
+                  placeholder="O que precisa mudar?"
+                />
+              </label>
+              <label>
+                Tipo de operação
+                <select
+                  value={operationKind}
+                  onChange={(e) =>
+                    setOperationKind(e.target.value as PlannerOperationKind)
+                  }
+                >
+                  <option value="worktree_edit">
+                    Editar em outra worktree
+                  </option>
+                  <option value="branch_patch">Preparar patch em branch</option>
+                  <option value="agent_supervised">Supervisionar agente</option>
+                  <option value="verifier_only">Executar verificador</option>
+                </select>
+              </label>
+              <label>
+                Modo de execução
+                <select
+                  value={backendMode}
+                  onChange={(e) =>
+                    setBackendMode(e.target.value as PlannerBackendMode)
+                  }
+                >
+                  {(Object.keys(executionLabels) as PlannerBackendMode[]).map(
+                    (mode) => {
+                      const available = boundary?.backends.find(
+                        (item) => item.mode === mode,
+                      )?.available;
+                      const blocked =
+                        available === false ||
+                        (mode === "codex_cli_isolated" &&
+                          (!boundary?.lpacVerified ||
+                            !boundary.strictBackendAllowed));
+                      return (
+                        <option key={mode} value={mode} disabled={blocked}>
+                          {executionLabels[mode]}
+                          {blocked ? " · bloqueado" : ""}
+                        </option>
+                      );
+                    },
+                  )}
+                </select>
+              </label>
+              <label>
+                Arquivos separados por vírgula
+                <input
+                  className="bench-code"
+                  spellCheck={false}
+                  value={targetPathsText}
+                  onChange={(e) => setTargetPathsText(e.target.value)}
+                />
+              </label>
+              <label>
+                Branch de destino (opcional)
+                <input
+                  className="bench-code"
+                  placeholder="Usar a base atual"
+                  spellCheck={false}
+                  value={targetBranch}
+                  onChange={(e) => setTargetBranch(e.target.value)}
+                />
+              </label>
+            </div>
             <label>
-              Título do plano
-              <input
-                value={planTitle}
-                onChange={(e) => setPlanTitle(e.target.value)}
-                placeholder="Ex.: Atualizar documentação F4"
-              />
-            </label>
-            <label>
-              Objetivo
-              <input
-                value={planObjective}
-                onChange={(e) => setPlanObjective(e.target.value)}
-                placeholder="Descrição da operação isolada"
-              />
-            </label>
-            <label>
-              Tipo de operação
-              <select
-                value={operationKind}
-                onChange={(e) =>
-                  setOperationKind(e.target.value as PlannerOperationKind)
-                }
-              >
-                <option value="worktree_edit">worktree_edit</option>
-                <option value="branch_patch">branch_patch</option>
-                <option value="agent_supervised">agent_supervised</option>
-                <option value="verifier_only">verifier_only</option>
-              </select>
-            </label>
-            <label>
-              Backend
-              <select
-                value={backendMode}
-                onChange={(e) =>
-                  setBackendMode(e.target.value as PlannerBackendMode)
-                }
-              >
-                <option value="mock_supervised">mock_supervised</option>
-                <option value="local_process_job">local_process_job</option>
-                <option value="codex_cli_workspace">codex_cli_workspace</option>
-                <option value="codex_cli_isolated">
-                  codex_cli_isolated (bloqueado)
-                </option>
-              </select>
-            </label>
-            <label>
-              Caminhos alvo (vírgula)
-              <input
-                value={targetPathsText}
-                onChange={(e) => setTargetPathsText(e.target.value)}
-              />
-            </label>
-            <label>
-              Branch alvo (opcional)
-              <input
-                value={targetBranch}
-                onChange={(e) => setTargetBranch(e.target.value)}
-              />
-            </label>
-            <label>
-              Conteúdo simulado (opcional)
+              {backendMode === "mock_supervised"
+                ? "Conteúdo simulado"
+                : "Conteúdo proposto"}{" "}
+              para o primeiro arquivo (opcional)
               <textarea
-                rows={2}
+                rows={3}
+                className="bench-code"
+                spellCheck={false}
+                placeholder="Cole aqui o conteúdo que deseja testar"
                 value={proposedContent}
                 onChange={(e) => setProposedContent(e.target.value)}
               />
             </label>
-            <label>
-              SessionGrant F2 (para Codex)
-              <input
-                value={sessionGrantId}
-                onChange={(e) => setSessionGrantId(e.target.value)}
-              />
-            </label>
-          </div>
-          <button type="submit" className="button primary" disabled={busy}>
-            Simular &amp; Criar Plano
-          </button>
-        </form>
-
-        {plans.length > 0 && (
-          <div className="work-actions" role="group" aria-label="Planos salvos">
-            {plans.map((p) => (
-              <button
-                key={p.planId}
-                type="button"
-                className="button"
-                aria-pressed={selectedPlan?.planId === p.planId}
-                onClick={() => {
-                  setSelectedPlanId(p.planId);
-                  setGrantConfirmed(false);
-                }}
-              >
-                {p.title} ({p.riskLevel})
-              </button>
-            ))}
-          </div>
-        )}
-
-        {selectedPlan && (
-          <div className="panel">
-            <p>
-              <strong>Plano selecionado:</strong> {selectedPlan.title} ·{" "}
-              <code>{selectedPlan.backendMode}</code> · risco{" "}
-              <strong>{selectedPlan.riskLevel}</strong> · preflight:{" "}
-              <code>{selectedPlan.preflightStatus}</code> · base:{" "}
-              <CopyableHash
-                value={selectedPlan.baseDigest}
-                label="Copiar baseDigest"
-              />
-            </p>
-            <GitTopology
-              title="Topologia checkout ↔ worktree dedicada"
-              baseLabel={selectedPlan.base.branch ?? "Checkout base"}
-              branchLabel={selectedPlan.targetBranch ?? "Worktree dedicada"}
-              binding={
-                !selectedPlan.conflicts.some(
-                  (c) => c.kind === "drift_detected" && c.blocking,
-                )
-              }
-              reviewed={diffView?.latestReview?.choice === "approved"}
-              steps={[
-                {
-                  id: "preconditions",
-                  shortLabel: "Vínculo",
-                  name: "Precondições do plano",
-                  selected: selectedPlan.preconditions.every(
-                    (p) => p.satisfied,
-                  ),
-                },
-                {
-                  id: "preflight",
-                  shortLabel: "Pre-Flight",
-                  name: "Comparação base ↔ disco",
-                  selected:
-                    preflight?.planId === selectedPlan.planId
-                      ? preflight.executionAllowed
-                      : selectedPlan.preflightStatus === "valid",
-                },
-                {
-                  id: "review",
-                  shortLabel: "Revisão",
-                  name: "Revisão humana do diff",
-                  selected: Boolean(diffView?.latestReview),
-                },
-              ]}
-            />
-            <PreFlightAstrolabe
-              title="Astrolábio de precondições (F4)"
-              detail={
-                preflight?.planId === selectedPlan.planId
-                  ? preflight.status
-                  : selectedPlan.preflightStatus
-              }
-              conditions={(preflight?.planId === selectedPlan.planId
-                ? preflight.preconditions
-                : selectedPlan.preconditions
-              ).map((cond) => ({
-                label: cond.label,
-                value: cond.detail,
-                ok: cond.satisfied,
-              }))}
-            />
-            <label className="cockpit-check">
-              <input
-                type="checkbox"
-                checked={grantConfirmed}
-                onChange={(e) => setGrantConfirmed(e.target.checked)}
-              />
-              Confirmo emissão de OperationGrant escopado para este baseDigest
-            </label>
-            <div className="work-actions">
-              <button
-                type="button"
-                className="button"
-                disabled={busy}
-                onClick={() =>
-                  void runScoped((gen) =>
-                    handlePreflight(selectedPlan.planId, gen),
-                  )
-                }
-              >
-                Verificar Pre-Flight
-              </button>
-              <button
-                type="button"
-                className="button primary"
-                disabled={
-                  busy || selectedPlan.status !== "ready" || !grantConfirmed
-                }
-                onClick={() =>
-                  void runScoped((gen) => handleIssueGrant(selectedPlan, gen))
-                }
-              >
-                Emitir OperationGrant (Confirmado)
-              </button>
-            </div>
-            {preflight && preflight.planId === selectedPlan.planId && (
-              <p>
-                <strong>Resultado Pre-Flight:</strong>{" "}
-                <code>{preflight.status}</code> · drift:{" "}
-                {preflight.driftDetected
-                  ? preflight.driftReasons.join(", ")
-                  : "nenhum"}
-              </p>
+            {backendMode.startsWith("codex_cli_") && (
+              <label>
+                Autorização de contexto do Codex
+                <input
+                  className="bench-code"
+                  placeholder="ID da autorização emitida em Contexto"
+                  value={sessionGrantId}
+                  onChange={(e) => setSessionGrantId(e.target.value)}
+                />
+              </label>
             )}
-          </div>
-        )}
-      </section>
-
-      <section className="dashboard-panel">
-        <header className="dashboard-heading">
-          <h2>Central de Agentes &amp; Worktrees Dedicadas (F4-M02)</h2>
-        </header>
-        {selectedPlan && (
-          <div className="work-actions">
-            {grants
-              .filter(
-                (g) =>
-                  g.planId === selectedPlan.planId && g.status === "active",
-              )
-              .map((grant) => (
-                <div key={grant.grantId} className="work-actions">
-                  <button
-                    type="button"
-                    className="button primary"
-                    disabled={busy}
-                    onClick={() =>
-                      void runScoped((gen) =>
-                        handleStartExecution(selectedPlan, grant, gen),
-                      )
-                    }
-                  >
-                    Executar com Grant {grant.grantId.slice(0, 8)}
-                  </button>
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runScoped(async (gen) => {
-                        await client.grantRevoke({
-                          ...activeScope,
-                          grantId: grant.grantId,
-                          reason: "Revogado pelo operador na UI",
-                        });
-                        await refreshAll(activeScope, activeKey, gen);
-                      })
-                    }
-                  >
-                    Revogar Grant
-                  </button>
-                </div>
-              ))}
-          </div>
-        )}
-
-        <ul>
-          {executions.map((exec) => (
-            <li key={exec.executionId} className="panel">
-              <p>
-                <code>{exec.executionId.slice(0, 8)}</code> ·{" "}
-                <strong>{exec.state}</strong> · <code>{exec.backendMode}</code>{" "}
-                · worktree <code>{exec.worktreeStatus}</code>
-                {exec.recoveredAfterRestart
-                  ? " (recuperado após reinício)"
-                  : ""}
+            <footer className="bench-footer">
+              <p className="bench-hint">
+                <VisualIcon name="shield" />
+                {backendMode === "codex_cli_workspace"
+                  ? "Workspace Dev não oferece isolamento verificado."
+                  : "Criar o plano não altera os arquivos do checkout."}
               </p>
+              <button type="submit" className="button primary" disabled={busy}>
+                <VisualIcon name="plus" />
+                Simular e criar plano
+              </button>
+            </footer>
+          </form>
+
+          {plans.length > 0 && (
+            <div
+              className="work-actions saved-plans"
+              role="group"
+              aria-label="Planos salvos"
+            >
+              <h3>
+                <VisualIcon name="layers" />
+                Planos salvos
+              </h3>
+              {plans.map((p) => (
+                <button
+                  key={p.planId}
+                  type="button"
+                  className="button"
+                  aria-pressed={selectedPlan?.planId === p.planId}
+                  onClick={() => {
+                    setSelectedPlanId(p.planId);
+                    setGrantConfirmed(false);
+                  }}
+                >
+                  {p.title}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {selectedPlan && (
+            <div className="plan-review work-stack">
+              <div className="work-actions">
+                <strong>{selectedPlan.title}</strong>
+                <span className="bench-status">
+                  {executionLabels[selectedPlan.backendMode]}
+                </span>
+                <span>Risco {riskLabels[selectedPlan.riskLevel]}</span>
+                <CopyableHash
+                  value={selectedPlan.baseDigest}
+                  label="Copiar identificador da base"
+                />
+              </div>
+              <div className="plan-visuals">
+                <GitTopology
+                  title="Origem e worktree"
+                  baseLabel={selectedPlan.base.branch ?? "Checkout base"}
+                  branchLabel={selectedPlan.targetBranch ?? "Worktree dedicada"}
+                  binding={
+                    !selectedPlan.conflicts.some(
+                      (c) => c.kind === "drift_detected" && c.blocking,
+                    )
+                  }
+                  reviewed={planReview?.choice === "approved"}
+                  steps={[
+                    {
+                      id: "preconditions",
+                      shortLabel: "Vínculo",
+                      name: "Precondições do plano",
+                      selected: selectedPlan.preconditions.every(
+                        (p) => p.satisfied,
+                      ),
+                    },
+                    {
+                      id: "preflight",
+                      shortLabel: "Pre-Flight",
+                      name: "Comparação base ↔ disco",
+                      selected:
+                        preflight?.planId === selectedPlan.planId
+                          ? preflight.executionAllowed
+                          : selectedPlan.preflightStatus === "valid",
+                    },
+                    {
+                      id: "review",
+                      shortLabel: "Revisão",
+                      name: "Revisão humana do diff",
+                      selected: Boolean(planReview),
+                    },
+                  ]}
+                />
+                <PreFlightAstrolabe
+                  title="Verificações de segurança"
+                  detail={
+                    preflightLabels[
+                      preflight?.planId === selectedPlan.planId
+                        ? preflight.status
+                        : selectedPlan.preflightStatus
+                    ]
+                  }
+                  conditions={(preflight?.planId === selectedPlan.planId
+                    ? preflight.preconditions
+                    : selectedPlan.preconditions
+                  ).map((cond) => ({
+                    label: cond.label,
+                    value: cond.detail,
+                    ok: cond.satisfied,
+                  }))}
+                />
+              </div>
+              <label className="cockpit-check">
+                <input
+                  type="checkbox"
+                  checked={grantConfirmed}
+                  onChange={(e) => setGrantConfirmed(e.target.checked)}
+                />
+                Autorizo as operações deste plano apenas para a base Git
+                indicada acima.
+              </label>
               <div className="work-actions">
                 <button
                   type="button"
                   className="button"
                   disabled={busy}
                   onClick={() =>
-                    void runScoped(async (gen) => {
-                      const ev = await client.executionEvents(
-                        activeScope,
-                        exec.executionId,
-                        0,
-                      );
-                      if (isCurrent(activeKey, gen)) setEventsView(ev);
-                    })
+                    void runScoped((gen) =>
+                      handlePreflight(selectedPlan.planId, gen),
+                    )
                   }
                 >
-                  Eventos
+                  <VisualIcon name="refresh" />
+                  Verificar base Git
                 </button>
-                {(exec.state === "running" || exec.state === "cancelling") && (
-                  <>
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={
+                    busy || selectedPlan.status !== "ready" || !grantConfirmed
+                  }
+                  onClick={() =>
+                    void runScoped((gen) => handleIssueGrant(selectedPlan, gen))
+                  }
+                >
+                  <VisualIcon name="shield" />
+                  Emitir autorização
+                </button>
+              </div>
+              {preflight && preflight.planId === selectedPlan.planId && (
+                <p>
+                  <strong>Resultado Pre-Flight:</strong>{" "}
+                  <code>{preflight.status}</code> · drift:{" "}
+                  {preflight.driftDetected
+                    ? preflight.driftReasons.join(", ")
+                    : "nenhum"}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "runs" && (
+        <>
+          <section className="dashboard-panel">
+            <BenchHeading
+              icon="agent"
+              title="Agentes e worktrees"
+              detail="Inicie um plano autorizado ou acompanhe o que já foi executado."
+            />
+            {plans.length > 0 && (
+              <label>
+                Plano selecionado
+                <select
+                  value={selectedPlan?.planId ?? ""}
+                  onChange={(e) => {
+                    setSelectedPlanId(e.target.value);
+                    setGrantConfirmed(false);
+                  }}
+                >
+                  {plans.map((p) => (
+                    <option key={p.planId} value={p.planId}>
+                      {p.title} · {executionLabels[p.backendMode]} ·{" "}
+                      {p.planId.slice(0, 8)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!grants.some(
+              (g) => g.planId === selectedPlan?.planId && g.status === "active",
+            ) && (
+              <div className="bench-footer">
+                <p className="bench-hint">
+                  {selectedPlan
+                    ? "Este plano ainda não tem uma autorização ativa."
+                    : "Crie um plano para iniciar uma execução."}
+                </p>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setTab("plans")}
+                >
+                  <VisualIcon name="git" />
+                  Abrir planejamento
+                </button>
+              </div>
+            )}
+            {selectedPlan && (
+              <div className="work-actions">
+                {grants
+                  .filter(
+                    (g) =>
+                      g.planId === selectedPlan.planId && g.status === "active",
+                  )
+                  .map((grant) => (
+                    <div key={grant.grantId} className="work-actions">
+                      <button
+                        type="button"
+                        className="button primary"
+                        disabled={busy}
+                        onClick={() =>
+                          void runScoped((gen) =>
+                            handleStartExecution(selectedPlan, grant, gen),
+                          )
+                        }
+                      >
+                        <VisualIcon name="play" />
+                        Executar com autorização {grant.grantId.slice(0, 8)}
+                      </button>
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void runScoped(async (gen) => {
+                            await client.grantRevoke({
+                              ...activeScope,
+                              grantId: grant.grantId,
+                              reason: "Revogado pelo operador na UI",
+                            });
+                            await refreshAll(activeScope, activeKey, gen);
+                          })
+                        }
+                      >
+                        Revogar autorização
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            )}
+
+            <ul>
+              {executions.map((exec) => (
+                <li key={exec.executionId} className="panel">
+                  <p>
+                    <code>{exec.executionId.slice(0, 8)}</code> ·{" "}
+                    <strong>{exec.state}</strong> ·{" "}
+                    <code>{exec.backendMode}</code> · worktree{" "}
+                    <code>{exec.worktreeStatus}</code>
+                    {exec.recoveredAfterRestart
+                      ? " (recuperado após reinício)"
+                      : ""}
+                  </p>
+                  <div className="work-actions">
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void runScoped(async (gen) => {
+                          const ev = await client.executionEvents(
+                            activeScope,
+                            exec.executionId,
+                            0,
+                          );
+                          if (isCurrent(activeKey, gen)) setEventsView(ev);
+                        })
+                      }
+                    >
+                      Eventos
+                    </button>
+                    {(exec.state === "running" ||
+                      exec.state === "cancelling") && (
+                      <>
+                        <label className="cockpit-checkbox">
+                          <input
+                            type="checkbox"
+                            checked={
+                              confirmedAction === "cancel:" + exec.executionId
+                            }
+                            onChange={(e) =>
+                              setConfirmedAction(
+                                e.target.checked
+                                  ? "cancel:" + exec.executionId
+                                  : null,
+                              )
+                            }
+                          />
+                          Confirmo o cancelamento desta execução
+                        </label>
+                        <button
+                          type="button"
+                          className="button"
+                          disabled={
+                            busy ||
+                            confirmedAction !== "cancel:" + exec.executionId
+                          }
+                          onClick={() =>
+                            void runScoped(async (gen) => {
+                              await client.executionCancel({
+                                ...activeScope,
+                                executionId: exec.executionId,
+                                humanConfirmed:
+                                  confirmedAction ===
+                                  "cancel:" + exec.executionId,
+                              });
+                              if (isCurrent(activeKey, gen)) {
+                                setConfirmedAction(null);
+                              }
+                              await refreshAll(activeScope, activeKey, gen);
+                            })
+                          }
+                        >
+                          Cancelar execução
+                        </button>
+                      </>
+                    )}
+                    {exec.diffDigest && (
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void runScoped(async (gen) => {
+                            const df = await client.diffGet(
+                              activeScope,
+                              exec.executionId,
+                            );
+                            if (isCurrent(activeKey, gen)) {
+                              setDiffReviewConfirmed(false);
+                              setApplyConfirmed(false);
+                              setReviewNote("");
+                              setDiffView(df);
+                            }
+                          })
+                        }
+                      >
+                        <VisualIcon name="compare" />
+                        Revisar alterações
+                      </button>
+                    )}
+                    {exec.worktreeStatus !== "cleaned" &&
+                      exec.state !== "running" &&
+                      exec.state !== "cancelling" && (
+                        <>
+                          <label className="cockpit-checkbox">
+                            <input
+                              type="checkbox"
+                              checked={
+                                confirmedAction ===
+                                "cleanup:" + exec.executionId
+                              }
+                              onChange={(e) =>
+                                setConfirmedAction(
+                                  e.target.checked
+                                    ? "cleanup:" + exec.executionId
+                                    : null,
+                                )
+                              }
+                            />
+                            Confirmo limpeza da worktree dedicada
+                          </label>
+                          <button
+                            type="button"
+                            className="button"
+                            disabled={
+                              busy ||
+                              confirmedAction !== "cleanup:" + exec.executionId
+                            }
+                            onClick={() =>
+                              void runScoped(async (gen) => {
+                                await client.worktreeCleanup({
+                                  ...activeScope,
+                                  executionId: exec.executionId,
+                                  humanConfirmed:
+                                    confirmedAction ===
+                                    "cleanup:" + exec.executionId,
+                                });
+                                if (isCurrent(activeKey, gen)) {
+                                  setConfirmedAction(null);
+                                }
+                                await refreshAll(activeScope, activeKey, gen);
+                              })
+                            }
+                          >
+                            Limpar worktree
+                          </button>
+                        </>
+                      )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {(eventsView || executions.length > 0) && (
+              <AgentObservatory
+                title="Observatório da execução selecionada"
+                attemptLabel={`Execução ${(eventsView?.execution ?? executions[0])!.executionId.slice(0, 8)}`}
+                stateLabel={(eventsView?.execution ?? executions[0])!.state}
+                blocked={
+                  (eventsView?.execution ?? executions[0])!.state ===
+                    "failed" ||
+                  (eventsView?.execution ?? executions[0])!.state === "timeout"
+                }
+                events={
+                  eventsView
+                    ? eventsView.events.map((ev) => ({
+                        key: String(ev.seq),
+                        label: `#${ev.seq} [${ev.type}] ${ev.summary}`,
+                      }))
+                    : [
+                        {
+                          key: "summary",
+                          label: `${executions[0]!.backendMode} · worktree ${executions[0]!.worktreeStatus}`,
+                        },
+                      ]
+                }
+              />
+            )}
+
+            {eventsView && (
+              <div className="panel">
+                <strong>
+                  Eventos ({eventsView.execution.executionId.slice(0, 8)}):
+                </strong>
+                <ul>
+                  {eventsView.events.map((ev) => (
+                    <li key={ev.seq}>
+                      #{ev.seq} [{ev.type}] {ev.summary}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          {diffView && (
+            <section className="dashboard-panel">
+              <BenchHeading
+                icon="compare"
+                title="Revisar alterações"
+                detail="A revisão e a aplicação no checkout exigem confirmações separadas."
+              />
+              <p>
+                <strong>SHA-256 Diff:</strong>{" "}
+                <CopyableHash
+                  value={diffView.diffDigest}
+                  label="Copiar diffDigest"
+                />{" "}
+                · <strong>Revisão atual:</strong>{" "}
+                {diffView.latestReview
+                  ? `${diffView.latestReview.choice} (rev ${diffView.latestReview.revision})`
+                  : "pendente"}
+              </p>
+              <ul>
+                {diffView.files.map((f) => (
+                  <li key={f.path}>
+                    <code>{f.action}</code> <code>{f.path}</code> (
+                    {f.afterBytes ?? 0} bytes, {f.afterCrlf ? "CRLF" : "LF"})
+                    {(f.beforeText !== null || f.afterText !== null) && (
+                      <details>
+                        <summary>Comparar texto ({f.path})</summary>
+                        <TextComparison
+                          before={f.beforeText}
+                          after={f.afterText}
+                        />
+                      </details>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className="field-group">
+                <label>
+                  Revisor
+                  <input
+                    value={reviewer}
+                    onChange={(e) => setReviewer(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Nota de revisão
+                  <input
+                    value={reviewNote}
+                    onChange={(e) => setReviewNote(e.target.value)}
+                  />
+                </label>
+              </div>
+              <label className="cockpit-checkbox">
+                <input
+                  type="checkbox"
+                  checked={diffReviewConfirmed}
+                  onChange={(e) => setDiffReviewConfirmed(e.target.checked)}
+                />
+                Confirmo revisão humana explícita do diff antes de aprovar ou
+                recusar
+              </label>
+              <div className="work-actions">
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={busy || !diffReviewConfirmed}
+                  onClick={() =>
+                    void runScoped((gen) => handleReview("approved", gen))
+                  }
+                >
+                  Aprovar Diff (sem aplicar)
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy || !diffReviewConfirmed}
+                  onClick={() =>
+                    void runScoped((gen) => handleReview("rejected", gen))
+                  }
+                >
+                  Recusar Diff
+                </button>
+              </div>
+              <div className="panel">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={applyConfirmed}
+                    onChange={(e) => setApplyConfirmed(e.target.checked)}
+                  />{" "}
+                  Confirmo captura de DirtyOverlay preventivo e aplicação local
+                  OCC na worktree de origem
+                </label>
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={
+                    busy ||
+                    !applyConfirmed ||
+                    diffView.latestReview?.choice !== "approved"
+                  }
+                  onClick={() => void runScoped(handleApplyLocal)}
+                >
+                  Aplicar Localmente (OCC)
+                </button>
+                {diffView.latestApply && (
+                  <p className="muted">
+                    Última aplicação: <code>{diffView.latestApply.status}</code>{" "}
+                    · backup overlay{" "}
+                    <code>{diffView.latestApply.backupOverlayId ?? "n/d"}</code>
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+      {tab === "checks" && (
+        <section className="dashboard-panel">
+          <BenchHeading
+            icon="terminal"
+            title="Verificadores"
+            detail="Defina o comando e seus limites. Cada versão precisa de aprovação antes de ser executada."
+          />
+          <form
+            className="work-stack"
+            aria-label="Configurar verificador"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void runScoped(handleDefineVerifier);
+            }}
+          >
+            <div className="bench-fields verifier-fields">
+              <label>
+                Identificador
+                <input
+                  value={verId}
+                  onChange={(e) => setVerId(e.target.value)}
+                />
+              </label>
+              <label>
+                Nome do verificador
+                <input
+                  value={verLabel}
+                  onChange={(e) => setVerLabel(e.target.value)}
+                />
+              </label>
+              <label>
+                Comando e argumentos
+                <input
+                  value={verArgvText}
+                  onChange={(e) => setVerArgvText(e.target.value)}
+                />
+              </label>
+              <label>
+                Diretório relativo
+                <input
+                  value={verCwdRelative}
+                  onChange={(e) => setVerCwdRelative(e.target.value)}
+                />
+              </label>
+              <label>
+                Variáveis de ambiente permitidas
+                <input
+                  value={verEnvWhitelist}
+                  onChange={(e) => setVerEnvWhitelist(e.target.value)}
+                />
+              </label>
+              <label>
+                Tempo limite (ms)
+                <input
+                  type="number"
+                  value={verTimeoutMs}
+                  onChange={(e) => setVerTimeoutMs(Number(e.target.value))}
+                />
+              </label>
+              <label>
+                Permissões
+                <select
+                  value={verProfile}
+                  onChange={(e) =>
+                    setVerProfile(e.target.value as VerifierPrivilegeProfile)
+                  }
+                >
+                  <option value="readonly_check">Somente leitura</option>
+                  <option value="workspace_build_test">
+                    Compilação e testes
+                  </option>
+                  <option value="isolated_probe" disabled>
+                    Teste isolado · bloqueado
+                  </option>
+                </select>
+              </label>
+            </div>
+            <button type="submit" className="button primary" disabled={busy}>
+              <VisualIcon name="check" />
+              Salvar verificador
+            </button>
+          </form>
+
+          {executions.length > 0 && (
+            <label className="cockpit-field">
+              Alvo de execução do verificador (opcional)
+              <select
+                value={targetExecutionId}
+                onChange={(e) => setTargetExecutionId(e.target.value)}
+              >
+                <option value="">Checkout de origem (escopo)</option>
+                {executions.map((exec) => (
+                  <option key={exec.executionId} value={exec.executionId}>
+                    Worktree dedicada {exec.executionId.slice(0, 8)} (
+                    {exec.state})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <ul>
+            {verifiers.map((v) => {
+              const key = v.definitionId + ":" + v.definitionDigest;
+              const confirmed = confirmedVerifier === key;
+              return (
+                <li key={v.definitionId} className="panel">
+                  <p>
+                    <strong>{v.label}</strong> (<code>{v.definitionId}</code>) ·{" "}
+                    status: <code>{v.approvalStatus}</code> · digest:{" "}
+                    <CopyableHash
+                      value={v.definitionDigest}
+                      label="Copiar definitionDigest"
+                    />
+                  </p>
+                  <div className="bench-verifier">
+                    <code>
+                      {v.argv.map((arg) => JSON.stringify(arg)).join(" ")}
+                    </code>
+                    <span>
+                      Pasta <code>{v.cwdRelative}</code> · Variáveis{" "}
+                      <code>{v.envWhitelist.join(", ") || "nenhuma"}</code> ·{" "}
+                      {v.timeoutMs} ms · <code>{v.privilegeProfile}</code>
+                    </span>
+                  </div>
+                  <div className="work-actions">
                     <label className="cockpit-checkbox">
                       <input
                         type="checkbox"
-                        checked={execActionConfirmed}
+                        checked={confirmed}
                         onChange={(e) =>
-                          setExecActionConfirmed(e.target.checked)
+                          setConfirmedVerifier(e.target.checked ? key : null)
                         }
                       />
-                      Confirmo ação sobre execução/worktree dedicada
+                      Conferi o comando, a pasta, as variáveis e as permissões
                     </label>
                     <button
                       type="button"
                       className="button"
-                      disabled={busy || !execActionConfirmed}
+                      disabled={busy || !confirmed}
                       onClick={() =>
                         void runScoped(async (gen) => {
-                          await client.executionCancel({
+                          await client.verifierApprove({
                             ...activeScope,
-                            executionId: exec.executionId,
-                            humanConfirmed: execActionConfirmed,
+                            definitionId: v.definitionId,
+                            expectedDefinitionDigest: v.definitionDigest,
+                            reviewer: reviewer.trim() || "operador",
+                            humanConfirmed: confirmed,
                           });
                           if (isCurrent(activeKey, gen)) {
-                            setExecActionConfirmed(false);
+                            setConfirmedVerifier(null);
                           }
                           await refreshAll(activeScope, activeKey, gen);
                         })
                       }
                     >
-                      Cancelar árvore
+                      Aprovar tupla exata
                     </button>
-                  </>
-                )}
-                {exec.diffDigest && (
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runScoped(async (gen) => {
-                        const df = await client.diffGet(
-                          activeScope,
-                          exec.executionId,
-                        );
-                        if (isCurrent(activeKey, gen)) setDiffView(df);
-                      })
-                    }
-                  >
-                    Inspecionar Diff
-                  </button>
-                )}
-                {exec.worktreeStatus !== "cleaned" &&
-                  exec.state !== "running" &&
-                  exec.state !== "cancelling" && (
-                    <>
-                      <label className="cockpit-checkbox">
-                        <input
-                          type="checkbox"
-                          checked={execActionConfirmed}
-                          onChange={(e) =>
-                            setExecActionConfirmed(e.target.checked)
-                          }
-                        />
-                        Confirmo limpeza da worktree dedicada
-                      </label>
-                      <button
-                        type="button"
-                        className="button"
-                        disabled={busy || !execActionConfirmed}
-                        onClick={() =>
-                          void runScoped(async (gen) => {
-                            await client.worktreeCleanup({
-                              ...activeScope,
-                              executionId: exec.executionId,
-                              humanConfirmed: execActionConfirmed,
-                            });
-                            if (isCurrent(activeKey, gen)) {
-                              setExecActionConfirmed(false);
-                            }
-                            await refreshAll(activeScope, activeKey, gen);
-                          })
-                        }
-                      >
-                        Limpar worktree
-                      </button>
-                    </>
-                  )}
-              </div>
-            </li>
-          ))}
-        </ul>
-
-        {(eventsView || executions.length > 0) && (
-          <AgentObservatory
-            title="Observatório da execução selecionada"
-            attemptLabel={`Execução ${(eventsView?.execution ?? executions[0])!.executionId.slice(0, 8)}`}
-            stateLabel={(eventsView?.execution ?? executions[0])!.state}
-            blocked={
-              (eventsView?.execution ?? executions[0])!.state === "failed" ||
-              (eventsView?.execution ?? executions[0])!.state === "timeout"
-            }
-            events={
-              eventsView
-                ? eventsView.events.map((ev) => ({
-                    key: String(ev.seq),
-                    label: `#${ev.seq} [${ev.type}] ${ev.summary}`,
-                  }))
-                : [
-                    {
-                      key: "summary",
-                      label: `${executions[0]!.backendMode} · worktree ${executions[0]!.worktreeStatus}`,
-                    },
-                  ]
-            }
-          />
-        )}
-
-        {eventsView && (
-          <div className="panel">
-            <strong>
-              Eventos ({eventsView.execution.executionId.slice(0, 8)}):
-            </strong>
-            <ul>
-              {eventsView.events.map((ev) => (
-                <li key={ev.seq}>
-                  #{ev.seq} [{ev.type}] {ev.summary}
+                    <button
+                      type="button"
+                      className="button primary"
+                      disabled={busy || v.approvalStatus !== "approved"}
+                      onClick={() =>
+                        void runScoped(async (gen) => {
+                          const run = await client.verifierRun({
+                            ...activeScope,
+                            requestId: crypto.randomUUID(),
+                            definitionId: v.definitionId,
+                            expectedDefinitionDigest: v.definitionDigest,
+                            ...(targetExecutionId
+                              ? { executionId: targetExecutionId }
+                              : {}),
+                          });
+                          if (!isCurrent(activeKey, gen)) return;
+                          setNotice(
+                            `Verificador terminou: ${run.state} (exit=${run.exitCode ?? "null"}).`,
+                          );
+                          await refreshAll(activeScope, activeKey, gen);
+                        })
+                      }
+                    >
+                      Executar Verificador
+                    </button>
+                  </div>
                 </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      {diffView && (
-        <section className="dashboard-panel">
-          <header className="dashboard-heading">
-            <h2>Revisão de Diff &amp; Aplicação Local OCC (F4-M03)</h2>
-          </header>
-          <p>
-            <strong>SHA-256 Diff:</strong>{" "}
-            <CopyableHash
-              value={diffView.diffDigest}
-              label="Copiar diffDigest"
-            />{" "}
-            · <strong>Revisão atual:</strong>{" "}
-            {diffView.latestReview
-              ? `${diffView.latestReview.choice} (rev ${diffView.latestReview.revision})`
-              : "pendente"}
-          </p>
-          <ul>
-            {diffView.files.map((f) => (
-              <li key={f.path}>
-                <code>{f.action}</code> <code>{f.path}</code> (
-                {f.afterBytes ?? 0} bytes, {f.afterCrlf ? "CRLF" : "LF"})
-                {(f.beforeText !== null || f.afterText !== null) && (
-                  <details>
-                    <summary>Comparar texto ({f.path})</summary>
-                    <TextComparison before={f.beforeText} after={f.afterText} />
-                  </details>
-                )}
-              </li>
-            ))}
+              );
+            })}
           </ul>
-          <div className="field-group">
-            <label>
-              Revisor
-              <input
-                value={reviewer}
-                onChange={(e) => setReviewer(e.target.value)}
-              />
-            </label>
-            <label>
-              Nota de revisão
-              <input
-                value={reviewNote}
-                onChange={(e) => setReviewNote(e.target.value)}
-              />
-            </label>
-          </div>
-          <label className="cockpit-checkbox">
-            <input
-              type="checkbox"
-              checked={diffReviewConfirmed}
-              onChange={(e) => setDiffReviewConfirmed(e.target.checked)}
-            />
-            Confirmo revisão humana explícita do diff antes de aprovar ou
-            recusar
-          </label>
-          <div className="work-actions">
-            <button
-              type="button"
-              className="button primary"
-              disabled={busy || !diffReviewConfirmed}
-              onClick={() =>
-                void runScoped((gen) => handleReview("approved", gen))
-              }
-            >
-              Aprovar Diff (sem aplicar)
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={busy || !diffReviewConfirmed}
-              onClick={() =>
-                void runScoped((gen) => handleReview("rejected", gen))
-              }
-            >
-              Recusar Diff
-            </button>
-          </div>
-          <div className="panel">
-            <label>
-              <input
-                type="checkbox"
-                checked={applyConfirmed}
-                onChange={(e) => setApplyConfirmed(e.target.checked)}
-              />{" "}
-              Confirmo captura de DirtyOverlay preventivo e aplicação local OCC
-              na worktree de origem
-            </label>
-            <button
-              type="button"
-              className="button primary"
-              disabled={
-                busy ||
-                !applyConfirmed ||
-                diffView.latestReview?.choice !== "approved"
-              }
-              onClick={() => void runScoped(handleApplyLocal)}
-            >
-              Aplicar Localmente (OCC)
-            </button>
-            {diffView.latestApply && (
-              <p className="muted">
-                Última aplicação: <code>{diffView.latestApply.status}</code> ·{" "}
-                backup overlay{" "}
-                <code>{diffView.latestApply.backupOverlayId ?? "n/d"}</code>
-              </p>
-            )}
-          </div>
+
+          {verifierRuns.length > 0 && (
+            <div className="panel">
+              <strong>Execuções recentes de verificadores:</strong>
+              <ul>
+                {verifierRuns.map((r) => (
+                  <li key={r.runId}>
+                    <code>{r.definitionId}</code> · {r.state} (exit=
+                    {r.exitCode ?? "null"}, {r.durationMs}ms)
+                    {r.stdoutExcerpt ? (
+                      <pre className="cockpit-excerpt">{r.stdoutExcerpt}</pre>
+                    ) : null}
+                    {r.stderrExcerpt ? (
+                      <pre className="cockpit-excerpt">{r.stderrExcerpt}</pre>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       )}
-
-      <section className="dashboard-panel">
-        <header className="dashboard-heading">
-          <h2>Verificadores Executáveis Assinados por Digest (F4-M03.A3)</h2>
-        </header>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void runScoped(handleDefineVerifier);
-          }}
-        >
-          <div className="field-group">
-            <label>
-              ID
-              <input value={verId} onChange={(e) => setVerId(e.target.value)} />
-            </label>
-            <label>
-              Rótulo
-              <input
-                value={verLabel}
-                onChange={(e) => setVerLabel(e.target.value)}
-              />
-            </label>
-            <label>
-              Comando (argv)
-              <input
-                value={verArgvText}
-                onChange={(e) => setVerArgvText(e.target.value)}
-              />
-            </label>
-            <label>
-              CWD relativo
-              <input
-                value={verCwdRelative}
-                onChange={(e) => setVerCwdRelative(e.target.value)}
-              />
-            </label>
-            <label>
-              Env whitelist
-              <input
-                value={verEnvWhitelist}
-                onChange={(e) => setVerEnvWhitelist(e.target.value)}
-              />
-            </label>
-            <label>
-              Timeout (ms)
-              <input
-                type="number"
-                value={verTimeoutMs}
-                onChange={(e) => setVerTimeoutMs(Number(e.target.value))}
-              />
-            </label>
-            <label>
-              Perfil de privilégio
-              <select
-                value={verProfile}
-                onChange={(e) =>
-                  setVerProfile(e.target.value as VerifierPrivilegeProfile)
-                }
-              >
-                <option value="readonly_check">readonly_check</option>
-                <option value="workspace_build_test">
-                  workspace_build_test
-                </option>
-                <option value="isolated_probe">
-                  isolated_probe (bloqueado)
-                </option>
-              </select>
-            </label>
-          </div>
-          <button type="submit" className="button primary" disabled={busy}>
-            Definir / Atualizar Verificador
-          </button>
-        </form>
-
-        {executions.length > 0 && (
-          <label className="cockpit-field">
-            Alvo de execução do verificador (opcional)
-            <select
-              value={targetExecutionId}
-              onChange={(e) => setTargetExecutionId(e.target.value)}
-            >
-              <option value="">Checkout de origem (escopo)</option>
-              {executions.map((exec) => (
-                <option key={exec.executionId} value={exec.executionId}>
-                  Worktree dedicada {exec.executionId.slice(0, 8)} ({exec.state}
-                  )
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-
-        <ul>
-          {verifiers.map((v) => (
-            <li key={v.definitionId} className="panel">
-              <p>
-                <strong>{v.label}</strong> (<code>{v.definitionId}</code>) ·{" "}
-                status: <code>{v.approvalStatus}</code> · digest:{" "}
-                <CopyableHash
-                  value={v.definitionDigest}
-                  label="Copiar definitionDigest"
-                />
-              </p>
-              <div className="work-actions">
-                <label className="cockpit-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={verifierApproveConfirmed}
-                    onChange={(e) =>
-                      setVerifierApproveConfirmed(e.target.checked)
-                    }
-                  />
-                  Confirmo aprovar a tupla exata (argv, cwd, env, perfil)
-                </label>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy || !verifierApproveConfirmed}
-                  onClick={() =>
-                    void runScoped(async (gen) => {
-                      await client.verifierApprove({
-                        ...activeScope,
-                        definitionId: v.definitionId,
-                        expectedDefinitionDigest: v.definitionDigest,
-                        reviewer: reviewer.trim() || "operador",
-                        humanConfirmed: verifierApproveConfirmed,
-                      });
-                      if (isCurrent(activeKey, gen)) {
-                        setVerifierApproveConfirmed(false);
-                      }
-                      await refreshAll(activeScope, activeKey, gen);
-                    })
-                  }
-                >
-                  Aprovar tupla exata
-                </button>
-                <button
-                  type="button"
-                  className="button primary"
-                  disabled={busy || v.approvalStatus !== "approved"}
-                  onClick={() =>
-                    void runScoped(async (gen) => {
-                      const run = await client.verifierRun({
-                        ...activeScope,
-                        requestId: crypto.randomUUID(),
-                        definitionId: v.definitionId,
-                        expectedDefinitionDigest: v.definitionDigest,
-                        ...(targetExecutionId
-                          ? { executionId: targetExecutionId }
-                          : {}),
-                      });
-                      if (!isCurrent(activeKey, gen)) return;
-                      setNotice(
-                        `Verificador terminou: ${run.state} (exit=${run.exitCode ?? "null"}).`,
-                      );
-                      await refreshAll(activeScope, activeKey, gen);
-                    })
-                  }
-                >
-                  Executar Verificador
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-
-        {verifierRuns.length > 0 && (
-          <div className="panel">
-            <strong>Execuções recentes de verificadores:</strong>
-            <ul>
-              {verifierRuns.map((r) => (
-                <li key={r.runId}>
-                  <code>{r.definitionId}</code> · {r.state} (exit=
-                  {r.exitCode ?? "null"}, {r.durationMs}ms)
-                  {r.stdoutExcerpt ? (
-                    <pre className="cockpit-excerpt">{r.stdoutExcerpt}</pre>
-                  ) : null}
-                  {r.stderrExcerpt ? (
-                    <pre className="cockpit-excerpt">{r.stderrExcerpt}</pre>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
     </div>
   );
 }

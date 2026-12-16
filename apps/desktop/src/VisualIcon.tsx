@@ -1,6 +1,24 @@
 import type { ReactNode } from "react";
 
 const strokes = {
+  spark: (
+    <path d="M10 4c.8 5.1 2.7 7 8 8-5.3.9-7.2 2.8-8 8-.9-5.2-2.8-7.1-8-8 5.2-1 7.1-2.9 8-8Zm8-2v6m-3-3h6m-2 11v5m-2.5-2.5h5" />
+  ),
+  shield: (
+    <path d="M12 3 4 6v5c0 4.8 3.4 8.1 8 10 4.6-1.9 8-5.2 8-10V6l-8-3Zm-3.5 9 2.4 2.4 4.8-5" />
+  ),
+  lock: (
+    <path d="M6 10h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm2 0V7a4 4 0 1 1 8 0v3m-4 4v2" />
+  ),
+  compare: <path d="M3 7h17l-4-4m5 14H4l4 4M4 5v4m16 6v4" />,
+  replay: <path d="M4 5v5h5M4.2 10a8 8 0 1 1 .6 6.1M12 8v4l3 2" />,
+  book: (
+    <path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14" />
+  ),
+  bell: (
+    <path d="M6 10a6 6 0 1 1 12 0c0 5 2 5 2 7H4c0-2 2-2 2-7Zm4 10a3 3 0 0 0 4 0M12 2v2" />
+  ),
+  terminal: <path d="M3 4h18v16H3zM7 9l3 3-3 3m6 0h4" />,
   workspace: <path d="M3.5 4.5h17v15h-17z M3.5 9h17 M9 9v10.5" />,
   folder: (
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

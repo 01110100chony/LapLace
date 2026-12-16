@@ -1,3 +1,10 @@
+import {
+  BenchHeading,
+  ComparisonSide,
+  WorkbenchNav,
+  executionLabels,
+} from "./Workbench";
+import { VisualIcon } from "./VisualIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AdaptiveStrategyStatusResult,
@@ -120,21 +127,21 @@ export function IntelligenceView({
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     null,
   );
-  const [arenaTitle, setArenaTitle] = useState("Comparativo F5");
+  const [arenaTitle, setArenaTitle] = useState("Comparação de propostas");
   const [arenaObjective, setArenaObjective] = useState(
-    "Avaliar hipoteses paralelas a partir da mesma base Git",
+    "Comparar duas soluções para o mesmo problema",
   );
   const [arenaBackend, setArenaBackend] =
     useState<PlannerBackendMode>("mock_supervised");
-  const [hypALabel, setHypALabel] = useState("Hipotese A");
+  const [hypALabel, setHypALabel] = useState("Alternativa A");
   const [hypAPath, setHypAPath] = useState("hyp-a.txt");
-  const [hypAContent, setHypAContent] = useState("Implementacao A\n");
-  const [hypBLabel, setHypBLabel] = useState("Hipotese B");
+  const [hypAContent, setHypAContent] = useState("Implementação A\n");
+  const [hypBLabel, setHypBLabel] = useState("Alternativa B");
   const [hypBPath, setHypBPath] = useState("hyp-b.txt");
-  const [hypBContent, setHypBContent] = useState("Implementacao B\n");
+  const [hypBContent, setHypBContent] = useState("Implementação B\n");
   const [arenaConfirmed, setArenaConfirmed] = useState(false);
   const [arenaRunConfirmed, setArenaRunConfirmed] = useState(false);
-  const [scheduleRevokeConfirmed, setScheduleRevokeConfirmed] = useState(false);
+  const [revokeScheduleId, setRevokeScheduleId] = useState<string | null>(null);
 
   const [reviewOutcome, setReviewOutcome] =
     useState<ArenaReviewOutcome>("winner_selected");
@@ -168,15 +175,15 @@ export function IntelligenceView({
   const [bkmGroup, setBkmGroup] = useState("retrieval-policy");
   const [bkmCategory, setBkmCategory] =
     useState<BkmCategory>("retrieval_boost");
-  const [bkmTitle, setBkmTitle] = useState("Priorizar evidencias recentes");
+  const [bkmTitle, setBkmTitle] = useState("Priorizar evidências recentes");
   const [bkmStatement, setBkmStatement] = useState(
-    "Reforcar itens canonicos e vigentes alinhados aos termos da consulta.",
+    "Priorizar itens canônicos e vigentes relacionados à consulta.",
   );
   const [bkmKeywords, setBkmKeywords] = useState("token, contrato");
   const [bkmPaths, setBkmPaths] = useState("docs/");
   const [bkmOriginKey, setBkmOriginKey] = useState("origin-manual-1");
-  const [bkmNote, setBkmNote] = useState("Evidencia local verificada");
-  const [bkmTransitionConfirmed, setBkmTransitionConfirmed] = useState(false);
+  const [bkmNote, setBkmNote] = useState("");
+  const [transitionId, setTransitionId] = useState<string | null>(null);
   const [adaptiveConfirmed, setAdaptiveConfirmed] = useState(false);
   const [evalSplitAt, setEvalSplitAt] = useState(() =>
     new Date(Date.now() + 60_000).toISOString(),
@@ -192,7 +199,7 @@ export function IntelligenceView({
     useState<ProactivitySuggestionListResult | null>(null);
   const [proactSchedules, setProactSchedules] =
     useState<ProactiveScheduleListResult | null>(null);
-  const [schedLabel, setSchedLabel] = useState("Janela assistiva opt-in");
+  const [schedLabel, setSchedLabel] = useState("Horário de trabalho");
   const [schedStartUtc, setSchedStartUtc] = useState("08:00");
   const [schedEndUtc, setSchedEndUtc] = useState("20:00");
   const [schedIntervalMin, setSchedIntervalMin] = useState(30);
@@ -260,7 +267,7 @@ export function IntelligenceView({
     setProactSuggestions(null);
     setProactSchedules(null);
     setArenaRunConfirmed(false);
-    setScheduleRevokeConfirmed(false);
+    setRevokeScheduleId(null);
     setError(null);
     setNotice(null);
     if (scope) {
@@ -277,7 +284,7 @@ export function IntelligenceView({
   if (!scope || !scopeKey) {
     return (
       <div className="empty-state">
-        <div className="empty-state-title">Escopo pendente (INV-01)</div>
+        <div className="empty-state-title">Confirme o projeto</div>
         <p className="empty-state-detail">
           Confirme a identidade Git de {projectName} antes de usar Arena, Replay
           bitemporal, BKM simbólico ou Proatividade graduada.
@@ -313,49 +320,32 @@ export function IntelligenceView({
     null;
 
   return (
-    <div className="workspace-flow" aria-busy={busy || undefined}>
-      <header className="work-heading">
-        <div>
-          <h2>Inteligência Avançada (F5)</h2>
-          <p>
-            Arena paralela isolada, Replay explicável em (V, K), aprendizado BKM
-            reversível e Proatividade graduada offline-first.
-          </p>
-        </div>
-        <div className="work-actions">
-          <button
-            type="button"
-            className="button"
-            disabled={busy}
-            onClick={() =>
-              void runScoped((gen) => refreshAll(activeScope, activeKey, gen))
-            }
-          >
-            Atualizar F5
-          </button>
-        </div>
-      </header>
-
-      <nav className="project-tabs" aria-label="Capacidades F5">
-        {(
-          [
-            ["arena", "Arena (F5-M01)"],
-            ["replay", "Replay (V, K) (F5-M02)"],
-            ["learning", "Aprendizado BKM (F5-M03)"],
-            ["proactivity", "Proatividade (F5-M04)"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className="button"
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+    <div className="workspace-flow workbench" aria-busy={busy || undefined}>
+      <WorkbenchNav<IntelligenceTab>
+        label="Ferramentas de inteligência"
+        current={tab}
+        select={(next) => {
+          if (next === tab) return;
+          setTab(next);
+          setArenaConfirmed(false);
+          setArenaRunConfirmed(false);
+          setReviewConfirmed(false);
+          setTransitionId(null);
+          setAdaptiveConfirmed(false);
+          setRevokeScheduleId(null);
+          setSchedOptIn(false);
+        }}
+        busy={busy}
+        refresh={() =>
+          void runScoped((gen) => refreshAll(activeScope, activeKey, gen))
+        }
+        items={[
+          ["arena", "Arena", "lab"],
+          ["replay", "Replay", "replay"],
+          ["learning", "Aprendizado", "book"],
+          ["proactivity", "Proatividade", "bell"],
+        ]}
+      />
 
       {error && (
         <div className="error-banner" role="alert">
@@ -370,14 +360,19 @@ export function IntelligenceView({
 
       {tab === "arena" && (
         <section className="dashboard-panel">
-          <header className="dashboard-heading">
-            <h3>F5-M01 · Arena Paralela com Base Única</h3>
-            <span className="badge warning">
-              INV-07: codex_cli_isolated bloqueado (0xc0000142)
+          <BenchHeading
+            icon="lab"
+            title="Arena de hipóteses"
+            detail="Compare duas propostas em worktrees separadas a partir da mesma base Git."
+          >
+            <span className="bench-status warning">
+              <VisualIcon name="lock" />
+              Codex isolado bloqueado
             </span>
-          </header>
+          </BenchHeading>
 
           <form
+            aria-label="Criar sessão da Arena"
             className="work-stack"
             onSubmit={(e) => {
               e.preventDefault();
@@ -438,6 +433,10 @@ export function IntelligenceView({
                 });
                 if (!isCurrent(activeKey, gen)) return;
                 setSelectedSessionId(created.sessionId);
+                setArenaRunConfirmed(false);
+                setReviewConfirmed(false);
+                setWinnerId("");
+                setReviewRationale("");
                 setArenaConfirmed(false);
                 setNotice(
                   `Sessão Arena ${created.sessionId.slice(0, 8)} criada sobre a base ${created.baseDigest.slice(0, 12)}.`,
@@ -446,95 +445,135 @@ export function IntelligenceView({
               });
             }}
           >
-            <div className="work-grid">
+            <div className="bench-fields arena-setup">
               <label>
-                Título da Arena
+                Nome da sessão
                 <input
+                  name="arenaTitle"
                   value={arenaTitle}
                   onChange={(e) => setArenaTitle(e.target.value)}
                   required
                 />
               </label>
               <label>
-                Backend
+                Objetivo comum
+                <input
+                  name="arenaObjective"
+                  value={arenaObjective}
+                  onChange={(e) => setArenaObjective(e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Modo de execução
                 <select
+                  name="arenaBackend"
                   value={arenaBackend}
                   onChange={(e) =>
                     setArenaBackend(e.target.value as PlannerBackendMode)
                   }
                 >
                   <option value="mock_supervised">
-                    mock_supervised (determinístico offline)
+                    {executionLabels.mock_supervised}
                   </option>
                   <option value="local_process_job">
-                    local_process_job (processo filho)
+                    {executionLabels.local_process_job}
                   </option>
-                  <option value="codex_cli_isolated">
-                    codex_cli_isolated (bloqueado por política)
+                  <option value="codex_cli_isolated" disabled>
+                    Codex isolado · bloqueado
                   </option>
                 </select>
               </label>
             </div>
-            <label>
-              Objetivo compartilhado
-              <input
-                value={arenaObjective}
-                onChange={(e) => setArenaObjective(e.target.value)}
-                required
-              />
-            </label>
-            <div className="work-grid">
-              <div className="panel">
-                <strong>Hipótese A</strong>
-                <input
-                  aria-label="Rótulo Hipótese A"
-                  value={hypALabel}
-                  onChange={(e) => setHypALabel(e.target.value)}
-                />
-                <input
-                  aria-label="Caminho Hipótese A"
-                  value={hypAPath}
-                  onChange={(e) => setHypAPath(e.target.value)}
-                />
-                <textarea
-                  rows={2}
-                  aria-label="Conteúdo Hipótese A"
-                  value={hypAContent}
-                  onChange={(e) => setHypAContent(e.target.value)}
-                />
-              </div>
-              <div className="panel">
-                <strong>Hipótese B</strong>
-                <input
-                  aria-label="Rótulo Hipótese B"
-                  value={hypBLabel}
-                  onChange={(e) => setHypBLabel(e.target.value)}
-                />
-                <input
-                  aria-label="Caminho Hipótese B"
-                  value={hypBPath}
-                  onChange={(e) => setHypBPath(e.target.value)}
-                />
-                <textarea
-                  rows={2}
-                  aria-label="Conteúdo Hipótese B"
-                  value={hypBContent}
-                  onChange={(e) => setHypBContent(e.target.value)}
-                />
-              </div>
+            <div className="bench-pair">
+              {(
+                [
+                  [
+                    "A",
+                    hypALabel,
+                    setHypALabel,
+                    hypAPath,
+                    setHypAPath,
+                    hypAContent,
+                    setHypAContent,
+                  ],
+                  [
+                    "B",
+                    hypBLabel,
+                    setHypBLabel,
+                    hypBPath,
+                    setHypBPath,
+                    hypBContent,
+                    setHypBContent,
+                  ],
+                ] as const
+              ).map(
+                ([
+                  side,
+                  label,
+                  changeLabel,
+                  path,
+                  changePath,
+                  content,
+                  changeContent,
+                ]) => (
+                  <ComparisonSide
+                    key={side}
+                    side={side}
+                    title={"Hipótese " + side}
+                  >
+                    <label>
+                      Nome
+                      <input
+                        name={"label" + side}
+                        value={label}
+                        onChange={(e) => changeLabel(e.target.value)}
+                        required
+                      />
+                    </label>
+                    <label>
+                      Arquivo a criar
+                      <input
+                        className="bench-code"
+                        name={"path" + side}
+                        value={path}
+                        onChange={(e) => changePath(e.target.value)}
+                        spellCheck={false}
+                        required
+                      />
+                    </label>
+                    <label className="bench-full">
+                      Conteúdo proposto
+                      <textarea
+                        className="bench-code"
+                        rows={4}
+                        name={"content" + side}
+                        value={content}
+                        spellCheck={false}
+                        onChange={(e) => changeContent(e.target.value)}
+                      />
+                    </label>
+                  </ComparisonSide>
+                ),
+              )}
             </div>
-            <label>
-              <input
-                type="checkbox"
-                checked={arenaConfirmed}
-                onChange={(e) => setArenaConfirmed(e.target.checked)}
-              />{" "}
-              Confirmo criação de worktrees isoladas sem aplicar código no
-              checkout local
-            </label>
-            <button type="submit" className="button" disabled={busy}>
-              Criar sessão Arena
-            </button>
+            <footer className="bench-footer">
+              <label>
+                <input
+                  type="checkbox"
+                  name="confirmArena"
+                  required
+                  checked={arenaConfirmed}
+                  onChange={(e) => setArenaConfirmed(e.target.checked)}
+                />
+                Autorizo criar as duas worktrees sem aplicar alterações no
+                checkout original.
+              </label>
+              <button type="submit" className="button primary" disabled={busy}>
+                <VisualIcon name="plus" />
+                Criar sessão
+              </button>
+            </footer>
           </form>
 
           {sessions.length > 0 && (
@@ -546,7 +585,13 @@ export function IntelligenceView({
                     type="button"
                     className="button"
                     aria-pressed={selectedSession?.sessionId === s.sessionId}
-                    onClick={() => setSelectedSessionId(s.sessionId)}
+                    onClick={() => {
+                      setSelectedSessionId(s.sessionId);
+                      setArenaRunConfirmed(false);
+                      setReviewConfirmed(false);
+                      setWinnerId("");
+                      setReviewRationale("");
+                    }}
                   >
                     {s.title} ({s.status})
                   </button>
@@ -570,7 +615,9 @@ export function IntelligenceView({
                       )}
                     </div>
                     <span className="badge">
-                      appliedToLocal: {String(selectedSession.appliedToLocal)}
+                      {selectedSession.appliedToLocal
+                        ? "Aplicada localmente"
+                        : "Sem aplicação local"}
                     </span>
                   </div>
 
@@ -714,13 +761,13 @@ export function IntelligenceView({
                           if (!isCurrent(activeKey, gen)) return;
                           setReviewConfirmed(false);
                           setNotice(
-                            "Revisão pareada registrada (appliedToLocal permanece false; aplique via F4 OCC se desejar).",
+                            "Revisão registrada. O checkout original permanece inalterado.",
                           );
                           await refreshAll(activeScope, activeKey, gen);
                         });
                       }}
                     >
-                      <h4>Revisão Humana Pareada Obrigatória</h4>
+                      <h4>Revisão das duas propostas</h4>
                       <div className="work-grid">
                         <label>
                           Resultado pareado
@@ -837,43 +884,63 @@ export function IntelligenceView({
 
       {tab === "replay" && (
         <section className="dashboard-panel work-stack">
-          <header className="dashboard-heading">
-            <h3>F5-M02 · Replay Bitemporal Explicável em (V, K)</h3>
-            <span className="badge">Leitura passiva + tombstones</span>
-          </header>
-
-          <div className="work-grid">
-            <label>
-              Ponto A validAt (V)
-              <input
-                value={validAt}
-                onChange={(e) => setValidAt(e.target.value)}
-              />
-            </label>
-            <label>
-              Ponto A knownAt (K)
-              <input
-                value={knownAt}
-                onChange={(e) => setKnownAt(e.target.value)}
-              />
-            </label>
+          <BenchHeading
+            icon="replay"
+            title="Replay do projeto"
+            detail="Consulte o que era válido em uma data ou compare dois momentos do histórico."
+          >
+            <span className="bench-status">
+              <VisualIcon name="lock" />
+              Somente leitura
+            </span>
+          </BenchHeading>
+          <div className="bench-pair">
+            {(
+              [
+                ["A", validAt, setValidAt, knownAt, setKnownAt],
+                [
+                  "B",
+                  pointBValidAt,
+                  setPointBValidAt,
+                  pointBKnownAt,
+                  setPointBKnownAt,
+                ],
+              ] as const
+            ).map(([side, valid, setValid, known, setKnown]) => (
+              <ComparisonSide
+                key={side}
+                side={side}
+                title={
+                  side === "A" ? "Ponto de partida" : "Ponto de comparação"
+                }
+              >
+                <label className="bench-full">
+                  Válido em (UTC)
+                  <input
+                    className="bench-code"
+                    name={"valid" + side}
+                    value={valid}
+                    onChange={(e) => setValid(e.target.value)}
+                    spellCheck={false}
+                  />
+                </label>
+                <label className="bench-full">
+                  Conhecido em (UTC)
+                  <input
+                    className="bench-code"
+                    name={"known" + side}
+                    value={known}
+                    onChange={(e) => setKnown(e.target.value)}
+                    spellCheck={false}
+                  />
+                </label>
+              </ComparisonSide>
+            ))}
           </div>
-          <div className="work-grid">
-            <label>
-              Ponto B validAt (diff)
-              <input
-                value={pointBValidAt}
-                onChange={(e) => setPointBValidAt(e.target.value)}
-              />
-            </label>
-            <label>
-              Ponto B knownAt (diff)
-              <input
-                value={pointBKnownAt}
-                onChange={(e) => setPointBKnownAt(e.target.value)}
-              />
-            </label>
-          </div>
+          <p className="bench-hint">
+            “Válido em” indica quando a regra se aplicava. “Conhecido em” limita
+            a consulta ao que já estava registrado naquela data.
+          </p>
           <div className="work-actions">
             <button
               type="button"
@@ -895,11 +962,12 @@ export function IntelligenceView({
                 })
               }
             >
-              Consultar estado em (V, K)
+              <VisualIcon name="search" />
+              Consultar ponto A
             </button>
             <button
               type="button"
-              className="button"
+              className="button primary"
               disabled={busy}
               onClick={() =>
                 void runScoped(async (gen) => {
@@ -919,7 +987,8 @@ export function IntelligenceView({
                 })
               }
             >
-              Comparar Ponto A ↔ Ponto B
+              <VisualIcon name="compare" />
+              Comparar A e B
             </button>
           </div>
 
@@ -957,7 +1026,7 @@ export function IntelligenceView({
               />
               <div className="work-grid">
                 <div className="panel">
-                  <h4>Afirmações F3 ({replayResult.claims.length})</h4>
+                  <h4>Afirmações ({replayResult.claims.length})</h4>
                   <ul>
                     {replayResult.claims.map((c) => (
                       <li key={c.revision.revisionId}>
@@ -969,7 +1038,7 @@ export function IntelligenceView({
                   </ul>
                 </div>
                 <div className="panel">
-                  <h4>Decisões F1 ({replayResult.decisions.length})</h4>
+                  <h4>Decisões ({replayResult.decisions.length})</h4>
                   <ul>
                     {replayResult.decisions.map((d) => (
                       <li key={d.revisionId}>
@@ -1032,8 +1101,8 @@ export function IntelligenceView({
 
               <div className="panel">
                 <h4>
-                  Entregas F2 conhecidas até K ({replayResult.deliveries.length}
-                  )
+                  Entregas conhecidas nessa data (
+                  {replayResult.deliveries.length})
                 </h4>
                 <ul>
                   {replayResult.deliveries.map((d) => (
@@ -1163,20 +1232,26 @@ export function IntelligenceView({
 
       {tab === "learning" && (
         <section className="dashboard-panel work-stack">
-          <header className="dashboard-heading">
-            <h3>
-              F5-M03 · Hipóteses Simbólicas (BKM) &amp; Avaliação Adaptativa
-            </h3>
+          <BenchHeading
+            icon="book"
+            title="Regras de aprendizado"
+            detail="Registre uma hipótese de busca e avalie o efeito dela antes de ativá-la."
+          >
             {strategyStatus && (
-              <span className="badge">
-                Modo: {strategyStatus.activeMode} (
-                {strategyStatus.activeVersion})
+              <span
+                className="bench-status"
+                title={strategyStatus.activeVersion}
+              >
+                <VisualIcon name="activity" />
+                {strategyStatus.activeMode === "baseline_fts5"
+                  ? "Busca padrão · FTS5"
+                  : "Busca adaptativa"}
               </span>
             )}
-          </header>
-
+          </BenchHeading>
           <form
-            className="work-stack panel"
+            aria-label="Registrar hipótese de busca"
+            className="work-stack"
             onSubmit={(e) => {
               e.preventDefault();
               void runScoped(async (gen) => {
@@ -1218,7 +1293,7 @@ export function IntelligenceView({
           >
             <div className="work-grid">
               <label>
-                Grupo concorrente
+                Grupo de comparação
                 <input
                   value={bkmGroup}
                   onChange={(e) => setBkmGroup(e.target.value)}
@@ -1233,39 +1308,43 @@ export function IntelligenceView({
                     setBkmCategory(e.target.value as BkmCategory)
                   }
                 >
-                  <option value="retrieval_boost">retrieval_boost</option>
-                  <option value="temporal_recency">temporal_recency</option>
-                  <option value="canonical_priority">canonical_priority</option>
-                  <option value="path_affinity">path_affinity</option>
+                  <option value="retrieval_boost">Relevância na busca</option>
+                  <option value="temporal_recency">Atualidade</option>
+                  <option value="canonical_priority">
+                    Prioridade de decisões canônicas
+                  </option>
+                  <option value="path_affinity">Afinidade de caminho</option>
                 </select>
               </label>
             </div>
-            <label>
-              Título da hipótese simbólica
-              <input
-                value={bkmTitle}
-                onChange={(e) => setBkmTitle(e.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Regra declarativa
-              <input
-                value={bkmStatement}
-                onChange={(e) => setBkmStatement(e.target.value)}
-                required
-              />
-            </label>
             <div className="work-grid">
               <label>
-                Palavras-chave (vírgula)
+                Nome da hipótese
+                <input
+                  value={bkmTitle}
+                  onChange={(e) => setBkmTitle(e.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Regra de busca
+                <input
+                  value={bkmStatement}
+                  onChange={(e) => setBkmStatement(e.target.value)}
+                  required
+                />
+              </label>
+            </div>
+            <div className="work-grid">
+              <label>
+                Palavras-chave separadas por vírgula
                 <input
                   value={bkmKeywords}
                   onChange={(e) => setBkmKeywords(e.target.value)}
                 />
               </label>
               <label>
-                Prefixos de caminho (vírgula)
+                Prefixos de caminho separados por vírgula
                 <input
                   value={bkmPaths}
                   onChange={(e) => setBkmPaths(e.target.value)}
@@ -1274,7 +1353,7 @@ export function IntelligenceView({
             </div>
             <div className="work-grid">
               <label>
-                Chave de origem independente
+                Identificador da origem
                 <input
                   value={bkmOriginKey}
                   onChange={(e) => setBkmOriginKey(e.target.value)}
@@ -1282,31 +1361,34 @@ export function IntelligenceView({
                 />
               </label>
               <label>
-                Nota de evidência
+                Evidência de apoio
                 <input
+                  placeholder="Descreva o resultado que sustenta a hipótese"
                   value={bkmNote}
                   onChange={(e) => setBkmNote(e.target.value)}
                   required
                 />
               </label>
             </div>
-            <button type="submit" className="button" disabled={busy}>
-              Registrar hipótese BKM
+            <button type="submit" className="button primary" disabled={busy}>
+              <VisualIcon name="plus" />
+              Registrar hipótese
             </button>
           </form>
 
           <div className="panel work-stack">
             <div className="work-heading">
-              <h4>Hipóteses BKM no escopo ({bkmList.length})</h4>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={bkmTransitionConfirmed}
-                  onChange={(e) => setBkmTransitionConfirmed(e.target.checked)}
-                />{" "}
-                Confirmo transição humana reversível
-              </label>
+              <h3>
+                <VisualIcon name="layers" />
+                Hipóteses registradas · {bkmList.length}
+              </h3>
             </div>
+            {bkmList.length === 0 && (
+              <p className="bench-hint">
+                Quando você registrar uma hipótese, as evidências a favor e
+                contra aparecerão aqui.
+              </p>
+            )}
             {bkmList.map((h) => (
               <div key={h.hypothesisId} className="panel">
                 <strong>{h.title}</strong> · <code>{h.state}</code> · grupo{" "}
@@ -1317,6 +1399,18 @@ export function IntelligenceView({
                   {h.independentOpposeOrigins} · Saldo: {h.netScore}
                 </p>
                 <div className="work-actions">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={transitionId === h.hypothesisId}
+                      onChange={(e) =>
+                        setTransitionId(
+                          e.target.checked ? h.hypothesisId : null,
+                        )
+                      }
+                    />
+                    Confirmo a mudança desta hipótese
+                  </label>
                   {(
                     ["active", "reverted", "superseded"] as BkmHypothesisState[]
                   ).map((targetState) => (
@@ -1324,7 +1418,11 @@ export function IntelligenceView({
                       key={targetState}
                       type="button"
                       className="button"
-                      disabled={busy || h.state === targetState}
+                      disabled={
+                        busy ||
+                        h.state === targetState ||
+                        transitionId !== h.hypothesisId
+                      }
                       onClick={() =>
                         void runScoped(async (gen) => {
                           await client.learning.hypothesisTransition({
@@ -1334,15 +1432,19 @@ export function IntelligenceView({
                             reason: `Transição manual UI para ${targetState}`,
                             reviewer: "operador",
                             supersedeCompetitors: targetState === "active",
-                            humanConfirmed: bkmTransitionConfirmed,
+                            humanConfirmed: transitionId === h.hypothesisId,
                           });
                           if (!isCurrent(activeKey, gen)) return;
-                          setBkmTransitionConfirmed(false);
+                          setTransitionId(null);
                           await refreshAll(activeScope, activeKey, gen);
                         })
                       }
                     >
-                      Mover para {targetState}
+                      {targetState === "active"
+                        ? "Ativar"
+                        : targetState === "reverted"
+                          ? "Reverter"
+                          : "Marcar como substituída"}
                     </button>
                   ))}
                 </div>
@@ -1351,70 +1453,104 @@ export function IntelligenceView({
           </div>
 
           {strategyStatus && (
-            <div className="panel work-stack">
-              <h4>Gate Held-Out F5-M03.A2 &amp; Rollback</h4>
+            <details className="bench-details panel">
+              <summary>
+                <VisualIcon name="lab" />
+                Avaliar casos de teste e reverter estratégia
+                <VisualIcon name="chevron" />
+              </summary>
               <div className="work-stack">
-                <label>
-                  Corte temporal (splitBoundaryAt)
-                  <input
-                    value={evalSplitAt}
-                    onChange={(e) => setEvalSplitAt(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Casos held-out JSON (queryAt &gt;= splitBoundaryAt)
-                  <textarea
-                    rows={4}
-                    value={evalCasesJson}
-                    onChange={(e) => setEvalCasesJson(e.target.value)}
-                  />
-                </label>
-                <div className="work-actions">
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy}
-                    onClick={() => {
-                      let heldOutCases: HeldOutEvalCase[];
-                      try {
-                        heldOutCases = JSON.parse(
-                          evalCasesJson,
-                        ) as HeldOutEvalCase[];
-                      } catch (err) {
-                        setError(
-                          `JSON inválido em heldOutCases: ${err instanceof Error ? err.message : String(err)}`,
-                        );
-                        return;
-                      }
-                      void runScoped(async (gen) => {
-                        const evalRun = await client.learning.evaluateAdaptive({
-                          ...activeScope,
-                          requestId: nextClientRequestId("bkm-eval"),
-                          splitBoundaryAt: evalSplitAt.trim(),
-                          heldOutCases,
+                <div className="work-stack">
+                  <label>
+                    Data de corte (UTC)
+                    <input
+                      value={evalSplitAt}
+                      onChange={(e) => setEvalSplitAt(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Casos de teste em JSON · use consultas a partir da data de
+                    corte
+                    <textarea
+                      rows={10}
+                      className="bench-code"
+                      spellCheck={false}
+                      value={evalCasesJson}
+                      onChange={(e) => setEvalCasesJson(e.target.value)}
+                    />
+                  </label>
+                  <div className="work-actions">
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={busy}
+                      onClick={() => {
+                        let heldOutCases: HeldOutEvalCase[];
+                        try {
+                          heldOutCases = JSON.parse(
+                            evalCasesJson,
+                          ) as HeldOutEvalCase[];
+                        } catch (err) {
+                          setError(
+                            `JSON inválido em heldOutCases: ${err instanceof Error ? err.message : String(err)}`,
+                          );
+                          return;
+                        }
+                        void runScoped(async (gen) => {
+                          const evalRun =
+                            await client.learning.evaluateAdaptive({
+                              ...activeScope,
+                              requestId: nextClientRequestId("bkm-eval"),
+                              splitBoundaryAt: evalSplitAt.trim(),
+                              heldOutCases,
+                            });
+                          if (!isCurrent(activeKey, gen)) return;
+                          setNotice(
+                            `Avaliação held-out concluída: ${evalRun.decision} (recallGain=${evalRun.recallGain.toFixed(4)}).`,
+                          );
+                          await refreshAll(activeScope, activeKey, gen);
                         });
-                        if (!isCurrent(activeKey, gen)) return;
-                        setNotice(
-                          `Avaliação held-out concluída: ${evalRun.decision} (recallGain=${evalRun.recallGain.toFixed(4)}).`,
-                        );
-                        await refreshAll(activeScope, activeKey, gen);
-                      });
-                    }}
-                  >
-                    Executar avaliação held-out
-                  </button>
+                      }}
+                    >
+                      <VisualIcon name="play" />
+                      Executar avaliação
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div className="work-actions">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={adaptiveConfirmed}
-                    onChange={(e) => setAdaptiveConfirmed(e.target.checked)}
-                  />{" "}
-                  Confirmação humana para ativação/rollback
-                </label>
-                {strategyStatus.latestEvaluation && (
+                <div className="work-actions">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={adaptiveConfirmed}
+                      onChange={(e) => setAdaptiveConfirmed(e.target.checked)}
+                    />{" "}
+                    Confirmo a troca de estratégia
+                  </label>
+                  {strategyStatus.latestEvaluation && (
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void runScoped(async (gen) => {
+                          await client.learning.strategyActivate({
+                            ...activeScope,
+                            mode: "adaptive_symbolic",
+                            evaluationId:
+                              strategyStatus.latestEvaluation!.evaluationId,
+                            reviewer: "operador",
+                            reason: "Ativação via painel F5",
+                            humanConfirmed: adaptiveConfirmed,
+                          });
+                          if (!isCurrent(activeKey, gen)) return;
+                          setAdaptiveConfirmed(false);
+                          await refreshAll(activeScope, activeKey, gen);
+                        })
+                      }
+                    >
+                      Ativar estratégia adaptativa
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="button"
@@ -1423,11 +1559,9 @@ export function IntelligenceView({
                       void runScoped(async (gen) => {
                         await client.learning.strategyActivate({
                           ...activeScope,
-                          mode: "adaptive_symbolic",
-                          evaluationId:
-                            strategyStatus.latestEvaluation!.evaluationId,
+                          mode: "rollback_to_baseline",
                           reviewer: "operador",
-                          reason: "Ativação via painel F5",
+                          reason: "Rollback explícito para FTS5",
                           humanConfirmed: adaptiveConfirmed,
                         });
                         if (!isCurrent(activeKey, gen)) return;
@@ -1436,72 +1570,56 @@ export function IntelligenceView({
                       })
                     }
                   >
-                    Ativar estratégia adaptativa
+                    Restaurar busca padrão
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void runScoped(async (gen) => {
-                      await client.learning.strategyActivate({
-                        ...activeScope,
-                        mode: "rollback_to_baseline",
-                        reviewer: "operador",
-                        reason: "Rollback explícito para FTS5",
-                        humanConfirmed: adaptiveConfirmed,
-                      });
-                      if (!isCurrent(activeKey, gen)) return;
-                      setAdaptiveConfirmed(false);
-                      await refreshAll(activeScope, activeKey, gen);
-                    })
-                  }
-                >
-                  Reverter para baseline FTS5
-                </button>
-              </div>
-              {strategyStatus.latestEvaluation && (
-                <div className="work-stack">
-                  <p className="muted">
-                    Última avaliação:{" "}
-                    <code>{strategyStatus.latestEvaluation.decision}</code> ·
-                    Ganho recall:{" "}
-                    {strategyStatus.latestEvaluation.recallGain.toFixed(4)} ·
-                    Falhas:{" "}
-                    {strategyStatus.latestEvaluation.failedGates.join(", ") ||
-                      "nenhuma"}
-                  </p>
-                  {strategyStatus.latestEvaluation.explanations.length > 0 && (
-                    <ul>
-                      {strategyStatus.latestEvaluation.explanations.map(
-                        (ex) => (
-                          <li key={`${ex.caseId}-${ex.itemId}`}>
-                            <code>{ex.caseId}</code> / <code>{ex.itemId}</code>:
-                            base {ex.baselineScore.toFixed(2)} → adaptativo{" "}
-                            {ex.adaptiveScore.toFixed(2)} (
-                            {ex.reasons.join(", ")})
-                          </li>
-                        ),
-                      )}
-                    </ul>
-                  )}
                 </div>
-              )}
-            </div>
+                {strategyStatus.latestEvaluation && (
+                  <div className="work-stack">
+                    <p className="muted">
+                      Última avaliação:{" "}
+                      <code>{strategyStatus.latestEvaluation.decision}</code> ·
+                      Ganho recall:{" "}
+                      {strategyStatus.latestEvaluation.recallGain.toFixed(4)} ·
+                      Falhas:{" "}
+                      {strategyStatus.latestEvaluation.failedGates.join(", ") ||
+                        "nenhuma"}
+                    </p>
+                    {strategyStatus.latestEvaluation.explanations.length >
+                      0 && (
+                      <ul>
+                        {strategyStatus.latestEvaluation.explanations.map(
+                          (ex) => (
+                            <li key={`${ex.caseId}-${ex.itemId}`}>
+                              <code>{ex.caseId}</code> /{" "}
+                              <code>{ex.itemId}</code>: base{" "}
+                              {ex.baselineScore.toFixed(2)} → adaptativo{" "}
+                              {ex.adaptiveScore.toFixed(2)} (
+                              {ex.reasons.join(", ")})
+                            </li>
+                          ),
+                        )}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            </details>
           )}
         </section>
       )}
 
       {tab === "proactivity" && (
         <section className="dashboard-panel work-stack">
-          <header className="dashboard-heading">
-            <h3>F5-M04 · Proatividade Graduada &amp; Janelas Opt-In</h3>
-            <span className="badge">
-              App fechado: disabled_deferred (sem daemon oculto)
+          <BenchHeading
+            icon="bell"
+            title="Sugestões locais"
+            detail="Revise sinais do projeto ou defina horários para procurar novas sugestões."
+          >
+            <span className="bench-status">
+              <VisualIcon name="clock" />
+              Só com o aplicativo aberto
             </span>
-          </header>
-
+          </BenchHeading>
           <div className="work-actions">
             <button
               type="button"
@@ -1522,19 +1640,32 @@ export function IntelligenceView({
                 })
               }
             >
-              Avaliar sinais locais agora
+              <VisualIcon name="activity" />
+              Avaliar sinais agora
             </button>
           </div>
 
           {proactSuggestions && (
             <div className="panel work-stack">
-              <h4>
-                Sugestões Priorizadas ({proactSuggestions.suggestions.length}) ·
-                Economia estimada:{" "}
-                {proactSuggestions.telemetry.estimatedSavedSeconds}s ·
-                Utilidade:{" "}
-                {(proactSuggestions.telemetry.utilityRate * 100).toFixed(0)}%
-              </h4>
+              {proactSuggestions.suggestions.length === 0 ? (
+                <p className="bench-hint">
+                  <VisualIcon name="check" />
+                  Nenhuma sugestão pendente neste projeto.
+                </p>
+              ) : (
+                <div className="work-heading">
+                  <h3>
+                    <VisualIcon name="bell" />
+                    Sugestões · {proactSuggestions.suggestions.length}
+                  </h3>
+                  <p className="bench-hint">
+                    Economia estimada de{" "}
+                    {proactSuggestions.telemetry.estimatedSavedSeconds}s ·{" "}
+                    {(proactSuggestions.telemetry.utilityRate * 100).toFixed(0)}
+                    % de utilidade
+                  </p>
+                </div>
+              )}
               {proactSuggestions.suggestions.map((s) => (
                 <article key={s.suggestionId} className="panel">
                   <strong>
@@ -1605,6 +1736,7 @@ export function IntelligenceView({
 
           <form
             className="panel work-stack"
+            aria-label="Agendar avaliação local"
             onSubmit={(e) => {
               e.preventDefault();
               void runScoped(async (gen) => {
@@ -1626,10 +1758,13 @@ export function IntelligenceView({
               });
             }}
           >
-            <h4>Agenda Opt-In por Janela UTC (F5-M04.A2)</h4>
+            <h4>
+              <VisualIcon name="clock" />
+              Agendar avaliação local
+            </h4>
             <div className="work-grid">
               <label>
-                Rótulo da janela
+                Nome do horário
                 <input
                   value={schedLabel}
                   onChange={(e) => setSchedLabel(e.target.value)}
@@ -1649,15 +1784,19 @@ export function IntelligenceView({
             </div>
             <div className="work-grid">
               <label>
-                Início UTC (HH:MM)
+                Início (UTC)
                 <input
+                  type="time"
+                  required
                   value={schedStartUtc}
                   onChange={(e) => setSchedStartUtc(e.target.value)}
                 />
               </label>
               <label>
-                Fim UTC (HH:MM)
+                Fim (UTC)
                 <input
+                  type="time"
+                  required
                   value={schedEndUtc}
                   onChange={(e) => setSchedEndUtc(e.target.value)}
                 />
@@ -1669,16 +1808,18 @@ export function IntelligenceView({
                 checked={schedOptIn}
                 onChange={(e) => setSchedOptIn(e.target.checked)}
               />{" "}
-              Confirmo opt-in explícito apenas enquanto o app estiver aberto
+              Autorizo avaliar os sinais neste horário enquanto o aplicativo
+              estiver aberto.
             </label>
-            <button type="submit" className="button" disabled={busy}>
-              Salvar janela opt-in
+            <button type="submit" className="button primary" disabled={busy}>
+              <VisualIcon name="plus" />
+              Salvar horário
             </button>
           </form>
 
           {proactSchedules && proactSchedules.schedules.length > 0 && (
             <div className="panel work-stack">
-              <h4>Janelas &amp; Auditoria de Execuções</h4>
+              <h4>Horários e histórico de execução</h4>
               {proactSchedules.schedules.map((sc) => (
                 <div key={sc.scheduleId} className="panel">
                   <strong>{sc.label}</strong> · <code>{sc.status}</code> · UTC{" "}
@@ -1707,12 +1848,14 @@ export function IntelligenceView({
                     <label className="cockpit-checkbox">
                       <input
                         type="checkbox"
-                        checked={scheduleRevokeConfirmed}
+                        checked={revokeScheduleId === sc.scheduleId}
                         onChange={(e) =>
-                          setScheduleRevokeConfirmed(e.target.checked)
+                          setRevokeScheduleId(
+                            e.target.checked ? sc.scheduleId : null,
+                          )
                         }
                       />
-                      Confirmo revogar opt-in da janela
+                      Confirmo a revogação deste horário
                     </label>
                     <button
                       type="button"
@@ -1720,7 +1863,7 @@ export function IntelligenceView({
                       disabled={
                         busy ||
                         sc.status === "revoked" ||
-                        !scheduleRevokeConfirmed
+                        revokeScheduleId !== sc.scheduleId
                       }
                       onClick={() =>
                         void runScoped(async (gen) => {
@@ -1729,15 +1872,15 @@ export function IntelligenceView({
                             scheduleId: sc.scheduleId,
                             action: "revoke",
                             reason: "Revogado pelo usuário",
-                            humanConfirmed: scheduleRevokeConfirmed,
+                            humanConfirmed: revokeScheduleId === sc.scheduleId,
                           });
                           if (!isCurrent(activeKey, gen)) return;
-                          setScheduleRevokeConfirmed(false);
+                          setRevokeScheduleId(null);
                           await refreshAll(activeScope, activeKey, gen);
                         })
                       }
                     >
-                      Revogar opt-in
+                      Revogar horário
                     </button>
                   </div>
                 </div>
