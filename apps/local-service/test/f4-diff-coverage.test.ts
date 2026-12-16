@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { realpathSync } from "node:fs";
 import { writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,7 +9,7 @@ import { fixture, git } from "./fixtures/ipc-harness.ts";
 
 test("F4-M03: um arquivo fora da cobertura nunca vira remoção ou criação fictícia", async (t) => {
   const env = await fixture(t);
-  const repo = await env.repository("coverage");
+  const repo = realpathSync.native(await env.repository("coverage"));
   git(repo, "config", "core.autocrlf", "false");
   const big = "x".repeat(workingMaxTextBytes + 1);
   const path = join(repo, "base.txt");
