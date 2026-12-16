@@ -19,6 +19,7 @@ import { GitHubClones, runGitHubClone } from "./github-clone.ts";
 import { CodexQueries, prepareCodex, type CodexDevelopment } from "./codex.ts";
 import { TaskSupervisor } from "./task-supervisor.ts";
 import { captureWorkingTree, listWorkingTree } from "./working-tree.ts";
+import { studioDocument } from "./studio-document.ts";
 import { createResumeService } from "./resume-service.ts";
 import { createContextCompilerService } from "./context-compiler-service.ts";
 import { createSessionGrantService } from "./session-grant-store.ts";
@@ -705,6 +706,16 @@ async function respond(line: string): Promise<Response> {
     }
     const project = withCatalog((store) => store.lookup(request.projectId));
     switch (request.operation) {
+      case "working.openFile":
+      case "working.saveFile": {
+        const data = await studioDocument(
+          project,
+          request.path,
+          contextOptions(project.id),
+          request.operation === "working.saveFile" ? request : undefined,
+        );
+        return { ...envelope, operation: request.operation, ok: true, data };
+      }
       case "working.list": {
         const data = await listWorkingTree(project, contextOptions(project.id));
         return { ...envelope, operation: request.operation, ok: true, data };

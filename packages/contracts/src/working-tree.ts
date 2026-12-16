@@ -64,8 +64,23 @@ export type WorkingComparison = WorkingRef & {
   beforeText: string | null;
   afterText: string | null;
 };
+export type WorkingDocument = {
+  projectId: string;
+  path: string;
+  revision: string;
+  text: string;
+  editable: boolean;
+};
 export type WorkingRequests =
   | { operation: "working.list" | "working.latest"; projectId: string }
+  | { operation: "working.openFile"; projectId: string; path: string }
+  | {
+      operation: "working.saveFile";
+      projectId: string;
+      path: string;
+      revision: string;
+      text: string;
+    }
   | { operation: "working.capture"; projectId: string; paths: string[] }
   | ({
       operation: "working.compare";
@@ -73,6 +88,8 @@ export type WorkingRequests =
       layer: WorkingLayer;
     } & WorkingRef);
 export type WorkingResults = {
+  "working.openFile": WorkingDocument;
+  "working.saveFile": WorkingDocument;
   "working.list": WorkingList;
   "working.capture": WorkingSnapshot;
   "working.latest": { projectId: string; snapshot: WorkingSnapshot | null };
@@ -80,6 +97,15 @@ export type WorkingResults = {
 };
 
 const utf8 = new TextEncoder();
+function isDocumentText(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= workingMaxTextBytes &&
+    utf8.encode(value).length <= workingMaxTextBytes &&
+    !/[\r\0\p{Cs}]/u.test(value)
+  );
+}
+
 export function isGitObjectId(value: unknown): value is string {
   return (
     typeof value === "string" && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value)
@@ -93,6 +119,21 @@ export function parseWorkingRequest(
   if (!isProjectId(projectId)) return;
   if (operation === "working.list" || operation === "working.latest")
     return { operation, projectId };
+  if (operation === "working.openFile" && isContextPath(path))
+    return { operation, projectId, path };
+  if (
+    operation === "working.saveFile" &&
+    isContextPath(path) &&
+    isProjectId(value.revision) &&
+    isDocumentText(value.text)
+  )
+    return {
+      operation,
+      projectId,
+      path,
+      revision: value.revision,
+      text: value.text,
+    };
   if (
     operation === "working.capture" &&
     Array.isArray(paths) &&
@@ -217,6 +258,14 @@ export function isWorkingResult(
 ): boolean {
   if (!isRecord(value) || !isProjectId(value.projectId)) return false;
   switch (operation) {
+    case "working.openFile":
+    case "working.saveFile":
+      return (
+        isContextPath(value.path) &&
+        isProjectId(value.revision) &&
+        isDocumentText(value.text) &&
+        typeof value.editable === "boolean"
+      );
     case "working.list":
       return (
         (value.head === null || isGitObjectId(value.head)) &&

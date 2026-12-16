@@ -364,7 +364,9 @@ export function isResponse<K extends Operation>(
     operation === "working.list" ||
     operation === "working.latest" ||
     operation === "working.capture" ||
-    operation === "working.compare"
+    operation === "working.compare" ||
+    operation === "working.openFile" ||
+    operation === "working.saveFile"
   )
     return isWorkingResult(operation, value.data);
   if (operation === "result.review" || operation === "result.reviewStatus")

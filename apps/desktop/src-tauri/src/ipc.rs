@@ -337,6 +337,10 @@ enum Payload {
     WorkingCapture(ContextPayload),
     #[serde(rename = "working.compare")]
     WorkingCompare(ContextPayload),
+    #[serde(rename = "working.openFile")]
+    WorkingOpenFile(ContextPayload),
+    #[serde(rename = "working.saveFile")]
+    WorkingSaveFile(ContextPayload),
     #[serde(rename = "result.reviewStatus")]
     ResultReviewStatus(ContextPayload),
     #[serde(rename = "result.review")]
@@ -546,6 +550,8 @@ impl Payload {
             Self::WorkingLatest(_) => "working.latest",
             Self::WorkingCapture(_) => "working.capture",
             Self::WorkingCompare(_) => "working.compare",
+            Self::WorkingOpenFile(_) => "working.openFile",
+            Self::WorkingSaveFile(_) => "working.saveFile",
             Self::ResultReviewStatus(_) => "result.reviewStatus",
             Self::ResultReview(_) => "result.review",
             Self::ProjectIdentity(_) => "project.identity",
@@ -671,6 +677,8 @@ impl Payload {
             | Self::WorkingLatest(data)
             | Self::WorkingCapture(data)
             | Self::WorkingCompare(data)
+            | Self::WorkingOpenFile(data)
+            | Self::WorkingSaveFile(data)
             | Self::ResultReviewStatus(data)
             | Self::ResultReview(data)
             | Self::DecisionRecord(data) => {
@@ -962,6 +970,8 @@ impl Response {
                                 | Payload::WorkingLatest(data)
                                 | Payload::WorkingCapture(data)
                                 | Payload::WorkingCompare(data)
+                                | Payload::WorkingOpenFile(data)
+                                | Payload::WorkingSaveFile(data)
                                 | Payload::ResultReviewStatus(data)
                                 | Payload::ResultReview(data) => {
                                     data.project_id == pid
@@ -1381,6 +1391,15 @@ pub enum WorkingLayer {
     deny_unknown_fields
 )]
 pub enum WorkingRequest {
+    #[serde(rename = "working.openFile")]
+    OpenFile { project_id: String, path: String },
+    #[serde(rename = "working.saveFile")]
+    SaveFile {
+        project_id: String,
+        path: String,
+        revision: String,
+        text: String,
+    },
     #[serde(rename = "working.list")]
     List { project_id: String },
     #[serde(rename = "working.latest")]
@@ -1402,6 +1421,8 @@ pub enum WorkingRequest {
 impl WorkingRequest {
     fn name(&self) -> &'static str {
         match self {
+            Self::OpenFile { .. } => "working.openFile",
+            Self::SaveFile { .. } => "working.saveFile",
             Self::List { .. } => "working.list",
             Self::Latest { .. } => "working.latest",
             Self::Capture { .. } => "working.capture",
@@ -1414,7 +1435,9 @@ impl WorkingRequest {
             Self::List { project_id }
             | Self::Latest { project_id }
             | Self::Capture { project_id, .. }
-            | Self::Compare { project_id, .. } => project_id,
+            | Self::Compare { project_id, .. }
+            | Self::OpenFile { project_id, .. }
+            | Self::SaveFile { project_id, .. } => project_id,
         }
     }
 }
