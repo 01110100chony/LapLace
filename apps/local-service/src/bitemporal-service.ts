@@ -147,6 +147,12 @@ export function createBitemporalService(deps: {
 
   return {
     claimRecord(input: ClaimRecordInput): ClaimDetailResult {
+      if (
+        input.visibility === "canonical_verified" &&
+        !input.promoteCanonical
+      ) {
+        throw new GitError("memory_invalid_input");
+      }
       const scope: IdentityScope = {
         projectId: input.projectId,
         bindingId: input.bindingId,

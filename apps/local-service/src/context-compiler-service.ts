@@ -1,5 +1,4 @@
 import {
-  isProjectId,
   type CompiledContextPreview,
   type CompilerCompileInput,
   type CompilerConflict,
@@ -8,13 +7,12 @@ import {
 import {
   compileContext,
   projectBitemporalState,
-  sha256Hex,
   type CompilerCandidate,
 } from "@laplace/core";
 import type { openCatalog } from "./catalog.ts";
 import { sha256 } from "./context.ts";
 import { GitError } from "./git.ts";
-import { sourceSeal } from "./source-validity.ts";
+import { manifestMemoryId, sourceSeal } from "./source-validity.ts";
 
 type CatalogStore = ReturnType<typeof openCatalog>;
 type WithCatalog = <T>(operation: (store: CatalogStore) => T) => T;
@@ -173,12 +171,8 @@ export function createContextCompilerService(deps: {
                 : "Afirmação bitemporal local (F3).",
               anchor: {
                 kind: "decision",
-                assertionId: isProjectId(rev.claimId)
-                  ? rev.claimId
-                  : sha256Hex(rev.claimId),
-                revisionId: isProjectId(rev.revisionId)
-                  ? rev.revisionId
-                  : sha256Hex(rev.revisionId),
+                assertionId: manifestMemoryId(rev.claimId),
+                revisionId: manifestMemoryId(rev.revisionId),
                 revision: Math.max(1, rev.txSeq),
               },
               conflictKey: rev.conflictKey ?? undefined,

@@ -50,12 +50,13 @@ $start.EnvironmentVariables['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS']='--force-re
 $timer = [System.Diagnostics.Stopwatch]::StartNew()
 $child = [System.Diagnostics.Process]::Start($start)
 try {
-    while (!$child.HasExited -and !$child.MainWindowHandle -and $timer.ElapsedMilliseconds -lt 15000) {
+    # PowerShell treats even [IntPtr]::Zero as a truthy object.
+    while (!$child.HasExited -and $child.MainWindowHandle -eq [IntPtr]::Zero -and $timer.ElapsedMilliseconds -lt 15000) {
         Start-Sleep -Milliseconds 250
         $child.Refresh()
     }
     $handle = $child.MainWindowHandle
-    if (!$handle) {throw 'Laplace window unavailable'}
+    if ($handle -eq [IntPtr]::Zero) {throw 'Laplace window unavailable'}
     $window = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
     [void][LaplaceWindow]::MoveWindow($handle,0,0,1366,768,$true)
     Wait-LaplaceText 'incompatibilidade'

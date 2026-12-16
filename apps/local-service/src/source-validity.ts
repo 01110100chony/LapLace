@@ -7,7 +7,11 @@ import {
   statSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import type { CompiledContextPreview, IdentityScope } from "@laplace/contracts";
+import {
+  isProjectId,
+  type CompiledContextPreview,
+  type IdentityScope,
+} from "@laplace/contracts";
 import { projectBitemporalState } from "@laplace/core";
 import type { openCatalog } from "./catalog.ts";
 import { defaultContextLimits } from "./context-files.ts";
@@ -16,6 +20,10 @@ import { resolveContainmentPath } from "./safe-path.ts";
 import { GitError } from "./git.ts";
 
 type Store = ReturnType<typeof openCatalog>;
+export function manifestMemoryId(id: string) {
+  return isProjectId(id) ? id : sha256(id);
+}
+
 function invalid(): never {
   throw new GitError("codex_selection_invalid");
 }
@@ -99,7 +107,9 @@ export function sourceSeal(
         invalid();
       verify(decision.evidence.ref);
     }
+    const selectedRevisions = new Set<string>();
     for (const { anchor } of preview.publicManifest.items) {
+      if (anchor.kind === "decision") selectedRevisions.add(anchor.revisionId);
       if (anchor.kind !== "context_excerpt") continue;
       const snapshot = store.context.get(
         tree.legacyProjectId,
@@ -121,6 +131,28 @@ export function sourceSeal(
       knownAt: at,
       validAt: at,
     });
+    for (const revision of projection.visible) {
+      if (revision.visibility === "db_only") continue;
+      if (revision.visibility === "canonical_verified") {
+        if (revision.authority !== "human_promoted") invalid();
+      } else if (
+        !selectedRevisions.has(manifestMemoryId(revision.revisionId))
+      ) {
+        continue;
+      }
+      const ref = revision.evidenceRef;
+      if (!ref) continue;
+      if (ref.kind === "pin") {
+        const pin = store.f3.getPin(scope, ref.pinId);
+        if (!pin || store.cas.verify(pin.digest).state !== "verified")
+          invalid();
+      } else {
+        const snapshot = store.context.get(tree.legacyProjectId, ref.contextId);
+        if (snapshot.status === "invalidated") invalid();
+        store.contextSearch.readExcerpt(tree.legacyProjectId, ref);
+        verify(ref);
+      }
+    }
     checkIdentity(tree.root, project.identity);
     return sha256(
       JSON.stringify([
