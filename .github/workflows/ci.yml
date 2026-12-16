@@ -51,6 +51,8 @@ jobs:
         run: |
           cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --all -- --check
           cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml --locked --target x86_64-pc-windows-msvc --features custom-protocol
+      - name: Test native bridge and jobs
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked --workspace --target x86_64-pc-windows-msvc
       - name: Build Tauri NSIS installer
         working-directory: apps/desktop
         run: node node_modules/@tauri-apps/cli/tauri.js build --ci --no-sign --target x86_64-pc-windows-msvc -- --locked
