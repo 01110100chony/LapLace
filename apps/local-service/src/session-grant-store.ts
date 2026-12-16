@@ -11,6 +11,7 @@ import { resolveDestinationPolicy } from "@laplace/core";
 import type { openCatalog } from "./catalog.ts";
 import type { StoredCompiledManifest } from "./f2-store.ts";
 import { GitError } from "./git.ts";
+import { requireFresh } from "./source-validity.ts";
 
 type CatalogStore = ReturnType<typeof openCatalog>;
 type WithCatalog = <T>(operation: (store: CatalogStore) => T) => T;
@@ -73,6 +74,7 @@ export function createSessionGrantService(deps: {
           throw new GitError("compiler_invalid_input");
         }
 
+        requireFresh(store, scope, manifestRecord.preview, issuedAt);
         const record: SessionGrantRecord = {
           grantId: randomUUID(),
           sessionId: input.sessionId,
@@ -169,6 +171,7 @@ export function createSessionGrantService(deps: {
         if (!manifestRecord || manifestRecord.status !== "ready") {
           throw new GitError("grant_invalid");
         }
+        requireFresh(store, params.scope, manifestRecord.preview, current);
         return { grant, manifestRecord };
       });
     },

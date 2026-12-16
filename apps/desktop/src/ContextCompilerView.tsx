@@ -186,6 +186,9 @@ export function ContextCompilerView({
     const capturedGen = generationRef.current;
     setBusy(true);
     setProblem("");
+    setPreview(null);
+    setHumanConfirmed(false);
+    setUnconfinedConfirmed(false);
     setMcpPreview(null);
     setBundle(null);
     setHandoffEval(null);
@@ -292,7 +295,11 @@ export function ContextCompilerView({
   }
 
   const activeGrant = grants.find(
-    (item) => item.grantId === selectedGrantId && item.status === "active",
+    (item) =>
+      item.grantId === selectedGrantId &&
+      item.status === "active" &&
+      item.manifestDigest === preview?.manifestDigest &&
+      item.destinationId === effectiveDestination,
   );
 
   async function handleMcpCall(method: "summary" | "search" | "read") {
@@ -523,152 +530,166 @@ export function ContextCompilerView({
         </div>
       </header>
 
-      <form className="cockpit-form" onSubmit={(e) => void handleCompile(e)}>
-        <div className="cockpit-field">
-          <label htmlFor="f2-objective">Objetivo / pergunta</label>
-          <textarea
-            id="f2-objective"
-            rows={2}
-            value={objective}
-            onChange={(e) => setObjective(e.target.value)}
-            required
-          />
-        </div>
-
-        <div className="cockpit-header-meta">
+      <form
+        className="cockpit-form"
+        onSubmit={(e) => void handleCompile(e)}
+        onChange={() => {
+          setPreview(null);
+          setHumanConfirmed(false);
+          setUnconfinedConfirmed(false);
+          setMcpPreview(null);
+          setBundle(null);
+        }}
+      >
+        <fieldset disabled={busy} className="cockpit-form">
           <div className="cockpit-field">
-            <label htmlFor="f2-destination">Destino</label>
-            <select
-              id="f2-destination"
-              value={destinationChoice}
-              onChange={(e) => setDestinationChoice(e.target.value)}
-            >
-              <option value="local_preview">
-                Preview local offline (sem envio externo)
-              </option>
-              <option value="codex_mock">Codex Mock (desenvolvimento)</option>
-              <option value="codex_cli_workspace">
-                Codex CLI · Workspace Dev (não isolado)
-              </option>
-              <option value="codex_cli_isolated">
-                Codex CLI · Isolado verificado (bloqueado até F4-M02)
-              </option>
-              <option value="custom">Outro destino (testar bloqueio)</option>
-            </select>
-          </div>
-
-          {destinationChoice === "custom" && (
-            <div className="cockpit-field">
-              <label htmlFor="f2-custom-dest">ID do destino desconhecido</label>
-              <input
-                id="f2-custom-dest"
-                value={customDestination}
-                onChange={(e) => setCustomDestination(e.target.value)}
-              />
-            </div>
-          )}
-
-          <div className="cockpit-field">
-            <label htmlFor="f2-budget">Orçamento (bytes)</label>
-            <input
-              id="f2-budget"
-              type="number"
-              min={compilerMinBudgetBytes}
-              max={compilerMaxBudgetBytes}
-              value={budgetBytes}
-              onChange={(e) =>
-                setBudgetBytes(
-                  Number.parseInt(e.target.value || "0", 10) ||
-                    compilerMinBudgetBytes,
-                )
-              }
+            <label htmlFor="f2-objective">Objetivo / pergunta</label>
+            <textarea
+              id="f2-objective"
+              rows={2}
+              value={objective}
+              onChange={(e) => setObjective(e.target.value)}
+              required
             />
           </div>
-        </div>
 
-        <div className="cockpit-actions">
-          <button
-            type="button"
-            className="button"
-            onClick={() => setBudgetBytes(512)}
-          >
-            512 B
-          </button>
-          <button
-            type="button"
-            className="button"
-            onClick={() => setBudgetBytes(4096)}
-          >
-            4 KiB
-          </button>
-          <button
-            type="button"
-            className="button"
-            onClick={() => setBudgetBytes(16384)}
-          >
-            16 KiB
-          </button>
-          {snapshot && snapshot.status !== "invalidated" && (
-            <label className="cockpit-check">
-              <input
-                type="checkbox"
-                checked={includeSnapshot}
-                onChange={(e) => setIncludeSnapshot(e.target.checked)}
-              />
-              Incluir captura ativa ({snapshot.contextId.slice(0, 8)})
-            </label>
-          )}
-        </div>
-
-        <details>
-          <summary>Preferências opcionais (projeto / perfil pessoal)</summary>
-          <div className="cockpit-form">
-            <div className="cockpit-header-meta">
-              <div className="cockpit-field">
-                <label htmlFor="f2-proj-key">Chave preferência projeto</label>
-                <input
-                  id="f2-proj-key"
-                  placeholder="ex.: style-guide"
-                  value={projectPrefKey}
-                  onChange={(e) => setProjectPrefKey(e.target.value)}
-                />
-              </div>
-              <div className="cockpit-field">
-                <label htmlFor="f2-proj-val">Conteúdo projeto</label>
-                <input
-                  id="f2-proj-val"
-                  value={projectPrefContent}
-                  onChange={(e) => setProjectPrefContent(e.target.value)}
-                />
-              </div>
+          <div className="cockpit-header-meta">
+            <div className="cockpit-field">
+              <label htmlFor="f2-destination">Destino</label>
+              <select
+                id="f2-destination"
+                value={destinationChoice}
+                onChange={(e) => setDestinationChoice(e.target.value)}
+              >
+                <option value="local_preview">
+                  Preview local offline (sem envio externo)
+                </option>
+                <option value="codex_mock">Codex Mock (desenvolvimento)</option>
+                <option value="codex_cli_workspace">
+                  Codex CLI · Workspace Dev (não isolado)
+                </option>
+                <option value="codex_cli_isolated">
+                  Codex CLI · Isolado verificado (bloqueado até F4-M02)
+                </option>
+                <option value="custom">Outro destino (testar bloqueio)</option>
+              </select>
             </div>
-            <div className="cockpit-header-meta">
+
+            {destinationChoice === "custom" && (
               <div className="cockpit-field">
-                <label htmlFor="f2-prof-key">Chave perfil pessoal</label>
+                <label htmlFor="f2-custom-dest">
+                  ID do destino desconhecido
+                </label>
                 <input
-                  id="f2-prof-key"
-                  placeholder="ex.: response-lang"
-                  value={personalPrefKey}
-                  onChange={(e) => setPersonalPrefKey(e.target.value)}
+                  id="f2-custom-dest"
+                  value={customDestination}
+                  onChange={(e) => setCustomDestination(e.target.value)}
                 />
               </div>
-              <div className="cockpit-field">
-                <label htmlFor="f2-prof-val">Conteúdo perfil</label>
-                <input
-                  id="f2-prof-val"
-                  value={personalPrefContent}
-                  onChange={(e) => setPersonalPrefContent(e.target.value)}
-                />
-              </div>
+            )}
+
+            <div className="cockpit-field">
+              <label htmlFor="f2-budget">Orçamento (bytes)</label>
+              <input
+                id="f2-budget"
+                type="number"
+                min={compilerMinBudgetBytes}
+                max={compilerMaxBudgetBytes}
+                value={budgetBytes}
+                onChange={(e) =>
+                  setBudgetBytes(
+                    Number.parseInt(e.target.value || "0", 10) ||
+                      compilerMinBudgetBytes,
+                  )
+                }
+              />
             </div>
           </div>
-        </details>
 
-        <div className="cockpit-actions">
-          <button type="submit" className="button primary" disabled={busy}>
-            Compilar prévia local
-          </button>
-        </div>
+          <div className="cockpit-actions">
+            <button
+              type="button"
+              className="button"
+              onClick={() => setBudgetBytes(512)}
+            >
+              512 B
+            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={() => setBudgetBytes(4096)}
+            >
+              4 KiB
+            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={() => setBudgetBytes(16384)}
+            >
+              16 KiB
+            </button>
+            {snapshot && snapshot.status !== "invalidated" && (
+              <label className="cockpit-check">
+                <input
+                  type="checkbox"
+                  checked={includeSnapshot}
+                  onChange={(e) => setIncludeSnapshot(e.target.checked)}
+                />
+                Incluir captura ativa ({snapshot.contextId.slice(0, 8)})
+              </label>
+            )}
+          </div>
+
+          <details>
+            <summary>Preferências opcionais (projeto / perfil pessoal)</summary>
+            <div className="cockpit-form">
+              <div className="cockpit-header-meta">
+                <div className="cockpit-field">
+                  <label htmlFor="f2-proj-key">Chave preferência projeto</label>
+                  <input
+                    id="f2-proj-key"
+                    placeholder="ex.: style-guide"
+                    value={projectPrefKey}
+                    onChange={(e) => setProjectPrefKey(e.target.value)}
+                  />
+                </div>
+                <div className="cockpit-field">
+                  <label htmlFor="f2-proj-val">Conteúdo projeto</label>
+                  <input
+                    id="f2-proj-val"
+                    value={projectPrefContent}
+                    onChange={(e) => setProjectPrefContent(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="cockpit-header-meta">
+                <div className="cockpit-field">
+                  <label htmlFor="f2-prof-key">Chave perfil pessoal</label>
+                  <input
+                    id="f2-prof-key"
+                    placeholder="ex.: response-lang"
+                    value={personalPrefKey}
+                    onChange={(e) => setPersonalPrefKey(e.target.value)}
+                  />
+                </div>
+                <div className="cockpit-field">
+                  <label htmlFor="f2-prof-val">Conteúdo perfil</label>
+                  <input
+                    id="f2-prof-val"
+                    value={personalPrefContent}
+                    onChange={(e) => setPersonalPrefContent(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <div className="cockpit-actions">
+            <button type="submit" className="button primary" disabled={busy}>
+              Compilar prévia local
+            </button>
+          </div>
+        </fieldset>
       </form>
 
       {problem && (
@@ -890,7 +911,12 @@ export function ContextCompilerView({
                   <button
                     type="button"
                     className="button primary"
-                    disabled={busy || !humanConfirmed}
+                    disabled={
+                      busy ||
+                      !humanConfirmed ||
+                      (preview.destination.id === "codex_cli_workspace" &&
+                        !unconfinedConfirmed)
+                    }
                     onClick={() => void handleIssueGrant()}
                   >
                     Emitir SessionGrant
@@ -904,6 +930,10 @@ export function ContextCompilerView({
       {grants.length > 0 && (
         <div className="cockpit-evidence-box">
           <strong>Concessões deste escopo ({grants.length})</strong>
+          <p>
+            Para usar uma autorização, compile a mesma seleção e destino. Trocar
+            de projeto revoga as autorizações ativas.
+          </p>
           <ul className="context-list">
             {grants.map((grant) => (
               <li key={grant.grantId} className="cockpit-actions">
@@ -912,7 +942,8 @@ export function ContextCompilerView({
                 >
                   {grant.status}
                 </span>
-                <code>{grant.grantId.slice(0, 8)}</code> ·{" "}
+                <code>{grant.grantId.slice(0, 8)}</code> · manifesto{" "}
+                <code>{grant.manifestDigest.slice(0, 12)}</code> ·{" "}
                 <code>{grant.destinationId}</code> · expira{" "}
                 <time dateTime={grant.expiresAt}>
                   {new Date(grant.expiresAt).toLocaleTimeString("pt-BR")}
@@ -922,7 +953,14 @@ export function ContextCompilerView({
                     <button
                       type="button"
                       className="button"
-                      onClick={() => setSelectedGrantId(grant.grantId)}
+                      disabled={
+                        busy || preview?.manifestDigest !== grant.manifestDigest
+                      }
+                      onClick={() => {
+                        setSelectedGrantId(grant.grantId);
+                        setMcpPreview(null);
+                        setBundle(null);
+                      }}
                     >
                       {selectedGrantId === grant.grantId
                         ? "Selecionado"

@@ -16,6 +16,7 @@ import type {
   ResumeSummary,
 } from "@laplace/contracts";
 import { TextComparison } from "./TextComparison";
+import { reviewExcerpt } from "./sourceReview";
 import { errorMessage, type createDesktopClient } from "./ipc";
 import { createLatestRequest } from "./workspace";
 import { EmptyState } from "./WorkView";
@@ -205,6 +206,36 @@ export function ResumeCockpit({
   const activeDecision =
     resume?.memory.state === "available" ? resume.memory.decision : null;
 
+  // Keep passive checks independent of the user's requests. Do not reuse a
+  // comparison after switching scope or refreshing the same revision.
+  const [check, setCheck] = useState<{
+    resume: ResumeSummary;
+    result: EvidencePresentComparison | null;
+  } | null>(null);
+  useEffect(() => {
+    const ref = activeDecision?.evidence.ref;
+    if (!resume || !ref || resume.verification !== "verified") return;
+    let current = true;
+    void decisionClient
+      .comparePresent(resume.scope, {
+        contextId: ref.contextId,
+        path: ref.path,
+        sha256: ref.sha256,
+        chunk: ref.chunk,
+      })
+      .then(
+        (result) => {
+          if (current) setCheck({ resume, result });
+        },
+        () => {
+          if (current) setCheck({ resume, result: null });
+        },
+      );
+    return () => {
+      current = false;
+    };
+  }, [activeDecision, decisionClient, resume]);
+
   async function loadCapturedSources() {
     setActionError(null);
     setSourcesLoading(true);
@@ -322,6 +353,7 @@ export function ResumeCockpit({
       () => decisionClient.comparePresent(resume.scope, ref),
       (comparison) => {
         setBusyAction(null);
+        setCheck({ resume, result: comparison });
         setCompareState({
           assertionId: decision.assertionId,
           revisionId: decision.revisionId,
@@ -462,12 +494,74 @@ export function ResumeCockpit({
     evidenceState?.revisionId === activeDecision.revisionId
       ? evidenceState.resolved
       : null;
-  const showingCompare =
+  const manualCompare =
     activeDecision &&
     compareState?.assertionId === activeDecision.assertionId &&
     compareState?.revisionId === activeDecision.revisionId
       ? compareState.comparison
       : null;
+  const checked = check && check.resume === resume ? check : null;
+  const comparison = checked?.result;
+  const showingCompare =
+    comparison &&
+    (comparison.comparison !== "matches" || comparison === manualCompare)
+      ? comparison
+      : null;
+  const excerpt = comparison?.historical.excerpt;
+  const signal =
+    comparison?.comparison === "differs" &&
+    comparison.present.text !== null &&
+    comparison.present.state === "available" &&
+    excerpt
+      ? reviewExcerpt(
+          comparison.present.path,
+          excerpt.text,
+          comparison.present.text,
+        )
+      : null;
+  function review(action: "keep" | "correct" | "contest") {
+    if (
+      !activeDecision ||
+      !comparison ||
+      comparison.present.state !== "available"
+    )
+      return;
+    if (action === "contest") {
+      openForm(activeDecision);
+      setContent("Conflito confirmado — " + activeDecision.content);
+      setReason(
+        "Fonte incompatível com a decisão anterior. Suspender uso até correção.",
+      );
+      return;
+    }
+    const { path, sha256 } = comparison.present;
+    setBusyAction("capture");
+    void actionLatest.run(
+      async () => {
+        const snapshot = await contextClient.capture(project.id, [path]);
+        const entry = snapshot.entries.find((item) => item.path === path);
+        if (entry?.outcome !== "included" || entry.sha256 !== sha256)
+          throw new Error("changed");
+        return snapshot.contextId;
+      },
+      (contextId) => {
+        setBusyAction(null);
+        openForm(activeDecision);
+        setSelectedSourceKey(`${contextId}:${path}:${sha256}:0`);
+        setReason(
+          action === "keep"
+            ? "Decisão mantida após conferência da nova fonte."
+            : "Correção após mudança da fonte.",
+        );
+      },
+      () => {
+        setBusyAction(null);
+        setActionError(
+          "Não foi possível preservar a versão exibida. Compare de novo antes de revisar.",
+        );
+      },
+    );
+  }
   const showingHistory =
     activeDecision &&
     historyState?.assertionId === activeDecision.assertionId &&
@@ -640,7 +734,7 @@ export function ResumeCockpit({
           >
             <div className="work-panel-heading">
               <h2 id="decision-heading">
-                <VisualIcon name="decision" /> Decisão vigente
+                <VisualIcon name="decision" /> Decisão registrada
               </h2>
               <button
                 className="button"
@@ -665,14 +759,14 @@ export function ResumeCockpit({
                     className={`badge ${activeDecision.visibility === "canonical_verified" ? "verified" : ""}`}
                   >
                     {activeDecision.visibility === "canonical_verified"
-                      ? "Canônica verificada"
+                      ? "Promovida por você"
                       : "Local"}
                   </span>
                   <span
                     className={`badge ${activeDecision.evidence.state === "verified" ? "verified" : "warning"}`}
                   >
                     {activeDecision.evidence.state === "verified"
-                      ? "Evidência verificada"
+                      ? "Captura íntegra"
                       : (evidenceGapBadges[activeDecision.evidence.gap] ??
                         `Lacuna (${activeDecision.evidence.gap})`)}
                   </span>
@@ -681,6 +775,64 @@ export function ResumeCockpit({
                 <blockquote className="cockpit-decision-body">
                   {activeDecision.content}
                 </blockquote>
+                {activeDecision.evidence.ref && (
+                  <div className="cockpit-evidence-box" role="status">
+                    <strong>
+                      {verification !== "verified"
+                        ? "Sem prova atual do checkout"
+                        : !checked
+                          ? "Conferindo fonte…"
+                          : comparison?.comparison === "matches"
+                            ? "Fonte idêntica à captura"
+                            : !signal
+                              ? "Sem prova atual · confira o caminho e o vínculo"
+                              : signal.kind === "possible"
+                                ? "Possível incompatibilidade · revise o trecho"
+                                : "Fonte alterada · impacto incerto"}
+                    </strong>
+                    {signal && (
+                      <>
+                        <p>
+                          {signal.kind === "editorial"
+                            ? "A diferença visível parece editorial."
+                            : signal.kind === "outside"
+                              ? "O trecho exibido não mudou. Confira o restante do arquivo."
+                              : "O texto mudou. Só você pode confirmar um conflito."}
+                        </p>
+                        {signal.kind !== "outside" && excerpt && (
+                          <pre>{`L${excerpt.firstLine + signal.index} − ${signal.oldLine ?? "∅"}\n   + ${signal.newLine ?? "∅"}`}</pre>
+                        )}
+                        <p>
+                          Manter ou corrigir cria uma captura local do arquivo.
+                          Confira a fonte e autorize a revisão antes de salvar.
+                        </p>
+                        <div className="cockpit-actions">
+                          <button
+                            className="button"
+                            disabled={!!busyAction}
+                            onClick={() => review("keep")}
+                          >
+                            Manter decisão
+                          </button>
+                          <button
+                            className="button"
+                            disabled={!!busyAction}
+                            onClick={() => review("correct")}
+                          >
+                            Corrigir decisão
+                          </button>
+                          <button
+                            className="button"
+                            disabled={!!busyAction}
+                            onClick={() => review("contest")}
+                          >
+                            Registrar conflito local
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
 
                 <p className="observed">
                   Autor: <strong>{activeDecision.author}</strong> · Autoridade:{" "}
@@ -799,12 +951,15 @@ export function ResumeCockpit({
                 {showingEvidence && <EvidenceProof proof={showingEvidence} />}
 
                 {showingCompare && (
-                  <div className="cockpit-evidence-box">
-                    <strong>
+                  <details
+                    className="cockpit-evidence-box"
+                    open={!!manualCompare}
+                  >
+                    <summary>
                       Comparação histórico × presente:{" "}
                       {comparisonLabels[showingCompare.comparison] ??
                         showingCompare.comparison}
-                    </strong>
+                    </summary>
                     <p className="observed">
                       Passado:{" "}
                       {showingCompare.historical.evidence.capturedAt
@@ -860,7 +1015,7 @@ export function ResumeCockpit({
                         vivo.
                       </p>
                     )}
-                  </div>
+                  </details>
                 )}
               </div>
             )}

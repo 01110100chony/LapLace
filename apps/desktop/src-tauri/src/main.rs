@@ -536,6 +536,10 @@ async fn planner_request(
     sidecar: State<'_, Sidecar>,
 ) -> Result<Response, Fault> {
     match &mut request {
+        PlannerRequest::ExecutionStart {
+            command_argv: Some(_),
+            ..
+        } => return Err(ErrorCode::ExecutionBackendBlocked.into()),
         PlannerRequest::ApplyLocal {
             execution_id,
             expected_diff_digest,
@@ -590,6 +594,15 @@ async fn intelligence_request(
     request: IntelligenceRequest,
     sidecar: State<'_, Sidecar>,
 ) -> Result<Response, Fault> {
+    // No native review of arbitrary commands exists in the desktop yet.
+    if let IntelligenceRequest::ArenaSessionCreate { hypotheses, .. } = &request {
+        if hypotheses
+            .as_array()
+            .is_some_and(|items| items.iter().any(|item| !item["commandArgv"].is_null()))
+        {
+            return Err(ErrorCode::ExecutionBackendBlocked.into());
+        }
+    }
     Ok(sidecar
         .request(id, Operation::Intelligence(&request))
         .await?)

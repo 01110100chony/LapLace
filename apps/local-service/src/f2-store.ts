@@ -295,12 +295,36 @@ export function createF2Store(
     saveCompiledManifest(params: {
       scope: IdentityScope;
       legacyProjectId: string;
-      preview: CompiledContextPreview;
+      preview: CompiledContextPreview & { sourceSeal?: string };
       authorizedPayloads: Record<string, AuthorizedContextPayload>;
     }): void {
       write(() => {
         identity.resolveScope(params.scope);
         const { publicManifest } = params.preview;
+        const previous = selectManifest.get(
+          params.preview.manifestDigest,
+          params.scope.projectId,
+          params.scope.bindingId,
+          params.scope.worktreeId,
+        ) as ManifestRow | undefined;
+        if (
+          previous &&
+          JSON.parse(previous.preview_json).sourceSeal !==
+            params.preview.sourceSeal
+        ) {
+          database
+            .prepare(
+              `UPDATE f2_session_grants SET revoked_at = ?, revoke_reason = 'Contexto atualizado'
+            WHERE manifest_digest = ? AND project_id = ? AND binding_id = ? AND worktree_id = ? AND revoked_at IS NULL`,
+            )
+            .run(
+              params.preview.compiledAt,
+              params.preview.manifestDigest,
+              params.scope.projectId,
+              params.scope.bindingId,
+              params.scope.worktreeId,
+            );
+        }
         upsertManifest.run(
           params.preview.manifestDigest,
           params.scope.projectId,

@@ -14,6 +14,7 @@ import {
 import type { openCatalog } from "./catalog.ts";
 import { sha256 } from "./context.ts";
 import { GitError } from "./git.ts";
+import { sourceSeal } from "./source-validity.ts";
 
 type CatalogStore = ReturnType<typeof openCatalog>;
 type WithCatalog = <T>(operation: (store: CatalogStore) => T) => T;
@@ -439,22 +440,35 @@ export function createContextCompilerService(deps: {
           });
         }
 
-        const compiled = compileContext({
-          scope,
-          now: compiledAt,
-          objective: input.objective,
-          destinationId: input.destinationId,
-          budgetBytes: input.budgetBytes,
-          policyVersion: input.policyVersion,
-          strategyVersion: input.strategyVersion,
-          candidates,
-          blockingConflicts,
-        });
+        const compile = () =>
+          compileContext({
+            scope,
+            now: compiledAt,
+            objective: input.objective,
+            destinationId: input.destinationId,
+            budgetBytes: input.budgetBytes,
+            policyVersion: input.policyVersion,
+            strategyVersion: input.strategyVersion,
+            candidates,
+            blockingConflicts,
+          });
 
+        let compiled = compile();
+        const seal = sourceSeal(store, scope, compiled.preview, compiledAt);
+        if (!seal && compiled.preview.publicManifest.status === "ready") {
+          blockingConflicts.push({
+            kind: "evidence_gap",
+            blocking: true,
+            summary:
+              "Fonte alterada, ausente ou vínculo indisponível. Compare a decisão e capture a versão atual antes de entregar.",
+            detectedAt: compiledAt,
+          });
+          compiled = compile();
+        }
         store.f2.saveCompiledManifest({
           scope,
           legacyProjectId: worktree.legacyProjectId,
-          preview: compiled.preview,
+          preview: { ...compiled.preview, sourceSeal: seal ?? undefined },
           authorizedPayloads: compiled.authorizedPayloads,
         });
 

@@ -315,24 +315,25 @@ export function createAuditQueryService(deps: {
       if (!destination.deliveryAllowed)
         return recordDenied("destination_denied");
 
-      let validated;
-      try {
-        validated = deps.grants.validate({
-          scope,
-          grantId: input.grantId,
-          sessionId: input.sessionId,
-          destinationId: input.destinationId,
-          manifestDigest: input.manifestDigest,
-          policyVersion: input.policyVersion,
-          requiredOperation: "query",
-        });
-      } catch (error) {
-        return recordDenied(
-          error instanceof GitError ? error.code : "grant_invalid",
-        );
-      }
-
-      const { grant, manifestRecord } = validated;
+      const revalidate = (afterDelivery = false) => {
+        try {
+          return deps.grants.validate({
+            scope,
+            grantId: input.grantId,
+            sessionId: input.sessionId,
+            destinationId: input.destinationId,
+            manifestDigest: input.manifestDigest,
+            policyVersion: input.policyVersion,
+            requiredOperation: "query",
+          });
+        } catch (error) {
+          if (afterDelivery) throw error;
+          return recordDenied(
+            error instanceof GitError ? error.code : "grant_invalid",
+          );
+        }
+      };
+      const { grant, manifestRecord } = revalidate();
       const { publicManifest } = manifestRecord;
 
       // verified_isolated remains strictly blocked until F4-M02 LPAC proof.
@@ -514,8 +515,9 @@ export function createAuditQueryService(deps: {
         const terminal = await withTemporaryWorkspace(
           "codex",
           protectedRoots,
-          async (workspaceRoot) =>
-            runWorkspaceCodex({
+          async (workspaceRoot) => {
+            revalidate();
+            return runWorkspaceCodex({
               installation,
               helper: deps.workspaceHelper!,
               cwd: workspaceRoot,
@@ -550,7 +552,8 @@ export function createAuditQueryService(deps: {
                     },
                   }
                 : {}),
-            }),
+            });
+          },
         );
 
         if (input.channel === "mcp_stdio") {
@@ -606,6 +609,14 @@ export function createAuditQueryService(deps: {
         failureCode = terminal.failure;
       }
 
+      try {
+        revalidate(true);
+      } catch (error) {
+        // Keep actual delivery and observed reads even if the answer is withheld.
+        state = "failed";
+        failureCode = error instanceof GitError ? error.code : "grant_invalid";
+        responseText = null;
+      }
       const finishedAt = now();
       const durationMs = Math.max(
         0,

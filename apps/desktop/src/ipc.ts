@@ -974,7 +974,7 @@ const messages: Record<ErrorCode, string> = {
   context_search_query:
     "Informe entre 1 e 12 termos de busca com letras ou números.",
   codex_selection_invalid:
-    "A seleção ou o digest da captura não corresponde às fontes preservadas.",
+    "A seleção, o projeto ou a fonte mudou. Confira a comparação, refaça a captura se necessário e aprove uma nova prévia.",
   codex_authorization_required:
     "Autorize o envio a partir de uma prévia válida.",
   codex_unavailable:

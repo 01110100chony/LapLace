@@ -172,6 +172,17 @@ export function openCatalog(dataDir: string) {
     const setSelection = database.prepare(
       "UPDATE workspace_state SET selected_project_id = ? WHERE id = 1",
     );
+    function changeSelection(id: string) {
+      // The desktop has a single active selection. A later A → B → A must
+      // not revive a grant from the first visit, even across processes.
+      database
+        .prepare(
+          `UPDATE f2_session_grants SET revoked_at = ?, revoke_reason = 'Troca de projeto'
+        WHERE revoked_at IS NULL AND (SELECT selected_project_id FROM workspace_state WHERE id = 1) IS NOT ?`,
+        )
+        .run(new Date().toISOString(), id);
+      setSelection.run(id);
+    }
     const setLocation = database.prepare(
       "UPDATE projects SET root = ?, git_identity = ? WHERE id = ?",
     );
@@ -334,7 +345,7 @@ export function openCatalog(dataDir: string) {
             identity.syncFromInspection(project.id, inspection);
           }
           const result = save(project, inspection);
-          setSelection.run(project.id);
+          changeSelection(project.id);
           return result;
         });
       },
@@ -401,7 +412,7 @@ export function openCatalog(dataDir: string) {
       select(id: string): SelectedProject {
         return write(() => {
           const { name, root, identity: gitIdentity } = lookup(id);
-          setSelection.run(id);
+          changeSelection(id);
           const entry = cached.get(id, root, gitIdentity);
           return {
             id,
