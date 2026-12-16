@@ -168,10 +168,10 @@
 .bench-toolbar nav button:hover {
   color: var(--text);
 }
-.bench-toolbar nav button[aria-pressed="true"] {
+.bench-toolbar nav button[aria-current="page"] {
   color: var(--accent);
 }
-.bench-toolbar nav button[aria-pressed="true"]::after {
+.bench-toolbar nav button[aria-current="page"]::after {
   content: "";
   position: absolute;
   inset: auto 0 -1px;

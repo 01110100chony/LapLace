@@ -34,6 +34,26 @@ const preflightLabels = {
   invalidated_by_drift: "Base alterada",
 };
 const riskLabels = { low: "baixo", medium: "médio", high: "alto" };
+const executionStateLabels = {
+  running: "Em execução",
+  cancelling: "Cancelando",
+  completed: "Concluída",
+  failed: "Falhou",
+  cancelled: "Cancelada",
+  interrupted: "Interrompida",
+  timeout: "Tempo esgotado",
+};
+const worktreeLabels = {
+  active: "Worktree ativa",
+  retained_for_review: "Worktree preservada para revisão",
+  cleaned: "Worktree removida",
+  orphaned: "Worktree sem vínculo",
+};
+const approvalLabels = {
+  pending: "Aguardando aprovação",
+  approved: "Aprovado",
+  revoked_by_redefinition: "Alterado · requer nova aprovação",
+};
 type PlannerTab = "plans" | "runs" | "checks";
 
 type PlannerClient = ReturnType<typeof createDesktopClient>["planner"];
@@ -395,7 +415,7 @@ export function PlannerSupervisionView({
     });
     if (!isCurrent(activeKey, gen)) return;
     setNotice(
-      `Verificador salvo (${def.approvalStatus}, digest ${def.definitionDigest.slice(0, 12)}).`,
+      `Verificador salvo · ${approvalLabels[def.approvalStatus]} · ${def.definitionDigest.slice(0, 12)}.`,
     );
     await refreshAll(activeScope, activeKey, gen);
   }
@@ -778,15 +798,13 @@ export function PlannerSupervisionView({
                   Emitir autorização
                 </button>
               </div>
-              {preflight && preflight.planId === selectedPlan.planId && (
-                <p>
-                  <strong>Resultado Pre-Flight:</strong>{" "}
-                  <code>{preflight.status}</code> · drift:{" "}
-                  {preflight.driftDetected
-                    ? preflight.driftReasons.join(", ")
-                    : "nenhum"}
-                </p>
-              )}
+              {preflight?.planId === selectedPlan.planId &&
+                preflight.driftDetected && (
+                  <p role="alert">
+                    <strong>Alterações na base Git</strong> ·{" "}
+                    {preflight.driftReasons.join(", ")}
+                  </p>
+                )}
             </div>
           )}
         </section>
@@ -885,15 +903,15 @@ export function PlannerSupervisionView({
             <ul>
               {executions.map((exec) => (
                 <li key={exec.executionId} className="panel">
-                  <p>
-                    <code>{exec.executionId.slice(0, 8)}</code> ·{" "}
-                    <strong>{exec.state}</strong> ·{" "}
-                    <code>{exec.backendMode}</code> · worktree{" "}
-                    <code>{exec.worktreeStatus}</code>
+                  <div className="work-actions">
+                    <strong>{executionStateLabels[exec.state]}</strong>
+                    <code>{exec.executionId.slice(0, 8)}</code>
+                    <span>{executionLabels[exec.backendMode]}</span>
+                    <span>{worktreeLabels[exec.worktreeStatus]}</span>
                     {exec.recoveredAfterRestart
                       ? " (recuperado após reinício)"
                       : ""}
-                  </p>
+                  </div>
                   <div className="work-actions">
                     <button
                       type="button"
@@ -910,7 +928,7 @@ export function PlannerSupervisionView({
                         })
                       }
                     >
-                      Eventos
+                      <VisualIcon name="activity" /> Eventos
                     </button>
                     {(exec.state === "running" ||
                       exec.state === "cancelling") && (
@@ -1039,7 +1057,11 @@ export function PlannerSupervisionView({
               <AgentObservatory
                 title="Observatório da execução selecionada"
                 attemptLabel={`Execução ${(eventsView?.execution ?? executions[0])!.executionId.slice(0, 8)}`}
-                stateLabel={(eventsView?.execution ?? executions[0])!.state}
+                stateLabel={
+                  executionStateLabels[
+                    (eventsView?.execution ?? executions[0])!.state
+                  ]
+                }
                 blocked={
                   (eventsView?.execution ?? executions[0])!.state ===
                     "failed" ||
@@ -1054,7 +1076,7 @@ export function PlannerSupervisionView({
                     : [
                         {
                           key: "summary",
-                          label: `${executions[0]!.backendMode} · worktree ${executions[0]!.worktreeStatus}`,
+                          label: `${executionLabels[executions[0]!.backendMode]} · ${worktreeLabels[executions[0]!.worktreeStatus]}`,
                         },
                       ]
                 }
@@ -1134,8 +1156,7 @@ export function PlannerSupervisionView({
                   checked={diffReviewConfirmed}
                   onChange={(e) => setDiffReviewConfirmed(e.target.checked)}
                 />
-                Confirmo revisão humana explícita do diff antes de aprovar ou
-                recusar
+                Revisei as alterações deste diff.
               </label>
               <div className="work-actions">
                 <button
@@ -1146,7 +1167,8 @@ export function PlannerSupervisionView({
                     void runScoped((gen) => handleReview("approved", gen))
                   }
                 >
-                  Aprovar Diff (sem aplicar)
+                  <VisualIcon name="check" />
+                  Aprovar sem aplicar
                 </button>
                 <button
                   type="button"
@@ -1156,18 +1178,19 @@ export function PlannerSupervisionView({
                     void runScoped((gen) => handleReview("rejected", gen))
                   }
                 >
-                  Recusar Diff
+                  <VisualIcon name="close" />
+                  Recusar alterações
                 </button>
               </div>
-              <div className="panel">
+              <div className="panel work-stack">
                 <label>
                   <input
                     type="checkbox"
                     checked={applyConfirmed}
                     onChange={(e) => setApplyConfirmed(e.target.checked)}
                   />{" "}
-                  Confirmo captura de DirtyOverlay preventivo e aplicação local
-                  OCC na worktree de origem
+                  Autorizo salvar uma cópia preventiva e aplicar o diff aprovado
+                  na worktree de origem.
                 </label>
                 <button
                   type="button"
@@ -1179,7 +1202,8 @@ export function PlannerSupervisionView({
                   }
                   onClick={() => void runScoped(handleApplyLocal)}
                 >
-                  Aplicar Localmente (OCC)
+                  <VisualIcon name="git" />
+                  Aplicar na origem
                 </button>
                 {diffView.latestApply && (
                   <p className="muted">
@@ -1287,7 +1311,7 @@ export function PlannerSupervisionView({
                 {executions.map((exec) => (
                   <option key={exec.executionId} value={exec.executionId}>
                     Worktree dedicada {exec.executionId.slice(0, 8)} (
-                    {exec.state})
+                    {executionStateLabels[exec.state]})
                   </option>
                 ))}
               </select>
@@ -1300,14 +1324,28 @@ export function PlannerSupervisionView({
               const confirmed = confirmedVerifier === key;
               return (
                 <li key={v.definitionId} className="panel">
-                  <p>
-                    <strong>{v.label}</strong> (<code>{v.definitionId}</code>) ·{" "}
-                    status: <code>{v.approvalStatus}</code> · digest:{" "}
+                  <div className="work-actions">
+                    <strong>{v.label}</strong>
+                    <code>{v.definitionId}</code>
+                    <span
+                      className={
+                        v.approvalStatus === "approved"
+                          ? "bench-status"
+                          : "bench-status warning"
+                      }
+                    >
+                      <VisualIcon
+                        name={
+                          v.approvalStatus === "approved" ? "check" : "lock"
+                        }
+                      />
+                      {approvalLabels[v.approvalStatus]}
+                    </span>
                     <CopyableHash
                       value={v.definitionDigest}
-                      label="Copiar definitionDigest"
+                      label="Copiar hash da definição"
                     />
-                  </p>
+                  </div>
                   <div className="bench-verifier">
                     <code>
                       {v.argv.map((arg) => JSON.stringify(arg)).join(" ")}
@@ -1349,7 +1387,8 @@ export function PlannerSupervisionView({
                         })
                       }
                     >
-                      Aprovar tupla exata
+                      <VisualIcon name="shield" />
+                      Aprovar esta versão
                     </button>
                     <button
                       type="button"
@@ -1374,7 +1413,8 @@ export function PlannerSupervisionView({
                         })
                       }
                     >
-                      Executar Verificador
+                      <VisualIcon name="play" />
+                      Executar verificador
                     </button>
                   </div>
                 </li>

@@ -31,7 +31,7 @@ export function WorkbenchNav<T extends string>({
           <button
             key={id}
             type="button"
-            aria-pressed={id === current}
+            aria-current={id === current ? "page" : undefined}
             onClick={() => select(id)}
           >
             <VisualIcon name={icon} />

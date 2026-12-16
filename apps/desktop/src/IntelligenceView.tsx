@@ -34,6 +34,21 @@ type IntelligenceClient = ReturnType<
 >["intelligence"];
 type IntelligenceTab = "arena" | "replay" | "learning" | "proactivity";
 
+const sessionLabels = {
+  created: "Criada",
+  running: "Em execução",
+  ready_for_review: "Aguardando revisão",
+  reviewed: "Revisada",
+  invalidated: "Invalidada",
+};
+const hypothesisLabels = {
+  pending: "Pendente",
+  running: "Em execução",
+  completed: "Concluída",
+  failed: "Falhou",
+  invalidated: "Invalidada",
+};
+
 function nextClientRequestId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -593,7 +608,7 @@ export function IntelligenceView({
                       setReviewRationale("");
                     }}
                   >
-                    {s.title} ({s.status})
+                    {s.title} · {sessionLabels[s.status]}
                   </button>
                 ))}
               </div>
@@ -602,8 +617,8 @@ export function IntelligenceView({
                 <div className="panel work-stack">
                   <div className="work-heading">
                     <div>
-                      <strong>{selectedSession.title}</strong> · status{" "}
-                      <code>{selectedSession.status}</code> · base{" "}
+                      <strong>{selectedSession.title}</strong> ·{" "}
+                      {sessionLabels[selectedSession.status]} · base{" "}
                       <CopyableHash
                         value={selectedSession.baseDigest}
                         label="Copiar baseDigest"
@@ -625,7 +640,7 @@ export function IntelligenceView({
                     revisionLabel={selectedSession.baseDigest.slice(0, 12)}
                     items={selectedSession.hypotheses.map((h, index) => ({
                       id: h.hypothesisId,
-                      title: `${h.label} (${h.state})`,
+                      title: `${h.label} · ${hypothesisLabels[h.state]}`,
                       toneIndex: index,
                       selected:
                         selectedSession.pairedReview?.winnerHypothesisId ===
@@ -659,13 +674,12 @@ export function IntelligenceView({
                             });
                             if (!isCurrent(activeKey, gen)) return;
                             setArenaRunConfirmed(false);
-                            setNotice(
-                              `Execução concluída: estado ${ran.status}.`,
-                            );
+                            setNotice(`Arena · ${sessionLabels[ran.status]}.`);
                             await refreshAll(activeScope, activeKey, gen);
                           })
                         }
                       >
+                        <VisualIcon name="play" />
                         Executar hipóteses em paralelo
                       </button>
                     </div>
@@ -678,7 +692,7 @@ export function IntelligenceView({
                           {h.label} (<code>{h.hypothesisId}</code>)
                         </h4>
                         <p className="muted">
-                          Estado: <code>{h.state}</code> · Worktree:{" "}
+                          {hypothesisLabels[h.state]} · Worktree{" "}
                           <code>
                             {h.dedicatedWorktreeId?.slice(0, 8) ?? "n/d"}
                           </code>
@@ -767,7 +781,10 @@ export function IntelligenceView({
                         });
                       }}
                     >
-                      <h4>Revisão das duas propostas</h4>
+                      <h4>
+                        <VisualIcon name="compare" />
+                        Revisão das duas propostas
+                      </h4>
                       <div className="work-grid">
                         <label>
                           Resultado pareado
@@ -849,25 +866,40 @@ export function IntelligenceView({
                           required
                         />
                       </label>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={reviewConfirmed}
-                          onChange={(e) => setReviewConfirmed(e.target.checked)}
-                        />{" "}
-                        Confirmo revisão pareada humana (não aplica código
-                        automaticamente)
-                      </label>
-                      <button type="submit" className="button" disabled={busy}>
-                        Registrar revisão pareada
-                      </button>
+                      <footer className="bench-footer">
+                        <label>
+                          <input
+                            type="checkbox"
+                            required
+                            checked={reviewConfirmed}
+                            onChange={(e) =>
+                              setReviewConfirmed(e.target.checked)
+                            }
+                          />{" "}
+                          Revisei as duas propostas. Registrar a decisão não
+                          aplica código.
+                        </label>
+                        <button
+                          type="submit"
+                          className="button primary"
+                          disabled={busy}
+                        >
+                          <VisualIcon name="check" />
+                          Registrar revisão
+                        </button>
+                      </footer>
                     </form>
                   )}
 
                   {selectedSession.pairedReview && (
                     <div className="panel">
                       <strong>Revisão registrada:</strong>{" "}
-                      <code>{selectedSession.pairedReview.outcome}</code>{" "}
+                      {selectedSession.pairedReview.outcome === "tie"
+                        ? "Empate"
+                        : selectedSession.pairedReview.outcome ===
+                            "both_discarded"
+                          ? "Ambas descartadas"
+                          : "Vencedora selecionada"}{" "}
                       {selectedSession.pairedReview.winnerHypothesisId
                         ? `(vencedora: ${selectedSession.pairedReview.winnerHypothesisId})`
                         : ""}
@@ -1530,7 +1562,7 @@ export function IntelligenceView({
                     <button
                       type="button"
                       className="button"
-                      disabled={busy}
+                      disabled={busy || !adaptiveConfirmed}
                       onClick={() =>
                         void runScoped(async (gen) => {
                           await client.learning.strategyActivate({
@@ -1554,7 +1586,7 @@ export function IntelligenceView({
                   <button
                     type="button"
                     className="button"
-                    disabled={busy}
+                    disabled={busy || !adaptiveConfirmed}
                     onClick={() =>
                       void runScoped(async (gen) => {
                         await client.learning.strategyActivate({
@@ -1805,6 +1837,7 @@ export function IntelligenceView({
             <label>
               <input
                 type="checkbox"
+                required
                 checked={schedOptIn}
                 onChange={(e) => setSchedOptIn(e.target.checked)}
               />{" "}

@@ -26,7 +26,32 @@ function Wait-LaplaceText([string]$Value) {
 function Invoke-LaplaceButton([string]$Label) {
     $button = Read-LaplaceControls | Where-Object { $_.Current.Name.StartsWith($Label) -and $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button } | Select-Object -First 1
     if (!$button) {throw "Button not accessible: $Label"}
-    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $action = $null
+    if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$action)) {
+        $action.Invoke()
+    } elseif ($button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$action)) {
+        # WebView2 can expose aria-pressed buttons as toggles.
+        $action.Toggle()
+    } else {
+        throw "Button has no activation pattern: $Label"
+    }
+}
+function Test-LaplaceForm([string]$Name) {
+    # WebView2 reports screen pixels. Ignore fields clipped by the viewport.
+    $frame = $window.Current.BoundingRectangle
+    $edits = @(Read-LaplaceControls | Where-Object {
+        $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and
+        !$_.Current.IsOffscreen -and $_.Current.BoundingRectangle.Width -gt 0 -and
+        $_.Current.BoundingRectangle.Top -gt $frame.Top -and
+        $_.Current.BoundingRectangle.Bottom -lt ($frame.Bottom - 1)
+    })
+    if ($edits.Count -eq 0) {
+        Write-Warning "No visible UIA edit bounds in $Name. Inspect the captured window."
+        return
+    }
+    $min = ($edits | ForEach-Object { $_.Current.BoundingRectangle.Height } | Measure-Object -Minimum).Minimum
+    Write-Output "Form $Name has $($edits.Count) visible edits, minimum height $min px."
+    if ($min -lt 32) {throw "Undersized field in $Name ($min px)"}
 }
 function Save-LaplaceWindow([string]$Name) {
     Start-Sleep -Milliseconds 500
@@ -39,8 +64,12 @@ function Save-LaplaceWindow([string]$Name) {
             try {$ok = [LaplaceWindow]::PrintWindow($handle,$dc,2)}
             finally {$graphics.ReleaseHdc($dc)}
         } finally {$graphics.Dispose()}
-        if ($ok) { $bitmap.Save((Join-Path $out "$Name.png"),[System.Drawing.Imaging.ImageFormat]::Png) }
+        if (!$ok) { throw "Could not capture $Name" }
+        $bitmap.Save((Join-Path $out "$Name.png"),[System.Drawing.Imaging.ImageFormat]::Png)
     } finally {$bitmap.Dispose()}
+    if ($Name -in @('arena','replay','aprendizado','planejamento','verificadores')) {
+        Test-LaplaceForm $Name
+    }
 }
 $out = (New-Item -ItemType Directory -Force -Path 'window-evidence').FullName
 $start = [System.Diagnostics.ProcessStartInfo]::new()
