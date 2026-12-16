@@ -184,10 +184,10 @@ export function App() {
           setSelection((prev) =>
             prev && prev.id === project.id
               ? {
-                ...prev,
-                status: { state: "ready" },
-                resume,
-              }
+                  ...prev,
+                  status: { state: "ready" },
+                  resume,
+                }
               : prev,
           );
         },
@@ -345,30 +345,30 @@ export function App() {
     })),
     ...(active
       ? projectDestinations.map(({ id, label, icon }): Command => ({
-        id: "section/" + id,
-        label,
-        scope: "Projeto",
-        icon,
-        action: () => showSection(id),
-      }))
+          id: "section/" + id,
+          label,
+          scope: "Projeto",
+          icon,
+          action: () => showSection(id),
+        }))
       : []),
     ...(service.state === "ready"
       ? ([
-        {
-          id: "add",
-          label: "Adicionar projeto",
-          scope: "Workspace",
-          icon: "plus",
-          action: showImport,
-        },
-        {
-          id: "clone",
-          label: "Clonar do GitHub",
-          scope: "Workspace",
-          icon: "download",
-          action: showClone,
-        },
-      ] as const)
+          {
+            id: "add",
+            label: "Adicionar projeto",
+            scope: "Workspace",
+            icon: "plus",
+            action: showImport,
+          },
+          {
+            id: "clone",
+            label: "Clonar do GitHub",
+            scope: "Workspace",
+            icon: "download",
+            action: showClone,
+          },
+        ] as const)
       : []),
     ...previewDestinations.map(({ id, label, icon }): Command => ({
       id: "lab/" + id,
@@ -384,7 +384,7 @@ export function App() {
       ? projectDestinations.find((item) => item.id === section)!.label
       : route.kind === "lab"
         ? (previewDestinations.find((item) => item.id === route.preview)
-          ?.label ?? "Laboratório")
+            ?.label ?? "Laboratório")
         : route.kind === "settings"
           ? "Preferências"
           : "Área de trabalho";
