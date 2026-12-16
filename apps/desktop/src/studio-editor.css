@@ -32,7 +32,7 @@
 .studio-editor select,
 .studio-editor input:not([type="range"]),
 .studio-document textarea {
-  color: var(--ink);
+  color: inherit;
   background: var(--surface-chrome);
   border: 1px solid var(--outline);
   border-radius: var(--radius-control);
@@ -92,9 +92,13 @@
   color: var(--sub);
   margin: 8px;
 }
-.studio-draft-diff summary {
+.studio-draft-diff summary,
+.studio-branch summary {
   cursor: pointer;
   padding: 6px 8px;
+}
+.studio-branch {
+  border-block-end: 1px solid var(--rule);
 }
 .studio-files {
   flex: 0 1 auto;
@@ -115,8 +119,11 @@
   gap: 6px;
 }
 .studio-files input {
-  inline-size: 100%;
+  flex: 1;
   min-inline-size: 0;
+}
+.studio-files-search button {
+  flex: none;
 }
 .studio-file-list {
   margin: 0;

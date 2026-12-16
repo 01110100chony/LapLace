@@ -3,6 +3,7 @@ import {
   isContextPath,
   workingMaxTextBytes,
   type ContextBrowse,
+  type Project,
   type ProjectIdentityResult,
   type WorkingDocument,
 } from "@laplace/contracts";
@@ -55,12 +56,14 @@ function DocumentEditor({
   draftKey,
   working,
   close,
+  locked,
 }: {
   projectId: string;
   path: string;
   draftKey: string;
   working: Client["working"];
   close: () => void;
+  locked: boolean;
 }) {
   const [draft, setDraft] = useState<Draft | undefined>(() =>
     drafts.get(draftKey),
@@ -108,7 +111,14 @@ function DocumentEditor({
   }, [draftKey, path, projectId, readCount, working]);
 
   async function save() {
-    if (!draft?.document.editable || !dirty || loading || saving || tooLarge)
+    if (
+      !draft?.document.editable ||
+      !dirty ||
+      loading ||
+      saving ||
+      tooLarge ||
+      locked
+    )
       return;
     setSaving(true);
     setError("");
@@ -153,7 +163,12 @@ function DocumentEditor({
           className="button primary"
           type="button"
           disabled={
-            !dirty || !draft.document.editable || loading || saving || tooLarge
+            !dirty ||
+            !draft.document.editable ||
+            loading ||
+            saving ||
+            tooLarge ||
+            locked
           }
           onClick={() => void save()}
           aria-keyshortcuts="Control+S"
@@ -210,7 +225,7 @@ function DocumentEditor({
         id={editor}
         value={draft?.text ?? ""}
         disabled={!draft}
-        readOnly={!draft?.document.editable || loading || saving}
+        readOnly={!draft?.document.editable || loading || saving || locked}
         spellCheck={false}
         wrap="off"
         onChange={(event) => {
@@ -242,7 +257,7 @@ function DocumentEditor({
             : tooLarge
               ? "O rascunho excede 12 KiB."
               : dirty
-                ? "Rascunho nesta janela"
+                ? "Rascunho nesta janela · salve antes de fechar"
                 : saved
                   ? "Salvo na worktree"
                   : draft?.document.editable === false
@@ -263,16 +278,24 @@ function DocumentEditor({
 
 export function StudioEditor({
   identity,
+  currentHead,
+  currentBranch,
+  refresh,
   context,
   working,
   openWorktree,
+  onWorktreeCreated,
   showGit,
   showContext,
 }: {
   identity: ProjectIdentityResult;
+  currentHead: string | null;
+  currentBranch: string | null;
+  refresh: () => void;
   context: Client["context"];
   working: Client["working"];
   openWorktree: (id: string) => void;
+  onWorktreeCreated: (project: Project) => void;
   showGit: () => void;
   showContext: () => void;
 }) {
@@ -291,6 +314,24 @@ export function StudioEditor({
   const controls = useId();
   const view = listing?.query === query ? listing : undefined;
   const [tabError, setTabError] = useState("");
+  const [newBranch, setNewBranch] = useState("");
+  const [branchAction, setBranchAction] = useState<
+    "create" | "switch" | "worktree"
+  >("create");
+  const [newFolder, setNewFolder] = useState("");
+  const [branchBusy, setBranchBusy] = useState(false);
+  const [branchFeedback, setBranchFeedback] = useState<{
+    message: string;
+    error: boolean;
+  }>();
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!explorer) return;
@@ -324,6 +365,66 @@ export function StudioEditor({
   function browse(folder: string, prefix = "") {
     setFilter(prefix);
     setQuery(({ attempt }) => ({ folder, prefix, attempt: attempt + 1 }));
+  }
+
+  async function applyBranchAction() {
+    if (!currentHead || branchBusy || !newBranch.trim()) return;
+    if (
+      branchAction === "switch" &&
+      [...drafts.keys()].some((id) => id.startsWith(key + ":"))
+    ) {
+      setBranchFeedback({
+        message:
+          "Salve ou descarte os rascunhos desta worktree antes de trocar de branch.",
+        error: true,
+      });
+      return;
+    }
+    setBranchBusy(true);
+    setBranchFeedback(undefined);
+    try {
+      if (branchAction === "worktree") {
+        const result = await working.createWorktree(
+          legacyProjectId,
+          newBranch.trim(),
+          newFolder.trim(),
+          currentHead,
+        );
+        if (!result || !mounted.current) return;
+        if (result.project) onWorktreeCreated(result.project);
+        else
+          setBranchFeedback({
+            message: `Worktree criada em ${result.root}. Adicione essa pasta pelo Workspace para abri-la.`,
+            error: true,
+          });
+        return;
+      }
+      const branch =
+        branchAction === "create"
+          ? await working.createBranch(
+              legacyProjectId,
+              newBranch.trim(),
+              currentHead,
+            )
+          : await working.switchBranch(
+              legacyProjectId,
+              newBranch.trim(),
+              currentHead,
+              currentBranch,
+            );
+      if (!mounted.current) return;
+      setNewBranch("");
+      if (branchAction === "switch") refresh();
+      else
+        setBranchFeedback({
+          message: `Branch ${branch.name} criada em ${branch.head.slice(0, 12)}.`,
+          error: false,
+        });
+    } catch (reason) {
+      setBranchFeedback({ message: errorMessage(reason), error: true });
+    } finally {
+      setBranchBusy(false);
+    }
   }
 
   return (
@@ -360,6 +461,95 @@ export function StudioEditor({
           Arquivos
         </button>
       </header>
+      <details className="studio-branch">
+        <summary>Branches e worktrees</summary>
+        {currentHead ? (
+          <form
+            className="studio-editor-bar"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void applyBranchAction();
+            }}
+          >
+            <label htmlFor={controls + "-branch-action"}>Operação</label>
+            <select
+              id={controls + "-branch-action"}
+              value={branchAction}
+              disabled={branchBusy}
+              onChange={(event) => {
+                setBranchFeedback(undefined);
+                const action = event.target.value;
+                if (
+                  action === "switch" ||
+                  action === "worktree" ||
+                  action === "create"
+                )
+                  setBranchAction(action);
+              }}
+            >
+              <option value="create">Criar branch no HEAD</option>
+              <option value="switch">Trocar para branch existente</option>
+              <option value="worktree">
+                Criar worktree de uma branch existente
+              </option>
+            </select>
+            <label htmlFor={controls + "-branch"}>Nome da branch</label>
+            <input
+              id={controls + "-branch"}
+              value={newBranch}
+              maxLength={128}
+              required
+              readOnly={branchBusy}
+              onChange={(event) => setNewBranch(event.target.value)}
+            />
+            <code title={currentHead}>HEAD {currentHead.slice(0, 12)}</code>
+            {branchAction === "worktree" && (
+              <>
+                <label htmlFor={controls + "-new-folder"}>
+                  Nome da nova pasta
+                </label>
+                <input
+                  id={controls + "-new-folder"}
+                  value={newFolder}
+                  maxLength={64}
+                  required
+                  readOnly={branchBusy}
+                  onChange={(event) => setNewFolder(event.target.value)}
+                />
+              </>
+            )}
+            <button
+              type="submit"
+              className="button"
+              disabled={
+                branchBusy ||
+                !newBranch.trim() ||
+                (branchAction === "worktree" && !newFolder.trim())
+              }
+            >
+              {branchBusy
+                ? "Aguardando operação…"
+                : branchAction === "worktree"
+                  ? "Escolher pasta-pai…"
+                  : branchAction === "create"
+                    ? "Criar ref local"
+                    : "Confirmar troca"}
+            </button>
+          </form>
+        ) : (
+          <p className="work-message">
+            Abra uma worktree com um commit no HEAD.
+          </p>
+        )}
+        {branchFeedback && (
+          <p
+            className="work-message"
+            role={branchFeedback.error ? "alert" : "status"}
+          >
+            {branchFeedback.message}
+          </p>
+        )}
+      </details>
       <div className="studio-editor-body">
         <div className="studio-buffer">
           {tabs.paths.length > 0 && (
@@ -388,6 +578,7 @@ export function StudioEditor({
               key={tabs.active}
               projectId={legacyProjectId}
               path={tabs.active}
+              locked={branchBusy && branchAction === "switch"}
               draftKey={key + ":" + tabs.active}
               working={working}
               close={() => {

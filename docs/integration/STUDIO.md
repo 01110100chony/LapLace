@@ -35,11 +35,31 @@ O incremento é aditivo e não migra SQLite. A reversão remove a superfície de
 
 ### Uso na bancada
 
-1. Cadastre o projeto e as worktrees existentes pelo Workspace. Abra **Studio** e selecione a worktree verificada no seletor da bancada.
+1. Cadastre o projeto pelo Workspace e abra **Studio**. Selecione uma worktree verificada na bancada ou abra **Branches e worktrees**. Crie uma branch no HEAD, escolha essa branch em **Criar worktree de uma branch existente**, indique o nome da nova pasta e selecione a pasta-pai.
 2. No explorador, navegue pelas pastas ou filtre pelo início do nome. Abra o arquivo, edite e use **Salvar** ou **Ctrl+S** dentro do editor. A comparação do rascunho usa a versão aberta como base.
 3. Se a revisão mudou ou o destino ficou indisponível, copie o rascunho se precisar conciliá-lo com a edição externa. **Reler do disco** solicita confirmação antes de substituir um rascunho. Arquivos com finais de linha mistos aparecem em modo de leitura.
 4. Entre em **Git e diff** para revisar o que o Git observou no disco e no índice. Use **Contexto Codex** para chegar ao fluxo existente de seleção e consentimento.
 5. Ao reabrir o aplicativo com o mesmo checkout selecionado, a bancada restaura suas abas de arquivos e relê o disco. O texto ainda em rascunho fica na memória da janela. Salve antes de fechar.
+
+Para trocar a branch de uma worktree existente, escolha **Trocar para branch existente**, informe a branch local e confirme. A troca exige o checkout limpo. Consulte **Git e diff** quando houver alterações. A criação de worktree usa uma branch livre e uma subpasta com nome simples, sem espaços.
+
+### Decisão ADE-02 · Criar branch local
+
+A bancada permite selecionar worktrees cadastradas, mas a criação de uma branch ainda exige trocar de ferramenta. A primeira operação de escrita Git cria uma ref local a partir do HEAD que o autor conferiu. O serviço resolve a pasta cadastrada, confirma a identidade, valida o nome com Git e recusa uma base diferente daquela exibida. A chamada usa o executor Git que desativa hooks e não solicita checkout, atualização remota nem execução de filtros. Git recusa nomes existentes e governa a escrita da ref.
+
+Criar também a worktree envolve destino escolhido, checkout, regras de filtros e recuperação de criação parcial. A criação de ref entrega uma operação que pode ser verificada isoladamente. O contrato IPC é aditivo e dispensa migração. Retirar a operação e o comando da bancada reverte a interface. As refs criadas continuam no repositório para revisão pelo autor.
+
+### Decisão ADE-03 · Troca de branch local
+
+A troca usa o mesmo identificador do catálogo e exige a branch e o HEAD observados na bancada. O serviço recusa mudanças rastreadas ou não rastreadas, operações Git em andamento, checkout com gitlinks, filtros e configurações incluídas. O Git recebe apenas uma branch local existente, com hooks desativados, sem recursão em submódulos, sem sobrescrever arquivos ignorados e com a proteção nativa contra branch em uso por outra worktree. A inspeção anterior não é um bloqueio contra editores externos. Git continua sendo responsável por proteger os caminhos na hora de aplicar o checkout.
+
+Consideramos executar `switch` sem inspeção e deixar o Git carregar alterações locais compatíveis. A troca supervisionada recusa esse transporte para manter a revisão associada à worktree e à branch observadas. A reversão remove o comando e a operação IPC. A branch selecionada permanece observável por Git e o usuário pode trocar de volta após rever o estado.
+
+### Decisão ADE-04 · Criar worktree vinculada
+
+A criação usa uma branch local já existente, um nome de subpasta e a pasta-pai escolhida no seletor nativo. O serviço confirma a identidade da origem e recusa destino existente, pai dentro de checkout cadastrado ou do catálogo, filtros, configurações incluídas e submódulos no commit de destino. O comando Git nativo protege branches em uso e recebe uma pasta nova. O serviço lê o resultado e confirma identidade comum, branch e HEAD antes de cadastrar.
+
+Uma criação concluída com falha no cadastro devolve o caminho para adoção pelo Workspace. Falha, cancelamento ou timeout não disparam nova tentativa nem remoção automática de uma pasta que possa conter trabalho. A alternativa de clonar duplicaria o repositório e perderia o vínculo comprovado. A reversão remove o comando e o IPC e mantém as worktrees e os registros legítimos para revisão.
 
 As opções abaixo são propostas, sem promessas de disponibilidade na RC. Todas exigem uma decisão específica antes de ampliar permissões ou persistência.
 

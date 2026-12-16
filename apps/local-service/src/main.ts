@@ -12,7 +12,13 @@ import {
   protocolVersion,
   type Response,
 } from "@laplace/contracts";
-import { GitError, inspectRepository } from "./git.ts";
+import {
+  createLinkedWorktree,
+  createLocalBranch,
+  GitError,
+  inspectRepository,
+  switchLocalBranch,
+} from "./git.ts";
 import { openCatalog } from "./catalog.ts";
 import { browseContext, captureContext } from "./context.ts";
 import { GitHubClones, runGitHubClone } from "./github-clone.ts";
@@ -706,6 +712,76 @@ async function respond(line: string): Promise<Response> {
     }
     const project = withCatalog((store) => store.lookup(request.projectId));
     switch (request.operation) {
+      case "working.createWorktree": {
+        const protectedRoots = withCatalog((store) =>
+          store.list().projects.map((item) => item.root),
+        );
+        const created = await createLinkedWorktree(
+          project.root,
+          request,
+          [...protectedRoots, dataDir],
+          {
+            expectedRoot: project.root,
+            expectedIdentity: project.identity ?? undefined,
+            signal: exit.signal,
+            timeoutMs: 12000,
+          },
+        );
+        let registered = null;
+        try {
+          registered = withCatalog((store) => store.add(created));
+          selectionGeneration++;
+        } catch {
+          // A valid checkout is still recoverable from the Workspace picker.
+        }
+        return {
+          ...envelope,
+          operation: request.operation,
+          ok: true,
+          data: {
+            projectId: project.id,
+            root: created.root,
+            project: registered,
+          },
+        };
+      }
+      case "working.switchBranch": {
+        const branch = await switchLocalBranch(
+          project.root,
+          request.name,
+          request.expectedHead,
+          request.expectedBranch,
+          {
+            expectedRoot: project.root,
+            expectedIdentity: project.identity ?? undefined,
+            signal: exit.signal,
+          },
+        );
+        return {
+          ...envelope,
+          operation: request.operation,
+          ok: true,
+          data: { projectId: project.id, ...branch },
+        };
+      }
+      case "working.createBranch": {
+        const branch = await createLocalBranch(
+          project.root,
+          request.name,
+          request.expectedHead,
+          {
+            expectedRoot: project.root,
+            expectedIdentity: project.identity ?? undefined,
+            signal: exit.signal,
+          },
+        );
+        return {
+          ...envelope,
+          operation: request.operation,
+          ok: true,
+          data: { projectId: project.id, ...branch },
+        };
+      }
       case "working.openFile":
       case "working.saveFile": {
         const data = await studioDocument(

@@ -85,6 +85,7 @@ export function ProjectView({
   onTaskProposal,
   onSection,
   onOpenWorktree,
+  onWorktreeCreated,
 }: {
   project: ProjectRecord;
   summary: GitObservation | undefined;
@@ -114,6 +115,7 @@ export function ProjectView({
   onTaskProposal: (source: TaskProposal["source"], objective: string) => void;
   onSection: (section: ProjectSection, focus?: string) => void;
   onOpenWorktree: (id: string) => void;
+  onWorktreeCreated: (project: Project) => void;
 }) {
   const loading = status.state === "loading";
   const overview = section === "overview";
@@ -288,9 +290,13 @@ export function ProjectView({
           >
             <StudioEditor
               identity={identity}
+              currentHead={observation?.head ?? null}
+              currentBranch={observation?.branch ?? null}
+              refresh={refresh}
               context={contextClient}
               working={workingClient}
               openWorktree={onOpenWorktree}
+              onWorktreeCreated={onWorktreeCreated}
               showGit={() => onSection("working")}
               showContext={() => onSection("context")}
             />

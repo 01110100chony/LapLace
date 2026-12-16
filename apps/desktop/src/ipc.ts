@@ -99,13 +99,17 @@ type DesktopCommand =
   | "codex_request"
   | "task_request"
   | "working_request"
+  | "studio_create_worktree"
   | "resume_request"
   | "compiler_request"
   | "memory_request"
   | "planner_request"
   | "intelligence_request";
 type PickerOperation =
-  "workspace.addLocal" | "project.relocate" | "clone.start";
+  | "working.createWorktree"
+  | "workspace.addLocal"
+  | "project.relocate"
+  | "clone.start";
 type DesktopOperation = Exclude<Operation, "codex.approval" | "clone.prepare">;
 type InvokeArgs = Record<string, unknown>;
 type Invoke = (command: DesktopCommand, args: InvokeArgs) => Promise<unknown>;
@@ -233,6 +237,9 @@ const commands: Record<DesktopOperation, DesktopCommand> = {
   "working.compare": "working_request",
   "working.openFile": "working_request",
   "working.saveFile": "working_request",
+  "working.createBranch": "working_request",
+  "working.switchBranch": "working_request",
+  "working.createWorktree": "studio_create_worktree",
 };
 
 export class DesktopError extends Error {
@@ -261,7 +268,8 @@ export function createDesktopClient(invoke: Invoke, deadlineMs = 20_000) {
     const picker =
       operation === "workspace.addLocal" ||
       operation === "project.relocate" ||
-      operation === "clone.start";
+      operation === "clone.start" ||
+      operation === "working.createWorktree";
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const command = commands[operation];
@@ -524,6 +532,52 @@ export function createDesktopClient(invoke: Invoke, deadlineMs = 20_000) {
         request("memory.overlayReconstruct", input),
     },
     working: {
+      createWorktree: (
+        projectId: string,
+        name: string,
+        folder: string,
+        expectedHead: string,
+      ) =>
+        request("working.createWorktree", {
+          projectId,
+          name,
+          folder,
+          expectedHead,
+        }),
+      async switchBranch(
+        projectId: string,
+        name: string,
+        expectedHead: string,
+        expectedBranch: string | null,
+      ) {
+        const result = await request("working.switchBranch", {
+          projectId,
+          name,
+          expectedHead,
+          expectedBranch,
+        });
+        if (result.projectId !== projectId || result.name !== name)
+          throw new DesktopError("invalid_response");
+        return result;
+      },
+      async createBranch(
+        projectId: string,
+        name: string,
+        expectedHead: string,
+      ) {
+        const result = await request("working.createBranch", {
+          projectId,
+          name,
+          expectedHead,
+        });
+        if (
+          result.projectId !== projectId ||
+          result.name !== name ||
+          result.head !== expectedHead
+        )
+          throw new DesktopError("invalid_response");
+        return result;
+      },
       async openFile(projectId: string, path: string) {
         const document = await request("working.openFile", { projectId, path });
         if (document.projectId !== projectId || document.path !== path)
@@ -1022,6 +1076,12 @@ const messages: Record<ErrorCode, string> = {
     "O diff não está disponível ou não passou na verificação de integridade.",
   working_changed:
     "O estado Git mudou durante a captura. Atualize a lista e refaça a seleção.",
+  working_branch_dirty:
+    "Salve uma revisão no Git ou limpe as alterações antes de trocar de branch.",
+  working_branch_unsupported:
+    "A troca exige revisão de filtros, configurações incluídas, submódulos ou operações Git em andamento.",
+  working_worktree_exists:
+    "Já existe uma pasta ou arquivo com esse nome no destino escolhido.",
   working_unavailable:
     "A captura Git está indisponível ou não passou na verificação de integridade.",
   working_conflict:

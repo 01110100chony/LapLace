@@ -262,10 +262,13 @@ export function App() {
     setRoute({ kind: "workspace" });
   }
 
-  function acceptProject(project: Project) {
+  function acceptProject(
+    project: Project,
+    section: ProjectSection = "overview",
+  ) {
     setProjects((items) => updateProject(items, project));
     setSummaries((items) => ({ ...items, [project.id]: project }));
-    openProject(project);
+    openProject(project, section);
   }
 
   function openProject(
@@ -529,6 +532,7 @@ export function App() {
                 const target = projects.find((project) => project.id === id);
                 if (target) openProject(target, "studio");
               }}
+              onWorktreeCreated={(project) => acceptProject(project, "studio")}
               refresh={() => inspect(active)}
               relocate={() => relocateDialog.current?.showModal()}
               confirmIdentity={() =>

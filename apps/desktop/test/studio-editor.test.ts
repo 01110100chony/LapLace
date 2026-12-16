@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import {
   chmod,
   link,
+  mkdir,
   readFile,
   rename,
   symlink,
+  unlink,
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,6 +16,170 @@ import {
   git,
   readGitInvariantSnapshot,
 } from "../../local-service/test/fixtures/ipc-harness.ts";
+
+test(
+  "Studio cria e cadastra uma worktree vinculada em pasta nova",
+  { timeout: 120000 },
+  async (t) => {
+    const env = await fixture(t);
+    const root = await env.repository("Origem Studio");
+    await writeFile(
+      join(root, "api.ts"),
+      "export const unidade = 'centavos';\n",
+    );
+    git(root, "add", "api.ts");
+    git(root, "commit", "-qm", "Base");
+    git(root, "branch", "studio/nova");
+    const ipc = env.start();
+    const source = await ipc.request("workspace.addLocal", { path: root });
+    assert.ok(source.head);
+    const create = (parent: string, folder: string) =>
+      ipc.request("working.createWorktree", {
+        projectId: source.id,
+        name: "studio/nova",
+        parent,
+        folder,
+        expectedHead: source.head,
+      });
+    const occupied = join(env.root, "ocupada");
+    await mkdir(occupied);
+    await writeFile(join(occupied, "preservado.txt"), "já existia\n");
+    await assert.rejects(
+      create(env.root, "ocupada"),
+      /working_worktree_exists/,
+    );
+    assert.equal(
+      await readFile(join(occupied, "preservado.txt"), "utf8"),
+      "já existia\n",
+    );
+    await assert.rejects(create(root, "aninhada"), /invalid_folder/);
+    await writeFile(join(root, "api.ts"), "edição local da origem\n");
+    const before = await readGitInvariantSnapshot(root);
+    const result = await create(env.root, "studio-nova");
+    assert.ok(result.project);
+    assert.equal(result.project.branch, "studio/nova");
+    assert.equal(result.project.head, source.head);
+    assert.equal(
+      await readFile(join(result.root, "api.ts"), "utf8"),
+      "export const unidade = 'centavos';\n",
+    );
+    const identity = await ipc.request("project.identity", {
+      projectId: result.project.id,
+    });
+    assert.equal(identity.verification, "verified");
+    assert.equal(identity.requiresConfirmation, false);
+    assert.ok(
+      identity.worktrees.some(
+        ({ legacyProjectId }) => legacyProjectId === source.id,
+      ),
+    );
+    assert.deepEqual(await readGitInvariantSnapshot(root), before);
+  },
+);
+
+test(
+  "Studio só troca branch local com base vigente e checkout limpo",
+  { timeout: 120000 },
+  async (t) => {
+    const env = await fixture(t);
+    const root = await env.repository("Troca Git Studio");
+    git(root, "commit", "--allow-empty", "-qm", "Base");
+    const origin = git(root, "symbolic-ref", "--short", "HEAD");
+    git(root, "switch", "-qc", "destino");
+    const targetFile = join(root, "estado.txt");
+    await writeFile(targetFile, "versão da branch destino\n");
+    git(root, "add", "estado.txt");
+    git(root, "commit", "-qm", "Destino");
+    const destination = git(root, "rev-parse", "HEAD");
+    git(root, "switch", "-q", origin);
+    const ipc = env.start();
+    const { id, head } = await ipc.request("workspace.addLocal", {
+      path: root,
+    });
+    assert.ok(head);
+    const switchBranch = (expectedBranch = origin) =>
+      ipc.request("working.switchBranch", {
+        projectId: id,
+        name: "destino",
+        expectedHead: head,
+        expectedBranch,
+      });
+    const clean = await readGitInvariantSnapshot(root);
+    await assert.rejects(switchBranch("outra-branch"), /working_changed/);
+    const dirtyFile = join(root, "rascunho.txt");
+    await writeFile(dirtyFile, "edição sem commit\n");
+    const dirty = await readGitInvariantSnapshot(root);
+    await assert.rejects(switchBranch(), /working_branch_dirty/);
+    assert.deepEqual(await readGitInvariantSnapshot(root), dirty);
+    await unlink(dirtyFile);
+
+    git(root, "config", "filter.exemplo.process", "true");
+    await assert.rejects(switchBranch(), /working_branch_unsupported/);
+    git(root, "config", "--unset", "filter.exemplo.process");
+    const linked = join(env.root, "Destino ocupado");
+    git(root, "worktree", "add", "-q", linked, "destino");
+    await assert.rejects(switchBranch(), /git_failed/);
+    git(root, "worktree", "remove", linked);
+
+    await writeFile(join(root, ".git", "info", "exclude"), "estado.txt\n");
+    await writeFile(targetFile, "arquivo ignorado preservado\n");
+    await assert.rejects(switchBranch(), /git_failed/);
+    assert.equal(
+      await readFile(targetFile, "utf8"),
+      "arquivo ignorado preservado\n",
+    );
+    await unlink(targetFile);
+    assert.deepEqual(await readGitInvariantSnapshot(root), clean);
+    assert.deepEqual(await switchBranch(), {
+      projectId: id,
+      name: "destino",
+      head: destination,
+    });
+    assert.equal(git(root, "symbolic-ref", "--short", "HEAD"), "destino");
+    assert.equal(
+      await readFile(targetFile, "utf8"),
+      "versão da branch destino\n",
+    );
+  },
+);
+
+test(
+  "Studio cria somente a ref aprovada e recusa base obsoleta ou nome existente",
+  { timeout: 90000 },
+  async (t) => {
+    const env = await fixture(t);
+    const root = await env.repository("Branch Studio");
+    git(root, "commit", "--allow-empty", "-qm", "Base");
+    const ipc = env.start();
+    const { id, head } = await ipc.request("workspace.addLocal", {
+      path: root,
+    });
+    assert.ok(head);
+    await writeFile(join(root, "rascunho.txt"), "Mudança local\n");
+    const before = await readGitInvariantSnapshot(root);
+    const create = (name: string, expectedHead: string) =>
+      ipc.request("working.createBranch", {
+        projectId: id,
+        name,
+        expectedHead,
+      });
+    assert.deepEqual(await create("studio/revisao", head), {
+      projectId: id,
+      name: "studio/revisao",
+      head,
+    });
+    assert.equal(git(root, "rev-parse", "refs/heads/studio/revisao"), head);
+    const after = await readGitInvariantSnapshot(root);
+    assert.deepEqual({ ...after, refs: before.refs }, before);
+    await assert.rejects(create("studio/revisao", head), /git_failed/);
+    await assert.rejects(
+      create("studio/obsoleta", "1".repeat(40)),
+      /working_changed/,
+    );
+    await assert.rejects(create("-f", head), /invalid_request/);
+    assert.deepEqual(await readGitInvariantSnapshot(root), after);
+  },
+);
 
 test(
   "Studio salva com revisão de disco e escopo de worktree pelo IPC real",

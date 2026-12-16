@@ -50,6 +50,9 @@ export const errorCodes = [
   "task_execution_unavailable",
   "task_result_unavailable",
   "working_changed",
+  "working_branch_dirty",
+  "working_branch_unsupported",
+  "working_worktree_exists",
   "working_unavailable",
   "working_conflict",
   "result_review_conflict",
@@ -366,7 +369,10 @@ export function isResponse<K extends Operation>(
     operation === "working.capture" ||
     operation === "working.compare" ||
     operation === "working.openFile" ||
-    operation === "working.saveFile"
+    operation === "working.saveFile" ||
+    operation === "working.createBranch" ||
+    operation === "working.switchBranch" ||
+    operation === "working.createWorktree"
   )
     return isWorkingResult(operation, value.data);
   if (operation === "result.review" || operation === "result.reviewStatus")
