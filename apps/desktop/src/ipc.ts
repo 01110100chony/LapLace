@@ -231,6 +231,8 @@ const commands: Record<DesktopOperation, DesktopCommand> = {
   "working.latest": "working_request",
   "working.capture": "working_request",
   "working.compare": "working_request",
+  "working.openFile": "working_request",
+  "working.saveFile": "working_request",
 };
 
 export class DesktopError extends Error {
@@ -522,6 +524,32 @@ export function createDesktopClient(invoke: Invoke, deadlineMs = 20_000) {
         request("memory.overlayReconstruct", input),
     },
     working: {
+      async openFile(projectId: string, path: string) {
+        const document = await request("working.openFile", { projectId, path });
+        if (document.projectId !== projectId || document.path !== path)
+          throw new DesktopError("invalid_response");
+        return document;
+      },
+      async saveFile(
+        projectId: string,
+        path: string,
+        revision: string,
+        text: string,
+      ) {
+        const document = await request("working.saveFile", {
+          projectId,
+          path,
+          revision,
+          text,
+        });
+        if (
+          document.projectId !== projectId ||
+          document.path !== path ||
+          document.text !== text
+        )
+          throw new DesktopError("invalid_response");
+        return document;
+      },
       list: (projectId: string) => request("working.list", { projectId }),
       latest: (projectId: string) => request("working.latest", { projectId }),
       async capture(projectId: string, paths: string[]) {

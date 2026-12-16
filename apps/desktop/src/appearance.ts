@@ -6,7 +6,7 @@ const themeKey = "laplace.theme";
 const pauseKey = "laplace.spectral-paused";
 const shellKey = "laplace.shell-mode";
 
-function readPreference(key: string) {
+export function readPreference(key: string) {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -14,7 +14,7 @@ function readPreference(key: string) {
   }
 }
 
-function savePreference(key: string, value: string) {
+export function savePreference(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
   } catch {
