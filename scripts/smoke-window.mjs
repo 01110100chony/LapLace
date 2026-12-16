@@ -1,19 +1,12 @@
 // Disposable GitHub runner only. Exercise the installed Tauri/WebView2 process,
 // not a Vite page or a fake native bridge. No personal catalog may be present.
 import assert from "node:assert/strict";
-import { spawn, execFileSync } from "node:child_process";
-import { once } from "node:events";
-import { Buffer } from "node:buffer";
-import { performance } from "node:perf_hooks";
-import { setTimeout, clearTimeout } from "node:timers";
-const { WebSocket, fetch } = globalThis;
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
 import { test } from "node:test";
-import { setTimeout as delay } from "node:timers/promises";
 import {
   fixture,
   git,
@@ -64,164 +57,18 @@ test(
     });
     await client.close();
     await writeFile(file, 'export const unidade = "reais";\n');
-    const listener = createServer();
-    listener.listen(0, "127.0.0.1");
-    await once(listener, "listening");
-    const port = listener.address().port;
-    await new Promise((done) => listener.close(done));
-    const start = performance.now();
-    const child = spawn(join(app, "laplace.exe"), [], {
-      windowsHide: false,
-      env: {
-        ...process.env,
-        WEBVIEW2_USER_DATA_FOLDER: join(env.root, "isolated-webview"),
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-debugging-address=127.0.0.1 --force-renderer-accessibility --disable-gpu`,
-      },
-    });
-    const closed = once(child, "close");
-    t.after(async () => {
-      if (child.exitCode === null) child.kill();
-      await closed;
-    });
-    async function waitFor(fn, description) {
-      const until = performance.now() + 30000;
-      do {
-        const result = await fn();
-        if (result) return result;
-        assert.equal(child.exitCode, null);
-        await delay(300);
-      } while (performance.now() < until);
-      throw new Error(description);
-    }
-    let lastStatus = "";
-    const page = await waitFor(async () => {
-      try {
-        const pages = await (
-          await fetch(`http://127.0.0.1:${port}/json/list`)
-        ).json();
-        const status = JSON.stringify(pages.map((p) => [p.type, p.url]));
-        if (status !== lastStatus) t.diagnostic((lastStatus = status));
-        return pages.find(
-          (p) =>
-            p.webSocketDebuggerUrl &&
-            (p.url.includes("tauri.localhost") ||
-              p.type === "webview" ||
-              p.type === "page"),
-        );
-      } catch (error) {
-        const status = error.cause?.code ?? error.message;
-        if (status !== lastStatus) t.diagnostic((lastStatus = status));
-        return null;
-      }
-    }, "WebView2 page missing").catch((error) => {
-      if (error.message !== "WebView2 page missing") throw error;
-      t.diagnostic(
-        "WebView2 debugging endpoint unavailable. Using native UI Automation.",
-      );
-      execFileSync(
-        "powershell.exe",
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-File",
-          "scripts/smoke-accessibility.ps1",
-          String(child.pid),
-        ],
-        { stdio: "inherit", timeout: 35000, windowsHide: true },
-      );
-      return null;
-    });
-    if (!page) return;
-    const socket = new WebSocket(page.webSocketDebuggerUrl);
-    t.after(() => socket.close());
-    await once(socket, "open");
-    let seq = 0;
-    function send(method, params = {}) {
-      const id = ++seq;
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error(method)), 10000);
-        const receive = (e) => {
-          const packet = JSON.parse(e.data);
-          if (packet.id !== id) return;
-          clearTimeout(timer);
-          socket.removeEventListener("message", receive);
-          if (packet.error) reject(new Error(packet.error.message));
-          else resolve(packet.result);
-        };
-        socket.addEventListener("message", receive);
-        socket.send(JSON.stringify({ id, method, params }));
-      });
-    }
-    const evaluate = async (expression) =>
-      (await send("Runtime.evaluate", { expression, returnByValue: true }))
-        .result.value;
-    await mkdir("window-evidence", { recursive: true });
-    const screenshot = async (name) =>
-      writeFile(
-        `window-evidence/${name}.png`,
-        Buffer.from((await send("Page.captureScreenshot")).data, "base64"),
-      );
-    try {
-      await send("Emulation.setDeviceMetricsOverride", {
-        width: 1366,
-        height: 768,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
-      await waitFor(
-        () =>
-          evaluate(
-            'document.body.innerText.includes("Possível incompatibilidade") && document.body.innerText.includes("reais")',
-          ),
-        "Changed source not visible",
-      );
-      t.diagnostic(
-        "Cold start to detected change (ms): " +
-          Math.round(performance.now() - start),
-      );
-      await evaluate(
-        'document.querySelector(".decision-sheet [role=status]").scrollIntoView({block:"center"})',
-      );
-      await delay(350);
-      await screenshot("retomada");
-      await evaluate(
-        'document.querySelector(".decision-sheet .cockpit-evidence-box summary").click()',
-      );
-      await waitFor(
-        () =>
-          evaluate(
-            '!!document.querySelector(".decision-sheet details.cockpit-evidence-box[open]")',
-          ),
-        "Comparison did not open",
-      );
-      await evaluate(
-        'document.querySelector(".decision-sheet details.cockpit-evidence-box").scrollIntoView({block:"center"})',
-      );
-      await delay(300);
-      await screenshot("comparacao");
-      const button = await evaluate(
-        `(()=>{const b=[...document.querySelectorAll('button')].find(e=>[e.title,e.getAttribute("aria-label"),e.textContent].some(s=>s?.trim()==="Studio"));if(!b)return false;b.click();return true})()`,
-      );
-      assert.ok(button, "Studio navigation missing");
-      await waitFor(
-        () =>
-          evaluate(
-            'document.body.innerText.includes("Impacto antes de executar")',
-          ),
-        "Studio did not open",
-      );
-      await send("Emulation.setDeviceMetricsOverride", {
-        width: 911,
-        height: 512,
-        deviceScaleFactor: 1.5,
-        mobile: false,
-      });
-      await delay(600);
-      await screenshot("studio");
-    } catch (error) {
-      await screenshot("failure");
-      t.diagnostic((await evaluate("document.body.innerText")).slice(0, 1800));
-      throw error;
-    }
+    // Close the desktop before fixture cleanup, including on assertion failure.
+    // A WebView cache must not be created inside the test repository.
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "scripts/smoke-accessibility.ps1",
+        join(app, "laplace.exe"),
+      ],
+      { stdio: "inherit", windowsHide: true, timeout: 80000 },
+    );
   },
 );

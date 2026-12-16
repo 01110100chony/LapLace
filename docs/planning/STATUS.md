@@ -2,6 +2,8 @@
 
 ## Execução
 
+**EV-BETA-02 · 16/12/2026 · F1-M06 / F1-T14.** Em [c451a2f no runner MSVC](https://github.com/01110100chony/LapLace/actions/runs/49712052191), 131 testes JS/TS, gateway empacotado, 8 testes da ponte e 4 do helper passaram. NSIS e smoke de instalação passaram. A automação nativa encontrou a alteração para reais e abriu Studio, mas o job expirou ao finalizar a janela. O novo ensaio fecha a janela antes de liberar a fixture e exige a análise da fonte no Studio. No GNU local, o build NSIS concluiu. A execução inicial dos testes nativos encerrou com 0xc0000005 e houve timeouts nos testes de serviço simultâneos ao build. Essas tentativas não certificam o instalador. O piloto de compreensão F1-M06.A1, a consulta autenticada com citação e a prova LPAC continuam abertos.
+
 **EV-BETA-01 · 16/12/2026 · PR 5 em validação.** O [registro do candidato](../integration/BETA.md) atualiza o estado da RC abaixo. Fonte alterada reproduzida em 84baf4b, revalidação em 6ea2448 e Studio em e755f23. Consulte as [decisões de validade](../integration/VALIDADE.md) e as provas de [supervisão](../integration/SUPERVISAO.md) e [Codex](../integration/PILOTO-CODEX.md). Permanecem abertos o piloto humano F1-M06.A1, a prova estrita de isolamento e a decisão de publicação. Não usar o hash do instalador histórico para esta revisão.
 
 ### Histórico de novembro

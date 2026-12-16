@@ -64,8 +64,9 @@ jobs:
       - name: Build Tauri NSIS installer
         working-directory: apps/desktop
         run: node node_modules/@tauri-apps/cli/tauri.js build --ci --no-sign --target x86_64-pc-windows-msvc -- --locked
-      - name: Smoke test the installed sidecar
+      - name: Verify installed sidecar, decision review and Studio
         id: smoke
+        timeout-minutes: 5
         run: |
           $bundle = 'apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis'
           $installer = @(Get-ChildItem -LiteralPath $bundle -Filter '*-setup.exe' -File)
