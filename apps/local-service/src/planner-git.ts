@@ -1,8 +1,7 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { lstat, mkdtemp, readFile, rm } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, rm, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
 import {
   isContextPath,
@@ -27,6 +26,7 @@ import {
   GitError,
 } from "./git.ts";
 import type { StoredDiffBlobInput } from "./f4-store.ts";
+import { resolveContainmentPath } from "./safe-path.ts";
 
 const exec = promisify(execFile);
 const gitTimeoutMs = 10_000;
@@ -398,33 +398,56 @@ export async function removeDedicatedWorktree(input: {
   const temp = await canonicalPath(tmpdir());
   assertOutsideProtectedRoots(input.dedicatedRoot, input.protectedRoots);
 
-  const normalizedTemp = temp.toLowerCase();
-  const normalizedTarget = resolve(input.dedicatedRoot).toLowerCase();
-  if (!normalizedTarget.startsWith(normalizedTemp)) {
+  const segments = relative(temp, input.dedicatedRoot).split(sep);
+  const expected =
+    input.strategy === "git_worktree"
+      ? segments.length === 2 &&
+        /^laplace-f4-wt-[A-Za-z0-9]{6}$/.test(segments[0]!) &&
+        segments[1] === "checkout"
+      : segments.length === 1 &&
+        /^laplace-f4-iso-[A-Za-z0-9]{6}$/.test(segments[0]!);
+  if (!expected) {
     throw new GitError("planner_worktree_unavailable");
   }
+  const target = resolveContainmentPath(
+    temp,
+    segments.join(sep),
+    () => new GitError("planner_worktree_unavailable"),
+  );
 
-  if (input.strategy === "git_worktree" && existsSync(input.originRoot)) {
+  if (input.strategy === "git_worktree") {
     await runWorktreeGit(
       input.originRoot,
-      ["worktree", "remove", "--force", input.dedicatedRoot],
+      ["worktree", "remove", "--force", target],
       sourceEnv,
       input.signal,
-    ).catch(() => undefined);
-    await runWorktreeGit(
-      input.originRoot,
-      ["worktree", "prune"],
-      sourceEnv,
-      input.signal,
-    ).catch(() => undefined);
+    );
+    // Leave siblings and unrelated worktree metadata alone.
+    await rmdir(dirname(target)).catch(() => undefined);
+    return;
   }
+  await rm(target, { recursive: true, force: true, maxRetries: 2 });
+}
 
-  const removeTarget =
-    input.strategy === "git_worktree" &&
-    dirname(input.dedicatedRoot).startsWith(join(temp, "laplace-f4-wt-"))
-      ? dirname(input.dedicatedRoot)
-      : input.dedicatedRoot;
-  await rm(removeTarget, { recursive: true, force: true, maxRetries: 2 });
+async function readDiffFile(
+  root: string,
+  path: string,
+): Promise<Buffer | null> {
+  const abs = resolveContainmentPath(
+    root,
+    path,
+    () => new GitError("planner_invalid_input"),
+  );
+  const st = await lstat(abs).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw new GitError("git_failed");
+  });
+  if (!st) return null;
+  if (!st.isFile() || st.size > workingMaxTextBytes)
+    throw new GitError("planner_invalid_input");
+  const bytes = await readFile(abs);
+  if (bytes.length !== st.size) throw new GitError("planner_drift_detected");
+  return bytes;
 }
 
 export async function captureWorktreeDiff(input: {
@@ -443,6 +466,7 @@ export async function captureWorktreeDiff(input: {
   const repo = await contextCheckout(input.dedicatedRoot, {
     env: sourceEnv,
     signal: input.signal,
+    expectedRoot: input.dedicatedRoot,
   });
 
   const touched = new Set<string>();
@@ -483,15 +507,11 @@ export async function captureWorktreeDiff(input: {
       if (tab === -1) continue;
       const meta = record.slice(0, tab).split(" ");
       const path = record.slice(tab + 1);
-      if (
-        meta[1] === "blob" &&
-        meta[2] &&
-        meta[0] !== "160000" &&
-        meta[0] !== "120000"
-      ) {
-        baseBlobByPath.set(path, meta[2]);
-        neededOids.push(meta[2]);
+      if (meta[1] !== "blob" || !meta[2] || meta[0] === "120000") {
+        throw new GitError("planner_invalid_input");
       }
+      baseBlobByPath.set(path, meta[2]);
+      neededOids.push(meta[2]);
     }
     const baseBlobs = await repo.blobs(neededOids, workingMaxTextBytes);
     const files: ExecutionDiffFile[] = [];
@@ -502,18 +522,8 @@ export async function captureWorktreeDiff(input: {
       const beforeBuf = beforeOid
         ? (baseBlobs.get(beforeOid)?.bytes ?? null)
         : null;
-      let afterBuf: Buffer | null = null;
-      const absPath = join(repo.root, path);
-      try {
-        const st = await lstat(absPath);
-        if (st.isFile() && st.size <= workingMaxTextBytes) {
-          afterBuf = await readFile(absPath);
-        }
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-          throw new GitError("git_failed");
-        }
-      }
+      if (beforeOid && !beforeBuf) throw new GitError("planner_invalid_input");
+      const afterBuf = await readDiffFile(repo.root, path);
 
       const beforeSha = beforeBuf ? sha256(beforeBuf) : null;
       const afterSha = afterBuf ? sha256(afterBuf) : null;
@@ -587,15 +597,7 @@ export async function captureWorktreeDiff(input: {
   const files: ExecutionDiffFile[] = [];
   const blobs: StoredDiffBlobInput[] = [];
   for (const path of paths) {
-    let afterBuf: Buffer | null = null;
-    try {
-      const st = await lstat(join(repo.root, path));
-      if (st.isFile() && st.size <= workingMaxTextBytes) {
-        afterBuf = await readFile(join(repo.root, path));
-      }
-    } catch {
-      afterBuf = null;
-    }
+    const afterBuf = await readDiffFile(repo.root, path);
     if (!afterBuf) continue;
     const afterSha = sha256(afterBuf);
     const afterCrlf = afterBuf.includes(Buffer.from("\r\n"));

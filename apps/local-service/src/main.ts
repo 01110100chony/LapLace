@@ -186,6 +186,9 @@ const plannerService = createPlannerService({
   ],
 });
 const arenaService = createArenaService({
+  // Only unbundled test fixtures exercise process commands. A persisted
+  // session from another build must not bypass the native approval boundary.
+  allowCommands: typeof __LAPLACE_DEVELOPMENT__ === "undefined",
   withCatalog,
   plannerService,
   plannerSupervisor,
@@ -563,6 +566,12 @@ async function respond(line: string): Promise<Response> {
       return { ...envelope, operation: request.operation, ok: true, data };
     }
     if (request.operation === "planner.executionStart") {
+      if (
+        typeof __LAPLACE_DEVELOPMENT__ !== "undefined" &&
+        request.commandArgv?.length
+      ) {
+        throw new GitError("execution_backend_blocked");
+      }
       const data = await plannerService.executionStart(request);
       return { ...envelope, operation: request.operation, ok: true, data };
     }

@@ -64,6 +64,14 @@ test(
     assert.equal(validPreflight.executionAllowed, true);
 
     assert.deepEqual(await readGitInvariantSnapshot(repo), snapshotBefore);
+    const approved = await client.request("planner.grantIssue", {
+      ...scope,
+      planId: plan.planId,
+      expectedBaseDigest: plan.baseDigest,
+      backendMode: "mock_supervised",
+      allowedEffects: ["create_worktree", "write_worktree"],
+      humanConfirmed: true,
+    });
 
     // 1. Drift na worktree de origem invalida o Pre-Flight e bloqueia grant.
     await writeFile(join(repo, "src", "a.txt"), "edicao-externa\n", "utf8");
@@ -114,6 +122,22 @@ test(
     assert.equal(headDrift.status, "invalidated_by_drift");
     assert.ok(headDrift.driftReasons.includes("head_changed"));
     assert.equal(headDrift.executionAllowed, false);
+
+    await assert.rejects(
+      client.request("planner.executionStart", {
+        ...scope,
+        requestId: "req-start-old-approval",
+        planId: plan.planId,
+        grantId: approved.grantId,
+        expectedBaseDigest: plan.baseDigest,
+        mockBehavior: "complete",
+      }),
+      /planner_drift_detected/,
+    );
+    assert.equal(
+      (await client.request("planner.executionList", scope)).items.length,
+      0,
+    );
 
     await client.close();
   },

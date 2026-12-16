@@ -777,6 +777,38 @@ export function createF5Store(
       });
     },
 
+    invalidateFailedHypothesis(
+      scope: IdentityScope,
+      sessionId: string,
+      hypothesisId: string,
+      code: string,
+      updatedAt: string,
+    ): void {
+      write(() => {
+        identity.resolveScope(scope);
+        const outcome = database
+          .prepare(
+            `UPDATE f5_arena_sessions SET status = 'invalidated', invalidation_reason = NULL, updated_at = ?
+           WHERE project_id = ? AND binding_id = ? AND worktree_id = ? AND session_id = ? AND status = 'running'`,
+          )
+          .run(
+            updatedAt,
+            scope.projectId,
+            scope.bindingId,
+            scope.worktreeId,
+            sessionId,
+          );
+        if (outcome.changes !== 1)
+          throw new GitError("arena_session_invalidated");
+        database
+          .prepare(
+            `UPDATE f5_arena_hypotheses SET state = 'failed', failure_code = ?
+           WHERE session_id = ? AND hypothesis_id = ?`,
+          )
+          .run(code, sessionId, hypothesisId);
+      });
+    },
+
     updateArenaSessionStatus(params: {
       scope: IdentityScope;
       sessionId: string;
@@ -786,11 +818,12 @@ export function createF5Store(
     }): void {
       write(() => {
         identity.resolveScope(params.scope);
-        database
+        const transition = database
           .prepare(
             `UPDATE f5_arena_sessions
              SET status = ?, invalidation_reason = ?, updated_at = ?
-             WHERE project_id = ? AND binding_id = ? AND worktree_id = ? AND session_id = ?`,
+             WHERE project_id = ? AND binding_id = ? AND worktree_id = ? AND session_id = ?
+               AND (? <> 'running' OR status = 'created')`,
           )
           .run(
             params.status,
@@ -800,7 +833,10 @@ export function createF5Store(
             params.scope.bindingId,
             params.scope.worktreeId,
             params.sessionId,
+            params.status,
           );
+        if (transition.changes !== 1)
+          throw new GitError("arena_session_invalidated");
       });
     },
 

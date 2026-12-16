@@ -92,11 +92,10 @@ test(
     assert.notEqual(exec1.dedicatedRoot, repo);
 
     let settled1 = exec1;
-    for (
-      let i = 0;
-      i < 40 &&
-      (settled1.state === "running" || settled1.state === "cancelling");
-      i++
+    const deadline = Date.now() + 15_000;
+    while (
+      Date.now() < deadline &&
+      (settled1.state === "running" || settled1.state === "cancelling")
     ) {
       await new Promise((r) => setTimeout(r, 50));
       const page = await client.request("planner.executionEvents", {
@@ -141,6 +140,15 @@ test(
       mockBehavior: "hold_for_cancel",
     });
 
+    // Abrir o mesmo catálogo em outro processo (ex. gateway MCP) não é uma queda.
+    const observer = openCatalog(env.dataDir);
+    try {
+      const live = observer.f4.getExecution(scope, execHold.executionId);
+      assert.equal(live?.state, "running");
+      assert.equal(live?.recoveredAfterRestart, false);
+    } finally {
+      observer.close();
+    }
     await client.crash();
 
     const reopened = env.start();
@@ -211,12 +219,31 @@ test(
         backendMode: "local_process_job",
         targetPaths: ["app.txt"],
       });
-      const procGrant = await planner.grantIssue({
+      const editGrant = await planner.grantIssue({
         ...scope,
         planId: procPlan.planId,
         expectedBaseDigest: procPlan.baseDigest,
         backendMode: "local_process_job",
         allowedEffects: ["create_worktree", "write_worktree"],
+        humanConfirmed: true,
+      });
+      await assert.rejects(
+        planner.executionStart({
+          ...scope,
+          requestId: "req-denied-process",
+          planId: procPlan.planId,
+          grantId: editGrant.grantId,
+          expectedBaseDigest: procPlan.baseDigest,
+          commandArgv: [process.execPath, "-e", "process.exit(0)"],
+        }),
+        /operation_grant_invalid/,
+      );
+      const procGrant = await planner.grantIssue({
+        ...scope,
+        planId: procPlan.planId,
+        expectedBaseDigest: procPlan.baseDigest,
+        backendMode: "local_process_job",
+        allowedEffects: ["create_worktree", "write_worktree", "run_agent"],
         humanConfirmed: true,
       });
       const procExec = await planner.executionStart({

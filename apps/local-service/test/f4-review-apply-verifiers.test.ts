@@ -11,7 +11,7 @@ import { fixture, git } from "./fixtures/ipc-harness.ts";
 
 test(
   "F4-M03.A1 / A2 / A3: diff verificavel, revisao persistida, applyLocal com DirtyOverlay + OCC + CRLF + rollback e verificadores assinados por digest",
-  { timeout: 60_000 },
+  { timeout: 120_000 },
   async (t) => {
     const env = await fixture(t);
     const repo = await env.repository("planner-review-apply-repo");
@@ -62,15 +62,18 @@ test(
       mockBehavior: "complete",
     });
 
-    for (let i = 0; i < 40; i++) {
+    const deadline = Date.now() + 15_000;
+    let state = exec.state;
+    while (state === "running" && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 50));
       const p = await client.request("planner.executionEvents", {
         ...scope,
         executionId: exec.executionId,
         afterSeq: 0,
       });
-      if (p.execution.state === "completed") break;
+      state = p.execution.state;
     }
+    assert.equal(state, "completed");
 
     // Reinicia catalogo para provar persistencia do diff e da revisao (.A1).
     await client.close();
@@ -216,6 +219,7 @@ test(
       git(repo, "commit", "--quiet", "-m", "Apos applyLocal ok");
 
       let failOnPath: string | null = null;
+      let concurrentEdit: ((path: string) => Promise<void>) | undefined;
       const service = createPlannerService({
         withCatalog,
         dirtyOverlayService: dirtyOverlay,
@@ -227,6 +231,7 @@ test(
           LAPLACE_SECRET_CANARY: "must-not-leak",
         },
         beforeFileWriteHook: async (targetPath) => {
+          await concurrentEdit?.(targetPath);
           if (failOnPath === targetPath) {
             throw new Error("Simulated EACCES partial failure");
           }
@@ -293,6 +298,67 @@ test(
         Buffer.from("um\r\natualizado\r\n", "utf8"),
       );
 
+      const apply = (requestId: string) =>
+        service.applyLocal({
+          ...scope,
+          requestId,
+          executionId: ex2.executionId,
+          grantId: g2.grantId,
+          expectedDiffDigest: df2.diffDigest,
+          applyConfirmed: true,
+        });
+      // Um editor alterou o primeiro arquivo depois da primeira escrita.
+      concurrentEdit = async (path) => {
+        if (path === "second.txt")
+          await writeFile(join(repo, "crlf.txt"), "editor\n");
+      };
+      await assert.rejects(
+        apply("req-edit-rollback"),
+        /apply_conflict_detected/,
+      );
+      assert.equal(await readFile(join(repo, "crlf.txt"), "utf8"), "editor\n");
+      const partial = directCatalog.f4.findApplyByRequest(
+        scope,
+        "req-edit-rollback",
+      );
+      assert.equal(partial?.status, "aborted_conflict");
+      assert.deepEqual(partial?.appliedPaths, ["crlf.txt"]);
+      await writeFile(join(repo, "crlf.txt"), "um\r\natualizado\r\n");
+
+      // Modificação no destino entre a última verificação global e a escrita.
+      failOnPath = null;
+      concurrentEdit = async (path) => {
+        if (path === "second.txt")
+          await writeFile(join(repo, path), "external\n");
+      };
+      await assert.rejects(apply("req-edit-target"), /apply_conflict_detected/);
+      assert.equal(
+        await readFile(join(repo, "second.txt"), "utf8"),
+        "external\n",
+      );
+      assert.equal(
+        await readFile(join(repo, "crlf.txt"), "utf8"),
+        "um\r\natualizado\r\n",
+      );
+      await writeFile(join(repo, "second.txt"), "b-0\n");
+
+      concurrentEdit = async (path) => {
+        if (path === "second.txt")
+          service.grantRevoke({
+            ...scope,
+            grantId: g2.grantId,
+            reason: "Revogação durante a escrita",
+          });
+      };
+      await assert.rejects(
+        apply("req-revoked-midway"),
+        /operation_grant_invalid/,
+      );
+      assert.equal(
+        await readFile(join(repo, "crlf.txt"), "utf8"),
+        "um\r\natualizado\r\n",
+      );
+      assert.equal(await readFile(join(repo, "second.txt"), "utf8"), "b-0\n");
       // Verificador (.A3): envWhitelist isola canario e edicao de 1 byte auto-revoga aprovacao.
       const def = service.verifierDefine({
         ...scope,
@@ -342,6 +408,27 @@ test(
         secret: null,
       });
 
+      await service.worktreeCleanup({
+        ...scope,
+        executionId: ex2.executionId,
+        humanConfirmed: true,
+      });
+      const runDiscarded = (requestId: string) =>
+        service.verifierRun({
+          ...scope,
+          requestId,
+          definitionId: def.definitionId,
+          expectedDefinitionDigest: approvedDef.definitionDigest,
+          executionId: ex2.executionId,
+        });
+      await assert.rejects(
+        runDiscarded("req-vrun-ok"),
+        /verifier_approval_invalid/,
+      );
+      await assert.rejects(
+        runDiscarded("req-vrun-cleaned"),
+        /planner_worktree_unavailable/,
+      );
       // Redefinir timeout em 1ms revoga automaticamente a aprovacao anterior.
       const redefined = service.verifierDefine({
         ...scope,

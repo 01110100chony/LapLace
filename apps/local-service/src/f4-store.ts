@@ -814,7 +814,8 @@ export function createF4Store(
         const rows = listActiveExecutionsStmt.all() as ExecutionRow[];
         let updated = 0;
         for (const row of rows) {
-          if (row.ownerPid === process.pid && pidAlive(row.ownerPid)) {
+          // A second catalog reader (e.g. the MCP gateway) is not a restart.
+          if (pidAlive(row.ownerPid)) {
             continue;
           }
           // When a previous sidecar process died or restarted, reconcile without re-running effects.

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { openCatalog } from "../src/catalog.ts";
 import { createArenaService } from "../src/arena-service.ts";
 import { createDirtyOverlayService } from "../src/dirty-overlay-service.ts";
+import { GitError } from "../src/git.ts";
 import { createPlannerService } from "../src/planner-service.ts";
 import { PlannerSupervisor } from "../src/planner-supervisor.ts";
 import { createSessionGrantService } from "../src/session-grant-store.ts";
@@ -17,7 +18,7 @@ import {
 
 test(
   "F5-M01.A1: Arena paralela executa da mesma base em worktrees isoladas, bloqueia codex_cli_isolated, exige revisao pareada e invalida divergencia de base",
-  { timeout: 60_000 },
+  { timeout: 120_000 },
   async (t) => {
     const env = await fixture(t);
     const repo = await env.repository("Arena-F5");
@@ -243,6 +244,74 @@ test(
         },
       });
 
+      const failureArena = createArenaService({
+        withCatalog,
+        plannerService: planner,
+        plannerSupervisor: supervisor,
+        beforeHypothesisRunHook() {
+          throw new GitError("git_timeout");
+        },
+      });
+      const failure = await failureArena.sessionCreate({
+        ...scope,
+        requestId: "arena-interrupted",
+        title: "Falha observável",
+        objective: "Não repetir efeitos ao falhar",
+        backendMode: "mock_supervised",
+        humanConfirmed: true,
+        criteria: created.criteria,
+        hypotheses: created.hypotheses,
+      });
+      const runFailed = () =>
+        failureArena.sessionRun({
+          ...scope,
+          sessionId: failure.sessionId,
+          humanConfirmed: true,
+        });
+      await assert.rejects(runFailed(), /git_timeout/);
+      const retained = failureArena.sessionGet({
+        ...scope,
+        sessionId: failure.sessionId,
+      });
+      assert.equal(retained.status, "invalidated");
+      assert.equal(retained.hypotheses[0]?.failureCode, "git_timeout");
+      assert.equal(retained.hypotheses[0]?.state, "failed");
+      assert.equal(retained.hypotheses[1]?.state, "pending");
+      await assert.rejects(runFailed(), /arena_session_invalidated/);
+      // Um catálogo anterior pode conter argv mesmo se a janela atual não os aceita.
+      const legacy = await arenaDirect.sessionCreate({
+        ...scope,
+        requestId: "legacy-job",
+        title: "Legado",
+        objective: "Bloquear comandos persistidos sem aprovação nativa",
+        backendMode: "local_process_job",
+        humanConfirmed: true,
+        criteria: created.criteria,
+        hypotheses: created.hypotheses.map((hypothesis) => ({
+          ...hypothesis,
+          commandArgv: [process.execPath, "-e", "process.exit(0)"],
+        })),
+      });
+      const distributed = createArenaService({
+        withCatalog,
+        plannerService: planner,
+        plannerSupervisor: supervisor,
+        allowCommands: false,
+      });
+      await assert.rejects(
+        distributed.sessionRun({
+          ...scope,
+          sessionId: legacy.sessionId,
+          humanConfirmed: true,
+        }),
+        /execution_backend_blocked/,
+      );
+      const blocked = distributed.sessionGet({
+        ...scope,
+        sessionId: legacy.sessionId,
+      });
+      assert.equal(blocked.status, "created");
+      assert.ok(blocked.hypotheses.every((item) => item.executionId === null));
       const divergeSession = await arenaDirect.sessionCreate({
         ...scope,
         requestId: "req-arena-diverge",

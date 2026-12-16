@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { lstat, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, relative } from "node:path";
+import { lstat, readFile } from "node:fs/promises";
+import { isAbsolute, relative } from "node:path";
 import {
   plannerGrantDefaultTtlMs,
   type ApplyLocalInput,
@@ -38,6 +38,7 @@ import {
   type WorktreeCleanupResult,
 } from "@laplace/contracts";
 import {
+  computeDiffDigest,
   computeVerifierDefinitionDigest,
   evaluatePreFlight,
   grantAllowsEffect,
@@ -46,10 +47,12 @@ import {
 } from "@laplace/core";
 import type { openCatalog } from "./catalog.ts";
 import { sha256 } from "./context.ts";
+import { replaceObservedFile } from "./planner-write.ts";
 import { resolveContainmentPath } from "./safe-path.ts";
 import type { createDirtyOverlayService } from "./dirty-overlay-service.ts";
-import { canonicalPath, GitError } from "./git.ts";
+import { canonicalPath, contextCheckout, GitError } from "./git.ts";
 import {
+  readIndexStamp,
   observeCheckoutForPlanner,
   removeDedicatedWorktree,
 } from "./planner-git.ts";
@@ -537,7 +540,17 @@ export function createPlannerService(deps: {
       const priorApply = deps.withCatalog((store) =>
         store.f4.findApplyByRequest(scope, input.requestId),
       );
-      if (priorApply) return priorApply;
+      if (priorApply) {
+        if (
+          priorApply.executionId !== input.executionId ||
+          priorApply.grantId !== input.grantId ||
+          priorApply.diffDigest !== input.expectedDiffDigest
+        )
+          throw new GitError("planner_drift_detected");
+        if (priorApply.status !== "applied")
+          throw new GitError("apply_conflict_detected");
+        return priorApply;
+      }
 
       if (!input.applyConfirmed) {
         throw new GitError("apply_not_approved");
@@ -584,7 +597,13 @@ export function createPlannerService(deps: {
         },
       );
 
-      if (diff.diffDigest !== input.expectedDiffDigest) {
+      if (
+        diff.diffDigest !== input.expectedDiffDigest ||
+        computeDiffDigest(diff) !== diff.diffDigest ||
+        execution.diffDigest !== diff.diffDigest ||
+        diff.baseHead !== plan.base.head ||
+        execution.state !== "completed"
+      ) {
         throw new GitError("planner_drift_detected");
       }
       if (
@@ -604,6 +623,8 @@ export function createPlannerService(deps: {
         });
         if (
           obs.base.head !== plan.base.head ||
+          obs.base.branch !== plan.base.branch ||
+          obs.base.worktreeRoot !== plan.base.worktreeRoot ||
           obs.base.indexStamp !== plan.base.indexStamp
         ) {
           return {
@@ -616,7 +637,11 @@ export function createPlannerService(deps: {
           const absPath = resolveInsideBase(worktree.root, file.path);
           try {
             const st = await lstat(absPath);
-            if (st.isSymbolicLink() || !st.isFile()) {
+            if (
+              st.isSymbolicLink() ||
+              !st.isFile() ||
+              st.size !== file.beforeBytes
+            ) {
               return {
                 ok: false as const,
                 detail: `Destino nao regular em ${file.path}.`,
@@ -704,62 +729,96 @@ export function createPlannerService(deps: {
         store.f4.getAfterDiffBlobs(execution.executionId),
       );
 
-      type RollbackEntry = {
-        absPath: string;
-        existed: boolean;
-        originalBytes: Buffer | null;
-      };
-      const appliedRollback: RollbackEntry[] = [];
+      const checkout = await contextCheckout(worktree.root, {
+        env: sourceEnv(),
+        expectedRoot: worktree.root,
+      });
+      const assertAuthorized = () =>
+        deps.withCatalog((store) => {
+          const current = store.f4.getGrant(scope, grant.grantId, now());
+          if (current?.status === "expired")
+            throw new GitError("operation_grant_expired");
+          if (
+            current?.status !== "active" ||
+            !grantAllowsEffect(current.allowedEffects, "apply_local") ||
+            current.planId !== plan.planId ||
+            current.baseDigest !== plan.baseDigest
+          )
+            throw new GitError("operation_grant_invalid");
+          const reviewed = store.f4.getExecutionDiff(
+            scope,
+            execution.executionId,
+          );
+          if (
+            reviewed?.latestReview?.choice !== "approved" ||
+            reviewed.latestReview.revision !== diff.latestReview?.revision ||
+            reviewed.latestReview.diffDigest !== diff.diffDigest ||
+            reviewed.diffDigest !== diff.diffDigest
+          )
+            throw new GitError("apply_not_approved");
+        });
+      const appliedRollback: Array<{
+        path: string;
+        after: string | null;
+        original: Buffer | null;
+        mode: number | undefined;
+      }> = [];
       const appliedPaths: string[] = [];
-
       try {
+        assertAuthorized();
         for (const file of diff.files) {
-          const absPath = resolveInsideBase(worktree.root, file.path);
-          let existed = false;
-          let originalBytes: Buffer | null = null;
-          try {
-            originalBytes = await readFile(absPath);
-            existed = true;
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-              throw error;
-            }
-          }
-
-          if (deps.beforeFileWriteHook) {
-            await deps.beforeFileWriteHook(file.path);
-          }
-
-          const verifiedPath = resolveInsideBase(worktree.root, file.path);
-          if (file.action === "deleted") {
-            await unlink(verifiedPath);
-          } else {
-            const blob = afterBlobs.get(file.path);
-            if (!blob || blob.sha256 !== file.afterSha256) {
-              throw new GitError("apply_conflict_detected");
-            }
-            await mkdir(dirname(verifiedPath), { recursive: true });
-            const postMkdirPath = resolveInsideBase(worktree.root, file.path);
-            await writeFile(postMkdirPath, blob.content);
-          }
-
-          appliedRollback.push({ absPath, existed, originalBytes });
+          await deps.beforeFileWriteHook?.(file.path);
+          assertAuthorized();
+          const [revision, indexStamp] = await Promise.all([
+            checkout.revision(),
+            readIndexStamp(checkout.gitDir),
+          ]);
+          if (
+            revision.branch !== plan.base.branch ||
+            revision.head !== plan.base.head ||
+            indexStamp !== plan.base.indexStamp
+          )
+            throw new GitError("apply_conflict_detected");
+          const next =
+            file.action === "deleted"
+              ? null
+              : afterBlobs.get(file.path)?.content;
+          if (
+            next === undefined ||
+            (next ? sha256(next) : null) !== file.afterSha256 ||
+            (next?.length ?? null) !== file.afterBytes
+          )
+            throw new GitError("apply_conflict_detected");
+          assertAuthorized();
+          const original = replaceObservedFile(
+            worktree.root,
+            file.path,
+            file.beforeSha256,
+            next,
+          );
+          appliedRollback.push({
+            path: file.path,
+            after: file.afterSha256,
+            ...original,
+          });
           appliedPaths.push(file.path);
         }
-      } catch {
-        for (let i = appliedRollback.length - 1; i >= 0; i--) {
-          const item = appliedRollback[i]!;
+      } catch (error) {
+        const pending: string[] = [];
+        for (const item of appliedRollback.reverse()) {
           try {
-            if (item.existed && item.originalBytes !== null) {
-              await mkdir(dirname(item.absPath), { recursive: true });
-              await writeFile(item.absPath, item.originalBytes);
-            } else {
-              await unlink(item.absPath).catch(() => undefined);
-            }
+            replaceObservedFile(
+              worktree.root,
+              item.path,
+              item.after,
+              item.original,
+              item.mode,
+            );
           } catch {
-            // Best-effort rollback per file.
+            pending.push(item.path);
           }
         }
+        const restored = appliedPaths.length > 0 && pending.length === 0;
         deps.withCatalog((store) =>
           store.f4.insertApplyRecord({
             scope,
@@ -769,13 +828,17 @@ export function createPlannerService(deps: {
             grantId: grant.grantId,
             diffDigest: diff.diffDigest,
             backupOverlayId: overlay.overlayId,
-            status: "rolled_back",
-            appliedPaths,
-            detail:
-              "Falha parcial durante escrita local; alteracoes revertidas via snapshot preventivo.",
+            status: restored ? "rolled_back" : "aborted_conflict",
+            appliedPaths: pending,
+            detail: pending.length
+              ? "Reversão incompleta. Confira os caminhos pendentes e o backup antes de continuar."
+              : restored
+                ? "Escritas revertidas após falha parcial."
+                : "Aplicação interrompida antes da primeira escrita.",
             appliedAt: now(),
           }),
         );
+        if (error instanceof GitError) throw error;
         throw new GitError("apply_conflict_detected");
       }
 
@@ -857,26 +920,36 @@ export function createPlannerService(deps: {
       const priorRun = deps.withCatalog((store) =>
         store.f4.findVerifierRunByRequest(scope, input.requestId),
       );
-      if (priorRun) return priorRun;
+      if (priorRun) {
+        if (
+          priorRun.definitionId !== input.definitionId ||
+          priorRun.definitionDigest !== input.expectedDefinitionDigest ||
+          priorRun.executionId !== (input.executionId ?? null)
+        )
+          throw new GitError("verifier_approval_invalid");
+        return priorRun;
+      }
 
-      const { worktree, definition, baseDir } = deps.withCatalog((store) => {
-        const wt = store.identity.resolveScope(scope);
-        const def = store.f4.getVerifier(scope, input.definitionId);
-        if (!def) throw new GitError("planner_not_found");
-        let runRoot = wt.root;
-        if (input.executionId) {
-          const exec = store.f4.getExecution(scope, input.executionId);
-          if (!exec) throw new GitError("planner_not_found");
-          if (
-            exec.worktreeStatus !== "cleaned" &&
-            existsSync(exec.dedicatedRoot)
-          ) {
+      const resolveVerifier = () =>
+        deps.withCatalog((store) => {
+          const wt = store.identity.resolveScope(scope);
+          const def = store.f4.getVerifier(scope, input.definitionId);
+          if (!def) throw new GitError("planner_not_found");
+          let runRoot = wt.root;
+          if (input.executionId) {
+            const exec = store.f4.getExecution(scope, input.executionId);
+            if (!exec) throw new GitError("planner_not_found");
+            if (
+              exec.worktreeStatus === "cleaned" ||
+              !existsSync(exec.dedicatedRoot)
+            ) {
+              throw new GitError("planner_worktree_unavailable");
+            }
             runRoot = exec.dedicatedRoot;
           }
-        }
-        return { worktree: wt, definition: def, baseDir: runRoot };
-      });
-
+          return { definition: def, baseDir: runRoot };
+        });
+      const { definition, baseDir } = resolveVerifier();
       const verdict = validateVerifierApproval({
         definition,
         expectedDefinitionDigest: input.expectedDefinitionDigest,
@@ -890,22 +963,24 @@ export function createPlannerService(deps: {
         );
       }
 
-      if (input.grantId) {
-        const nowIso = now();
-        deps.withCatalog((store) => {
-          const grant = store.f4.getGrant(scope, input.grantId!, nowIso);
-          if (!grant || grant.status === "revoked") {
-            throw new GitError("operation_grant_invalid");
-          }
-          if (grant.status === "expired") {
-            throw new GitError("operation_grant_expired");
-          }
-          if (!grantAllowsEffect(grant.allowedEffects, "run_verifier")) {
-            throw new GitError("operation_grant_invalid");
-          }
-        });
-      }
-
+      const verifyGrant = () => {
+        if (input.grantId) {
+          const nowIso = now();
+          deps.withCatalog((store) => {
+            const grant = store.f4.getGrant(scope, input.grantId!, nowIso);
+            if (!grant || grant.status === "revoked") {
+              throw new GitError("operation_grant_invalid");
+            }
+            if (grant.status === "expired") {
+              throw new GitError("operation_grant_expired");
+            }
+            if (!grantAllowsEffect(grant.allowedEffects, "run_verifier")) {
+              throw new GitError("operation_grant_invalid");
+            }
+          });
+        }
+      };
+      verifyGrant();
       const rawCwd = resolveInsideBase(baseDir, definition.cwdRelative);
       const resolvedCwd = await canonicalPath(rawCwd);
       const canonicalBase = await canonicalPath(baseDir);
@@ -932,6 +1007,17 @@ export function createPlannerService(deps: {
           ]
         : restArgs;
 
+      const current = resolveVerifier();
+      if (
+        current.baseDir !== baseDir ||
+        !validateVerifierApproval({
+          definition: current.definition,
+          expectedDefinitionDigest: input.expectedDefinitionDigest,
+          strictIsolatedAllowed,
+        }).allowed
+      )
+        throw new GitError("verifier_approval_invalid");
+      verifyGrant();
       const startedAt = Date.now();
       const result = await new Promise<{
         exitCode: number | null;
@@ -1024,7 +1110,7 @@ export function createPlannerService(deps: {
         durationMs,
         ranAt: now(),
       };
-      void worktree;
+
       return deps.withCatalog((store) => store.f4.insertVerifierRun(runRecord));
     },
   };

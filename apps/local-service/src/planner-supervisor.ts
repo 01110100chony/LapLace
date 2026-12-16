@@ -36,7 +36,6 @@ type WithCatalog = <T>(operation: (store: CatalogStore) => T) => T;
 type ActiveRun = {
   controller: AbortController;
   completion: Promise<void>;
-  killProcess: () => void;
 };
 
 const maxCapturedStreamBytes = 32 * 1024;
@@ -206,7 +205,16 @@ export class PlannerSupervisor {
     const existing = this.deps.withCatalog((store) =>
       store.f4.findExecutionByRequest(scope, input.requestId),
     );
-    if (existing) return existing;
+    if (existing) {
+      if (
+        existing.planId !== input.planId ||
+        existing.grantId !== input.grantId ||
+        existing.baseDigest !== input.expectedBaseDigest
+      ) {
+        throw new GitError("operation_grant_invalid");
+      }
+      return existing;
+    }
 
     const nowIso = this.currentIso();
     const { worktree, plan, grant } = this.deps.withCatalog((store) => {
@@ -248,20 +256,28 @@ export class PlannerSupervisor {
       throw new GitError("operation_grant_invalid");
     }
     if (
-      (plan.operationKind === "worktree_edit" ||
+      (plan.proposedEdits.length > 0 ||
+        plan.operationKind === "worktree_edit" ||
         plan.operationKind === "branch_patch") &&
       !grantAllowsEffect(grant.allowedEffects, "write_worktree")
     ) {
       throw new GitError("operation_grant_invalid");
     }
     if (
-      plan.operationKind === "agent_supervised" &&
+      (plan.operationKind === "agent_supervised" ||
+        grant.backendMode === "codex_cli_workspace" ||
+        grant.backendMode === "codex_cli_isolated" ||
+        (grant.backendMode === "local_process_job" &&
+          input.commandArgv?.length)) &&
       !grantAllowsEffect(grant.allowedEffects, "run_agent")
     ) {
       throw new GitError("operation_grant_invalid");
     }
 
-    const sessionGrantId = input.sessionGrantId ?? plan.sessionGrantId;
+    if (input.sessionGrantId && input.sessionGrantId !== plan.sessionGrantId) {
+      throw new GitError("operation_grant_invalid");
+    }
+    const sessionGrantId = plan.sessionGrantId;
     let validatedSessionGrant:
       | ReturnType<ReturnType<typeof createSessionGrantService>["validate"]>
       | undefined;
@@ -332,6 +348,7 @@ export class PlannerSupervisor {
       );
     }
 
+    this.checkLiveGrant(scope, grant.grantId);
     const createdWt = await createDedicatedWorktree({
       originRoot: worktree.root,
       baseHead: observed.base.head,
@@ -380,10 +397,8 @@ export class PlannerSupervisor {
     );
 
     const controller = new AbortController();
-    let killChild: () => void = () => {};
     const runState: ActiveRun = {
       controller,
-      killProcess: () => killChild(),
       completion: Promise.resolve(),
     };
     const key = scopeKey(scope, executionId);
@@ -397,9 +412,6 @@ export class PlannerSupervisor {
       dedicatedRoot: createdWt.dedicatedRoot,
       sessionGrant: validatedSessionGrant,
       controller,
-      setKillChild: (fn) => {
-        killChild = fn;
-      },
       sourceEnv,
     }).finally(() => {
       if (this.active.get(key) === runState) {
@@ -418,6 +430,16 @@ export class PlannerSupervisor {
     if (active) await active.completion;
   }
 
+  private checkLiveGrant(scope: IdentityScope, grantId: string): void {
+    const grant = this.deps.withCatalog((store) =>
+      store.f4.getGrant(scope, grantId, this.currentIso()),
+    );
+    if (grant?.status === "expired")
+      throw new GitError("operation_grant_expired");
+    if (grant?.status !== "active")
+      throw new GitError("operation_grant_invalid");
+  }
+
   cancel(
     scope: IdentityScope,
     executionId: string,
@@ -426,29 +448,23 @@ export class PlannerSupervisor {
     if (!humanConfirmed) {
       throw new GitError("apply_not_approved");
     }
+    const active = this.active.get(scopeKey(scope, executionId));
+    if (!active) {
+      const record = this.deps.withCatalog((store) =>
+        store.f4.getExecution(scope, executionId),
+      );
+      if (!record) throw new GitError("planner_not_found");
+      // Another sidecar owns this run. A persisted PID cannot prove ownership.
+      if (record.state === "running" || record.state === "cancelling") {
+        throw new GitError("planner_worktree_unavailable");
+      }
+      return record;
+    }
     const nowIso = this.currentIso();
     const record = this.deps.withCatalog((store) =>
       store.f4.markExecutionCancelling(scope, executionId, nowIso),
     );
-    const active = this.active.get(scopeKey(scope, executionId));
-    if (active) {
-      active.controller.abort();
-      active.killProcess();
-    } else if (record.state === "running" || record.state === "cancelling") {
-      if (record.childPid) killPidTree(record.childPid);
-      return this.deps.withCatalog((store) =>
-        store.f4.finishExecution({
-          scope,
-          executionId,
-          state: "cancelled",
-          failureCode: "cancelled",
-          diffDigest: null,
-          finishedAt: nowIso,
-          summary: "Execucao cancelada pelo operador.",
-          worktreeStatus: "retained_for_review",
-        }),
-      );
-    }
+    active.controller.abort();
     return record;
   }
 
@@ -456,7 +472,6 @@ export class PlannerSupervisor {
     const pending: Promise<void>[] = [];
     for (const run of this.active.values()) {
       run.controller.abort();
-      run.killProcess();
       pending.push(run.completion);
     }
     await Promise.allSettled(pending);
@@ -472,7 +487,6 @@ export class PlannerSupervisor {
       | ReturnType<ReturnType<typeof createSessionGrantService>["validate"]>
       | undefined;
     controller: AbortController;
-    setKillChild: (fn: () => void) => void;
     sourceEnv: NodeJS.ProcessEnv;
   }): Promise<void> {
     const {
@@ -495,6 +509,7 @@ export class PlannerSupervisor {
         }),
       );
 
+      this.checkLiveGrant(scope, execution.grantId);
       if (plan.proposedEdits.length > 0) {
         await applyProposedEditsInWorktree(dedicatedRoot, plan.proposedEdits);
       }
@@ -550,13 +565,13 @@ export class PlannerSupervisor {
         if (input.commandArgv && input.commandArgv.length > 0) {
           const outcome = await this.spawnProcessInWorktree({
             scope,
+            grantId: execution.grantId,
             executionId: execution.executionId,
             dedicatedRoot,
             argv: input.commandArgv,
             sourceEnv,
             signal,
             timeoutMs: 60_000,
-            setKillChild: params.setKillChild,
           });
           if (signal.aborted) {
             this.deps.withCatalog((store) =>
@@ -646,6 +661,15 @@ export class PlannerSupervisor {
             policyVersion: sg.grant.policyVersion,
           },
         });
+        this.checkLiveGrant(scope, execution.grantId);
+        this.deps.grants.validate({
+          scope,
+          grantId: sg.grant.grantId,
+          sessionId: sg.grant.sessionId,
+          destinationId: sg.grant.destinationId,
+          manifestDigest: sg.grant.manifestDigest,
+          policyVersion: sg.grant.policyVersion,
+        });
         const outcome = await this.spawnCodexHelper({
           scope,
           executionId: execution.executionId,
@@ -656,7 +680,6 @@ export class PlannerSupervisor {
           prompt: plan.objective,
           sourceEnv,
           signal,
-          setKillChild: params.setKillChild,
         });
         if (signal.aborted) {
           this.deps.withCatalog((store) =>
@@ -690,7 +713,7 @@ export class PlannerSupervisor {
         }
       }
 
-      if (signal.aborted) return;
+      signal.throwIfAborted();
 
       const captured = await captureWorktreeDiff({
         dedicatedRoot,
@@ -700,6 +723,7 @@ export class PlannerSupervisor {
         env: sourceEnv,
         signal,
       });
+      signal.throwIfAborted();
       const capturedAt = this.currentIso();
       this.deps.withCatalog((store) => {
         store.f4.saveExecutionDiff({
@@ -757,18 +781,20 @@ export class PlannerSupervisor {
 
   private async spawnProcessInWorktree(params: {
     scope: IdentityScope;
+    grantId: string;
     executionId: string;
     dedicatedRoot: string;
     argv: string[];
     sourceEnv: NodeJS.ProcessEnv;
     signal: AbortSignal;
     timeoutMs: number;
-    setKillChild: (fn: () => void) => void;
   }): Promise<{ exitCode: number | null; timedOut: boolean }> {
     const resolvedExe = await resolveExecutablePath(
       params.argv[0]!,
       params.sourceEnv,
     );
+    params.signal.throwIfAborted();
+    this.checkLiveGrant(params.scope, params.grantId);
     const restArgs = params.argv.slice(1);
     const helper = this.deps.supervisionHelper;
     const useHelper = Boolean(helper && existsSync(helper));
@@ -808,7 +834,6 @@ export class PlannerSupervisor {
         }
         killPidTree(child.pid);
       };
-      params.setKillChild(killFn);
 
       if (child.pid) {
         this.deps.withCatalog((store) =>
@@ -870,8 +895,8 @@ export class PlannerSupervisor {
     prompt: string;
     sourceEnv: NodeJS.ProcessEnv;
     signal: AbortSignal;
-    setKillChild: (fn: () => void) => void;
   }): Promise<number | null> {
+    params.signal.throwIfAborted();
     return await new Promise((resolvePromise) => {
       let settled = false;
       const child = spawn(
@@ -904,7 +929,6 @@ export class PlannerSupervisor {
         }
         killPidTree(child.pid);
       };
-      params.setKillChild(killFn);
       if (child.pid) {
         this.deps.withCatalog((store) =>
           store.f4.setExecutionChildPid(params.executionId, child.pid!),

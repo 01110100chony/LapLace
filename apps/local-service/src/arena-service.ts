@@ -26,6 +26,7 @@ type CatalogStore = ReturnType<typeof openCatalog>;
 type WithCatalog = <T>(operation: (store: CatalogStore) => T) => T;
 
 export function createArenaService(deps: {
+  allowCommands?: boolean;
   withCatalog: WithCatalog;
   plannerService: ReturnType<typeof createPlannerService>;
   plannerSupervisor: PlannerSupervisor;
@@ -177,6 +178,12 @@ export function createArenaService(deps: {
         throw new GitError("arena_session_invalidated");
       }
       if (
+        deps.allowCommands === false &&
+        session.hypothesisSpecs.some((spec) => spec.commandArgv?.length)
+      ) {
+        throw new GitError("execution_backend_blocked");
+      }
+      if (
         session.backendMode === "codex_cli_isolated" &&
         !strictIsolatedAllowed
       ) {
@@ -198,166 +205,198 @@ export function createArenaService(deps: {
       ];
 
       for (const spec of session.hypothesisSpecs) {
-        if (deps.beforeHypothesisRunHook) {
-          await deps.beforeHypothesisRunHook(spec.ordinal, worktree.root);
-        }
+        try {
+          if (deps.beforeHypothesisRunHook) {
+            await deps.beforeHypothesisRunHook(spec.ordinal, worktree.root);
+          }
 
-        const currentObs = await observeCheckoutForPlanner(worktree.root, {
-          env: sourceEnv(),
-          expectedRoot: worktree.root,
-          watchedPaths,
-        });
-        const currentDigest = computeGitBaseDigest(currentObs.base);
+          const currentObs = await observeCheckoutForPlanner(worktree.root, {
+            env: sourceEnv(),
+            expectedRoot: worktree.root,
+            watchedPaths,
+          });
+          const currentDigest = computeGitBaseDigest(currentObs.base);
 
-        const eqCheck = validateArenaBaseEquivalence({
-          sessionBase: session.base,
-          sessionBaseDigest: session.baseDigest,
-          sessionCriteriaDigest: session.criteriaDigest,
-          hypotheses: [
-            {
-              hypothesisId: spec.hypothesisId,
-              observedBaseHead: currentObs.base.head,
-              observedBaseIndexStamp: currentObs.base.indexStamp,
-              observedBaseDigest: currentDigest,
-              criteriaDigest: spec.criteriaDigest,
-              state: "running",
-            },
-            ...session.hypothesisSpecs
-              .filter((other) => other.hypothesisId !== spec.hypothesisId)
-              .map((other) => ({
-                hypothesisId: other.hypothesisId,
-                observedBaseHead: other.observedBaseHead,
-                observedBaseIndexStamp: other.observedBaseIndexStamp,
-                observedBaseDigest: other.observedBaseDigest,
-                criteriaDigest: other.criteriaDigest,
-                state: other.state,
-              })),
-          ],
-        });
+          const eqCheck = validateArenaBaseEquivalence({
+            sessionBase: session.base,
+            sessionBaseDigest: session.baseDigest,
+            sessionCriteriaDigest: session.criteriaDigest,
+            hypotheses: [
+              {
+                hypothesisId: spec.hypothesisId,
+                observedBaseHead: currentObs.base.head,
+                observedBaseIndexStamp: currentObs.base.indexStamp,
+                observedBaseDigest: currentDigest,
+                criteriaDigest: spec.criteriaDigest,
+                state: "running",
+              },
+              ...session.hypothesisSpecs
+                .filter((other) => other.hypothesisId !== spec.hypothesisId)
+                .map((other) => ({
+                  hypothesisId: other.hypothesisId,
+                  observedBaseHead: other.observedBaseHead,
+                  observedBaseIndexStamp: other.observedBaseIndexStamp,
+                  observedBaseDigest: other.observedBaseDigest,
+                  criteriaDigest: other.criteriaDigest,
+                  state: other.state,
+                })),
+            ],
+          });
 
-        if (!eqCheck.valid) {
-          deps.withCatalog((store) => {
+          if (!eqCheck.valid) {
+            deps.withCatalog((store) => {
+              store.f5.updateArenaHypothesis({
+                sessionId: session.sessionId,
+                hypothesisId: spec.hypothesisId,
+                observedBaseHead: currentObs.base.head,
+                observedBaseIndexStamp: currentObs.base.indexStamp,
+                observedBaseDigest: currentDigest,
+                state: "invalidated",
+                failureCode: eqCheck.reason,
+              });
+              store.f5.updateArenaSessionStatus({
+                scope,
+                sessionId: session.sessionId,
+                status: "invalidated",
+                invalidationReason:
+                  eqCheck.reason ?? "invalidated_base_divergence",
+                updatedAt: now(),
+              });
+            });
+            const invalidated = deps.withCatalog((store) => {
+              const loaded = store.f5.getArenaSessionWithSpecs(
+                scope,
+                session.sessionId,
+              )!;
+              const { hypothesisSpecs: _ignored, ...rest } = loaded;
+              void _ignored;
+              return hydrateSessionDiffs(store, rest);
+            });
+            return invalidated;
+          }
+
+          const planRequestId = `arena-${sha256(`${session.sessionId}:${spec.hypothesisId}:plan`).slice(0, 24)}-plan`;
+          const plan = await deps.plannerService.planCreate({
+            ...scope,
+            requestId: planRequestId,
+            title: `${session.title} · ${spec.label}`.slice(0, 150),
+            objective: `${session.criteria.sharedObjective}\n${spec.summary}`,
+            operationKind: "worktree_edit",
+            backendMode: session.backendMode,
+            targetPaths: spec.targetPaths,
+            proposedEdits: spec.proposedEdits,
+          });
+
+          const grant = await deps.plannerService.grantIssue({
+            ...scope,
+            planId: plan.planId,
+            expectedBaseDigest: plan.baseDigest,
+            backendMode: session.backendMode,
+            // Arena never auto-applies code to origin checkout (INV-08 / INV-10).
+            allowedEffects:
+              session.backendMode === "local_process_job" &&
+              spec.commandArgv?.length
+                ? ["create_worktree", "write_worktree", "run_agent"]
+                : ["create_worktree", "write_worktree"],
+            humanConfirmed: true,
+          });
+
+          const execRequestId = `arena-${sha256(`${session.sessionId}:${spec.hypothesisId}:exec`).slice(0, 24)}-exec`;
+          const execution = await deps.plannerService.executionStart({
+            ...scope,
+            requestId: execRequestId,
+            planId: plan.planId,
+            grantId: grant.grantId,
+            expectedBaseDigest: plan.baseDigest,
+            ...(session.backendMode === "mock_supervised"
+              ? { mockBehavior: spec.mockBehavior ?? "complete" }
+              : {}),
+            ...(spec.commandArgv ? { commandArgv: spec.commandArgv } : {}),
+          });
+
+          deps.withCatalog((store) =>
             store.f5.updateArenaHypothesis({
               sessionId: session.sessionId,
               hypothesisId: spec.hypothesisId,
-              observedBaseHead: currentObs.base.head,
+              planId: plan.planId,
+              grantId: grant.grantId,
+              executionId: execution.executionId,
+              dedicatedWorktreeId: execution.dedicatedWorktreeId,
+              dedicatedRoot: execution.dedicatedRoot,
+              state: "running",
+            }),
+          );
+          await deps.plannerSupervisor.waitForCompletion(
+            scope,
+            execution.executionId,
+          );
+
+          const settled = deps.withCatalog((store) => {
+            const exec = store.f4.getExecution(scope, execution.executionId);
+            const diff = store.f4.getExecutionDiff(
+              scope,
+              execution.executionId,
+            );
+            return { exec, diff };
+          });
+
+          const finalExec = settled.exec;
+          const diff = settled.diff;
+          const independentRefs: ArenaSourceRef[] = [
+            ...spec.sourceRefs,
+            {
+              kind: "execution",
+              refId: execution.executionId,
+              label: `Worktree dedicada ${execution.dedicatedWorktreeId.slice(0, 8)}`,
+              digest: finalExec?.diffDigest ?? null,
+            },
+          ];
+          if (diff) {
+            independentRefs.push({
+              kind: "diff",
+              refId: diff.diffDigest,
+              label: `Diff ${diff.files.length} arquivo(s)`,
+              digest: diff.diffDigest,
+            });
+          }
+
+          const completedOk =
+            finalExec?.state === "completed" &&
+            finalExec.diffDigest !== null &&
+            finalExec.baseHead === session.base.head;
+
+          deps.withCatalog((store) =>
+            store.f5.updateArenaHypothesis({
+              sessionId: session.sessionId,
+              hypothesisId: spec.hypothesisId,
+              observedBaseHead: finalExec?.baseHead ?? currentObs.base.head,
               observedBaseIndexStamp: currentObs.base.indexStamp,
               observedBaseDigest: currentDigest,
-              state: "invalidated",
-              failureCode: eqCheck.reason,
-            });
-            store.f5.updateArenaSessionStatus({
-              scope,
-              sessionId: session.sessionId,
-              status: "invalidated",
-              invalidationReason:
-                eqCheck.reason ?? "invalidated_base_divergence",
-              updatedAt: now(),
-            });
-          });
-          const invalidated = deps.withCatalog((store) => {
-            const loaded = store.f5.getArenaSessionWithSpecs(
+              planId: plan.planId,
+              grantId: grant.grantId,
+              executionId: execution.executionId,
+              dedicatedWorktreeId: execution.dedicatedWorktreeId,
+              dedicatedRoot: execution.dedicatedRoot,
+              diffDigest: finalExec?.diffDigest ?? null,
+              sourceRefs: independentRefs,
+              state: completedOk ? "completed" : "failed",
+              failureCode: completedOk
+                ? null
+                : (finalExec?.failureCode ?? "arena_execution_failed"),
+            }),
+          );
+        } catch (error) {
+          deps.withCatalog((store) =>
+            store.f5.invalidateFailedHypothesis(
               scope,
               session.sessionId,
-            )!;
-            const { hypothesisSpecs: _ignored, ...rest } = loaded;
-            void _ignored;
-            return hydrateSessionDiffs(store, rest);
-          });
-          return invalidated;
+              spec.hypothesisId,
+              error instanceof GitError ? error.code : "arena_execution_failed",
+              now(),
+            ),
+          );
+          throw error;
         }
-
-        const planRequestId = `arena-${sha256(`${session.sessionId}:${spec.hypothesisId}:plan`).slice(0, 24)}-plan`;
-        const plan = await deps.plannerService.planCreate({
-          ...scope,
-          requestId: planRequestId,
-          title: `${session.title} · ${spec.label}`.slice(0, 150),
-          objective: `${session.criteria.sharedObjective}\n${spec.summary}`,
-          operationKind: "worktree_edit",
-          backendMode: session.backendMode,
-          targetPaths: spec.targetPaths,
-          proposedEdits: spec.proposedEdits,
-        });
-
-        const grant = await deps.plannerService.grantIssue({
-          ...scope,
-          planId: plan.planId,
-          expectedBaseDigest: plan.baseDigest,
-          backendMode: session.backendMode,
-          // Arena never auto-applies code to origin checkout (INV-08 / INV-10).
-          allowedEffects: ["create_worktree", "write_worktree"],
-          humanConfirmed: true,
-        });
-
-        const execRequestId = `arena-${sha256(`${session.sessionId}:${spec.hypothesisId}:exec`).slice(0, 24)}-exec`;
-        const execution = await deps.plannerService.executionStart({
-          ...scope,
-          requestId: execRequestId,
-          planId: plan.planId,
-          grantId: grant.grantId,
-          expectedBaseDigest: plan.baseDigest,
-          ...(session.backendMode === "mock_supervised"
-            ? { mockBehavior: spec.mockBehavior ?? "complete" }
-            : {}),
-          ...(spec.commandArgv ? { commandArgv: spec.commandArgv } : {}),
-        });
-
-        await deps.plannerSupervisor.waitForCompletion(
-          scope,
-          execution.executionId,
-        );
-
-        const settled = deps.withCatalog((store) => {
-          const exec = store.f4.getExecution(scope, execution.executionId);
-          const diff = store.f4.getExecutionDiff(scope, execution.executionId);
-          return { exec, diff };
-        });
-
-        const finalExec = settled.exec;
-        const diff = settled.diff;
-        const independentRefs: ArenaSourceRef[] = [
-          ...spec.sourceRefs,
-          {
-            kind: "execution",
-            refId: execution.executionId,
-            label: `Worktree dedicada ${execution.dedicatedWorktreeId.slice(0, 8)}`,
-            digest: finalExec?.diffDigest ?? null,
-          },
-        ];
-        if (diff) {
-          independentRefs.push({
-            kind: "diff",
-            refId: diff.diffDigest,
-            label: `Diff ${diff.files.length} arquivo(s)`,
-            digest: diff.diffDigest,
-          });
-        }
-
-        const completedOk =
-          finalExec?.state === "completed" &&
-          finalExec.diffDigest !== null &&
-          finalExec.baseHead === session.base.head;
-
-        deps.withCatalog((store) =>
-          store.f5.updateArenaHypothesis({
-            sessionId: session.sessionId,
-            hypothesisId: spec.hypothesisId,
-            observedBaseHead: finalExec?.baseHead ?? currentObs.base.head,
-            observedBaseIndexStamp: currentObs.base.indexStamp,
-            observedBaseDigest: currentDigest,
-            planId: plan.planId,
-            grantId: grant.grantId,
-            executionId: execution.executionId,
-            dedicatedWorktreeId: execution.dedicatedWorktreeId,
-            dedicatedRoot: execution.dedicatedRoot,
-            diffDigest: finalExec?.diffDigest ?? null,
-            sourceRefs: independentRefs,
-            state: completedOk ? "completed" : "failed",
-            failureCode: completedOk
-              ? null
-              : (finalExec?.failureCode ?? "arena_execution_failed"),
-          }),
-        );
       }
 
       return deps.withCatalog((store) => {
@@ -378,7 +417,7 @@ export function createArenaService(deps: {
           ? "invalidated"
           : allCompleted
             ? "ready_for_review"
-            : "created";
+            : "invalidated";
         store.f5.updateArenaSessionStatus({
           scope,
           sessionId: session.sessionId,
