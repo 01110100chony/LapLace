@@ -1,5 +1,7 @@
 # LapLace — Relatório de Integração e Convergência (`F0–F5 × Living Systems v1.1`)
 
+> **[Candidato de dezembro](BETA.md)** — O PR 5 reconcilia a RC e a main. F1 compara a fonte ao reabrir e F2 confere o contexto antes de autorizar e disponibilizar o conteúdo. O restante deste documento descreve a RC histórica.
+
 **Branch de integração:** `integration/f0-f5-living-systems-v1` (head de código funcional pós-Gate F: `c5b1d39`)  
 **Data da consolidação:** 25/11/2026  
 **Escopo:** Reconciliação completa de engenharia entre o tronco funcional **F0–F5** (`advanced_intelligence_f5` / `952b196`, schema SQLite **v16**), a correção de auditoria F4 (`4c8f9fb`), a direção visual **Living Systems v1.1** (`visual_v1_1` / `living_systems_lab_ui`), o domínio puro [`packages/core`](../../packages/core/package.json) (`ad967e1` como referência fundacional) e os contratos normativos da [Arquitetura Consolidada v2.1](../planning/ROADMAP.md#fonte-normativa).

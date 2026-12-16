@@ -1,5 +1,7 @@
 # LapLace `0.1.0` — Notas da Release Candidate Integrada (`F0–F5 × Living Systems v1.1`)
 
+> **[Candidato de dezembro](BETA.md)** — Ainda sem pré-release. O novo fluxo compara a versão da decisão ao disco. Uma aprovação anterior não basta para entregar uma fonte alterada. A aba Studio e os novos ensaios de supervisão são experimentais. O restante deste documento descreve a RC histórica.
+
 **Branch:** `integration/f0-f5-living-systems-v1` (`c5b1d39` + documentação Gate G)  
 **Alvo empacotado:** Windows x64 GNU (`x86_64-pc-windows-gnu`) via instalador NSIS sem assinatura  
 **Instalador verificado (SHA-256):** `5EFA51D69F24CF3FADFDE4E4D6F5313A08B7AE2DF45D9A2AB383642809837BFD` (`29346970` bytes)  

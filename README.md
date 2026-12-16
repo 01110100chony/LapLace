@@ -1,4 +1,16 @@
-# Laplace
+# LapLace
+
+**Retome um checkout, confira a fonte de uma decisão e revise o que outro agente receberá.** Candidato de engenharia para Windows x64. A publicação beta continua pendente. Use um perfil descartável sem instalação anterior e o artefato NSIS de uma execução verde do [PR 5](https://github.com/01110100chony/LapLace/pull/5). O instalador 0.1.0 é local ao usuário e não tem assinatura. Confira a revisão do artefato antes de executar.
+
+![Prévia histórica do cockpit Living Systems com dados de teste](https://github.com/user-attachments/assets/5cd05d12-c25d-4ac1-bb7f-184c61a30cc5)
+
+1. Adicione um repositório Git. Em **Contexto**, capture um arquivo de texto sem segredos.
+2. Em **Retomada**, registre uma decisão humana e escolha a captura como prova. A promoção canônica é explícita. Edite o arquivo e use **Atualizar Git** ou reabra o aplicativo.
+3. Confira a comparação com o original. Registrar conflito prepara uma revisão local para confirmação. Manter ou corrigir captura a nova versão antes da aprovação. A promoção precisa ser escolhida de novo.
+4. Em **Contexto**, confira o destino, a versão, as omissões e o orçamento antes de autorizar uma entrega. Cada leitura revalida o escopo. A troca de projeto revoga concessões de contexto.
+5. Em **Studio**, selecione outra worktree cadastrada e analise os caminhos em comum. O painel só faz leituras sob demanda.
+
+Dados locais em `%LOCALAPPDATA%\br.laplace.desktop`. Antes de experimentar, feche o LapLace e os gateways e preserve a pasta inteira. Evite material privado em pacotes. Workspace Dev não comprova isolamento e o modo estrito permanece bloqueado. Consulte [evidências, privacidade, recuperação e limites](docs/integration/BETA.md), [Studio](docs/integration/STUDIO.md) e [estado técnico](docs/planning/STATUS.md).
 
 Workspace desktop para abrir e inspecionar projetos Git locais. O catálogo local mantém os projetos cadastrados e reabre o último projeto selecionado ao iniciar o aplicativo.
 

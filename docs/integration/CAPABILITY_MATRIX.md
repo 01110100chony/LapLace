@@ -1,5 +1,7 @@
 # LapLace — Matriz de Capacidades e Limites Declarados
 
+> **[Candidato de dezembro](BETA.md)** — Studio compara caminhos das alterações locais em worktrees verificadas e os cruza com planos e fonte da decisão. O resultado é um sinal de revisão. A Arena computacional executa no ensaio de serviço, sem terminal livre na janela. O restante deste documento descreve a RC histórica.
+
 **Revisão:** `integration/f0-f5-living-systems-v1` (`c5b1d39` + documentação Gate G)  
 **Regra de classificação:** Separação rigorosa entre execução real verificada em fixtures/smoke GNU, comportamento com **Mock**, e capacidades **bloqueadas por política** ou **pendentes de execução externa**.
 

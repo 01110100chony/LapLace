@@ -1,7 +1,7 @@
 // Disposable GitHub runner only. Exercise the installed Tauri/WebView2 process,
 // not a Vite page or a fake native bridge. No personal catalog may be present.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { Buffer } from "node:buffer";
 import { performance } from "node:perf_hooks";
@@ -71,10 +71,11 @@ test(
     await new Promise((done) => listener.close(done));
     const start = performance.now();
     const child = spawn(join(app, "laplace.exe"), [], {
-      windowsHide: true,
+      windowsHide: false,
       env: {
         ...process.env,
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-debugging-address=127.0.0.1`,
+        WEBVIEW2_USER_DATA_FOLDER: join(env.root, "isolated-webview"),
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-debugging-address=127.0.0.1 --force-renderer-accessibility --disable-gpu`,
       },
     });
     const closed = once(child, "close");
@@ -92,15 +93,45 @@ test(
       } while (performance.now() < until);
       throw new Error(description);
     }
+    let lastStatus = "";
     const page = await waitFor(async () => {
       try {
-        return (
-          await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
-        ).find((p) => p.type === "page" && p.url.includes("tauri.localhost"));
-      } catch {
+        const pages = await (
+          await fetch(`http://127.0.0.1:${port}/json/list`)
+        ).json();
+        const status = JSON.stringify(pages.map((p) => [p.type, p.url]));
+        if (status !== lastStatus) t.diagnostic((lastStatus = status));
+        return pages.find(
+          (p) =>
+            p.webSocketDebuggerUrl &&
+            (p.url.includes("tauri.localhost") ||
+              p.type === "webview" ||
+              p.type === "page"),
+        );
+      } catch (error) {
+        const status = error.cause?.code ?? error.message;
+        if (status !== lastStatus) t.diagnostic((lastStatus = status));
         return null;
       }
-    }, "WebView2 page missing");
+    }, "WebView2 page missing").catch((error) => {
+      if (error.message !== "WebView2 page missing") throw error;
+      t.diagnostic(
+        "WebView2 debugging endpoint unavailable. Using native UI Automation.",
+      );
+      execFileSync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-File",
+          "scripts/smoke-accessibility.ps1",
+          String(child.pid),
+        ],
+        { stdio: "inherit", timeout: 35000, windowsHide: true },
+      );
+      return null;
+    });
+    if (!page) return;
     const socket = new WebSocket(page.webSocketDebuggerUrl);
     t.after(() => socket.close());
     await once(socket, "open");

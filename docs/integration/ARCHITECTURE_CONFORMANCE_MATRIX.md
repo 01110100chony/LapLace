@@ -1,5 +1,7 @@
 # LapLace — Matriz de Conformidade Arquitetural (`v2.1`)
 
+> **[Candidato de dezembro](BETA.md)** — INV-01/03/08/11 ganham revalidação de fonte, revisão, projeção e seleção. A troca de projeto revoga concessões. INV-06 inclui a remoção do conteúdo da decisão nos pacotes compilados locais. Não há erradicação comprovada de toda resposta derivada. O restante deste documento descreve a RC histórica.
+
 **Referência normativa:** [LAPLACE_ARQUITETURA_CONSOLIDADA_V2_1](../planning/ROADMAP.md#fonte-normativa) (Seções 16 e 20)  
 **Revisão avaliada:** `integration/f0-f5-living-systems-v1` (código pós-Gate F em `c5b1d39`)
 

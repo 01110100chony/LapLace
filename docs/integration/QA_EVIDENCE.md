@@ -1,5 +1,7 @@
 # LapLace — Evidências de QA, Segurança e Empacotamento (`Gate B` – `Gate G`)
 
+> **[Candidato de dezembro](BETA.md)** — O piloto com dois projetos públicos, a falha de entrega após reinício e os ensaios de regressão têm registro separado. Preserve a distinção entre CI MSVC, execução local GNU e validação humana. O restante deste documento descreve a RC histórica.
+
 **Branch:** `integration/f0-f5-living-systems-v1`  
 **Commits de referência:** `c788975` (Gate B), `ea39752` (Gate C), `fa9b7f6` (Gate D), `c5b1d39` (Gate F)  
 **Ambiente verificado:** Windows x64, PowerShell, Node `v24.22.3` (`.validation\c01-node` / `.node-version`), SQLite `3.54.1` (`journal_mode = delete`), pnpm `11.19.0`, `RUSTUP_TOOLCHAIN = stable-x86_64-pc-windows-gnu`, `CARGO_BUILD_JOBS = 1`.
