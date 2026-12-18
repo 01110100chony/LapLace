@@ -411,6 +411,38 @@ async fn working_request(
 }
 
 #[tauri::command]
+async fn studio_create_worktree(
+    id: String,
+    project_id: String,
+    name: String,
+    folder: String,
+    expected_head: String,
+    window: WebviewWindow,
+    sidecar: State<'_, Sidecar>,
+) -> Result<Option<Response>, Fault> {
+    if !ipc::valid_id(&id) || !ipc::valid_id(&project_id) || name.len() > 128 || folder.len() > 64 {
+        return Err(ErrorCode::InvalidRequest.into());
+    }
+    let Some(parent) = choose_folder(&window, "Escolher pasta-pai da nova worktree").await? else {
+        return Ok(None);
+    };
+    Ok(Some(
+        sidecar
+            .request(
+                id,
+                Operation::CreateWorktree {
+                    project_id: &project_id,
+                    name: &name,
+                    folder: &folder,
+                    parent: &parent,
+                    expected_head: &expected_head,
+                },
+            )
+            .await?,
+    ))
+}
+
+#[tauri::command]
 async fn resume_request(
     id: String,
     request: ResumeRequest,
@@ -728,6 +760,7 @@ fn main() {
             codex_request,
             task_request,
             working_request,
+            studio_create_worktree,
             resume_request,
             compiler_request,
             memory_request,

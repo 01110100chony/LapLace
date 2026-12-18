@@ -21,7 +21,9 @@ import {
   initialPause,
   initialShellMode,
   initialTheme,
+  readPreference,
   savePause,
+  savePreference,
   saveShellMode,
   saveTheme,
   type Theme,
@@ -49,6 +51,7 @@ import type { TaskProposal } from "./TaskView";
 import { LambdaMark, VisualIcon } from "./VisualIcon";
 
 const PreviewLab = lazy(() => import("./preview/PreviewLab"));
+const studioResumeKey = "laplace.studio.resume-project";
 
 const desktop = createDesktopClient(async (command, args) => {
   if (!isTauri()) throw new DesktopError("desktop_required");
@@ -224,6 +227,8 @@ export function App() {
         (project) => project.id === catalog.selectedProjectId,
       );
       if (selected) {
+        if (readPreference(studioResumeKey) === selected.id)
+          setSection("studio");
         inspect(selected);
         setRoute((current) =>
           current.kind === "workspace" ? { kind: "project" } : current,
@@ -257,10 +262,13 @@ export function App() {
     setRoute({ kind: "workspace" });
   }
 
-  function acceptProject(project: Project) {
+  function acceptProject(
+    project: Project,
+    section: ProjectSection = "overview",
+  ) {
     setProjects((items) => updateProject(items, project));
     setSummaries((items) => ({ ...items, [project.id]: project }));
-    openProject(project);
+    openProject(project, section);
   }
 
   function openProject(
@@ -276,6 +284,7 @@ export function App() {
       focusOnNavigation.current = true;
     setTaskProposal(undefined);
     setSection(next);
+    savePreference(studioResumeKey, next === "studio" ? project.id : "");
     setSectionFocus(undefined);
     setRoute({ kind: "project" });
     inspect(project);
@@ -288,6 +297,8 @@ export function App() {
       setTaskProposal(undefined);
     }
     setSection(next);
+    if (selection?.id)
+      savePreference(studioResumeKey, next === "studio" ? selection.id : "");
     setSectionFocus(focus);
     setRoute({ kind: "project" });
   }
@@ -517,6 +528,11 @@ export function App() {
                 setSection("tasks");
               }}
               onSection={showSection}
+              onOpenWorktree={(id) => {
+                const target = projects.find((project) => project.id === id);
+                if (target) openProject(target, "studio");
+              }}
+              onWorktreeCreated={(project) => acceptProject(project, "studio")}
               refresh={() => inspect(active)}
               relocate={() => relocateDialog.current?.showModal()}
               confirmIdentity={() =>

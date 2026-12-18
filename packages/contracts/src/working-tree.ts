@@ -4,7 +4,7 @@ import {
   omissionReasons,
   type OmissionReason,
 } from "./context.ts";
-import { isProjectId, isRecord } from "./index.ts";
+import { isProject, isProjectId, isRecord, type Project } from "./index.ts";
 
 export const workingListLimit = 80;
 export const workingSelectionLimit = 16;
@@ -64,8 +64,44 @@ export type WorkingComparison = WorkingRef & {
   beforeText: string | null;
   afterText: string | null;
 };
+export type WorkingDocument = {
+  projectId: string;
+  path: string;
+  revision: string;
+  text: string;
+  editable: boolean;
+};
 export type WorkingRequests =
   | { operation: "working.list" | "working.latest"; projectId: string }
+  | {
+      operation: "working.createWorktree";
+      projectId: string;
+      name: string;
+      folder: string;
+      parent: string;
+      expectedHead: string;
+    }
+  | {
+      operation: "working.switchBranch";
+      projectId: string;
+      name: string;
+      expectedHead: string;
+      expectedBranch: string | null;
+    }
+  | {
+      operation: "working.createBranch";
+      projectId: string;
+      name: string;
+      expectedHead: string;
+    }
+  | { operation: "working.openFile"; projectId: string; path: string }
+  | {
+      operation: "working.saveFile";
+      projectId: string;
+      path: string;
+      revision: string;
+      text: string;
+    }
   | { operation: "working.capture"; projectId: string; paths: string[] }
   | ({
       operation: "working.compare";
@@ -73,6 +109,15 @@ export type WorkingRequests =
       layer: WorkingLayer;
     } & WorkingRef);
 export type WorkingResults = {
+  "working.createWorktree": {
+    projectId: string;
+    root: string;
+    project: Project | null;
+  };
+  "working.createBranch": { projectId: string; name: string; head: string };
+  "working.switchBranch": { projectId: string; name: string; head: string };
+  "working.openFile": WorkingDocument;
+  "working.saveFile": WorkingDocument;
   "working.list": WorkingList;
   "working.capture": WorkingSnapshot;
   "working.latest": { projectId: string; snapshot: WorkingSnapshot | null };
@@ -80,6 +125,24 @@ export type WorkingResults = {
 };
 
 const utf8 = new TextEncoder();
+function isLocalBranchName(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= 128 &&
+    /^[a-zA-Z0-9][a-zA-Z0-9/._-]*$/.test(value) &&
+    !value.includes("..") &&
+    value !== "HEAD"
+  );
+}
+function isDocumentText(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= workingMaxTextBytes &&
+    utf8.encode(value).length <= workingMaxTextBytes &&
+    !/[\r\0\p{Cs}]/u.test(value)
+  );
+}
+
 export function isGitObjectId(value: unknown): value is string {
   return (
     typeof value === "string" && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value)
@@ -93,6 +156,67 @@ export function parseWorkingRequest(
   if (!isProjectId(projectId)) return;
   if (operation === "working.list" || operation === "working.latest")
     return { operation, projectId };
+  if (
+    operation === "working.createWorktree" &&
+    isLocalBranchName(value.name) &&
+    typeof value.folder === "string" &&
+    /^[a-z0-9][a-z0-9_-]{0,63}$/i.test(value.folder) &&
+    !/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(value.folder) &&
+    typeof value.parent === "string" &&
+    value.parent.length <= 8192 &&
+    !/[\0\r\n\p{Cs}]/u.test(value.parent) &&
+    isGitObjectId(value.expectedHead)
+  )
+    return {
+      operation,
+      projectId,
+      name: value.name,
+      folder: value.folder,
+      parent: value.parent,
+      expectedHead: value.expectedHead,
+    };
+  if (
+    operation === "working.switchBranch" &&
+    isLocalBranchName(value.name) &&
+    isGitObjectId(value.expectedHead) &&
+    (value.expectedBranch === null ||
+      (typeof value.expectedBranch === "string" &&
+        value.expectedBranch.length <= 1024 &&
+        !/[\0\r\n\p{Cs}]/u.test(value.expectedBranch)))
+  )
+    return {
+      operation,
+      projectId,
+      name: value.name,
+      expectedHead: value.expectedHead,
+      expectedBranch: value.expectedBranch,
+    };
+  if (
+    operation === "working.createBranch" &&
+    isLocalBranchName(value.name) &&
+    isGitObjectId(value.expectedHead)
+  )
+    return {
+      operation,
+      projectId,
+      name: value.name,
+      expectedHead: value.expectedHead,
+    };
+  if (operation === "working.openFile" && isContextPath(path))
+    return { operation, projectId, path };
+  if (
+    operation === "working.saveFile" &&
+    isContextPath(path) &&
+    isProjectId(value.revision) &&
+    isDocumentText(value.text)
+  )
+    return {
+      operation,
+      projectId,
+      path,
+      revision: value.revision,
+      text: value.text,
+    };
   if (
     operation === "working.capture" &&
     Array.isArray(paths) &&
@@ -217,6 +341,24 @@ export function isWorkingResult(
 ): boolean {
   if (!isRecord(value) || !isProjectId(value.projectId)) return false;
   switch (operation) {
+    case "working.createWorktree":
+      return (
+        typeof value.root === "string" &&
+        value.root.length > 0 &&
+        (value.project === null ||
+          (isProject(value.project) && value.project.root === value.root))
+      );
+    case "working.createBranch":
+    case "working.switchBranch":
+      return isLocalBranchName(value.name) && isGitObjectId(value.head);
+    case "working.openFile":
+    case "working.saveFile":
+      return (
+        isContextPath(value.path) &&
+        isProjectId(value.revision) &&
+        isDocumentText(value.text) &&
+        typeof value.editable === "boolean"
+      );
     case "working.list":
       return (
         (value.head === null || isGitObjectId(value.head)) &&

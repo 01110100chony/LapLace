@@ -21,6 +21,7 @@ import { ResumeCockpit } from "./ResumeCockpit";
 import { TaskView, type TaskProposal } from "./TaskView";
 import { SpectralField } from "./SpectralField";
 import { StudioView } from "./StudioView";
+import { StudioEditor } from "./StudioEditor";
 import { VisualIcon } from "./VisualIcon";
 import { projectDestinations, type ProjectSection } from "./navigation";
 import { EmptyState } from "./WorkView";
@@ -83,6 +84,8 @@ export function ProjectView({
   taskProposal,
   onTaskProposal,
   onSection,
+  onOpenWorktree,
+  onWorktreeCreated,
 }: {
   project: ProjectRecord;
   summary: GitObservation | undefined;
@@ -111,6 +114,8 @@ export function ProjectView({
   taskProposal?: TaskProposal;
   onTaskProposal: (source: TaskProposal["source"], objective: string) => void;
   onSection: (section: ProjectSection, focus?: string) => void;
+  onOpenWorktree: (id: string) => void;
+  onWorktreeCreated: (project: Project) => void;
 }) {
   const loading = status.state === "loading";
   const overview = section === "overview";
@@ -279,18 +284,31 @@ export function ProjectView({
         !identity.requiresConfirmation &&
         identity.legacyProjectId === project.id &&
         identity.root === project.root ? (
-          <StudioView
-            key={JSON.stringify([
-              identity.scope,
-              project.root,
-              resume?.computedAt,
-            ])}
-            identity={identity}
-            resume={resume}
-            working={workingClient}
-            planner={plannerClient}
-            navigate={onSection}
-          />
+          <div
+            className="work-stack"
+            key={JSON.stringify([identity.scope, project.root])}
+          >
+            <StudioEditor
+              identity={identity}
+              currentHead={observation?.head ?? null}
+              currentBranch={observation?.branch ?? null}
+              refresh={refresh}
+              context={contextClient}
+              working={workingClient}
+              openWorktree={onOpenWorktree}
+              onWorktreeCreated={onWorktreeCreated}
+              showGit={() => onSection("working")}
+              showContext={() => onSection("context")}
+            />
+            <StudioView
+              key={resume?.computedAt}
+              identity={identity}
+              resume={resume}
+              working={workingClient}
+              planner={plannerClient}
+              navigate={onSection}
+            />
+          </div>
         ) : (
           <EmptyState icon="git" title="Confirme o checkout antes de comparar">
             <button

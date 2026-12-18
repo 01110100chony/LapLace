@@ -1,8 +1,16 @@
 import { constants, realpath } from "node:fs";
 import { createHash } from "node:crypto";
-import { access, stat } from "node:fs/promises";
+import { access, mkdir, stat } from "node:fs/promises";
 import { execFile } from "node:child_process";
-import { basename, delimiter, isAbsolute, join, resolve } from "node:path";
+import {
+  basename,
+  delimiter,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { promisify } from "node:util";
 import {
   gitSource,
@@ -407,6 +415,172 @@ export async function inspectRepository(
     summaryVersion: gitSummaryVersion,
     observedAt: new Date().toISOString(),
   };
+}
+
+export async function createLocalBranch(
+  path: string,
+  name: string,
+  expectedHead: string,
+  options: GitOptions,
+) {
+  if (!options.expectedIdentity) throw new GitError("project_identity_unknown");
+  const { root, run, checkoutLocation } = await repositoryReader(path, options);
+  await checkoutLocation();
+  await run(root, ["check-ref-format", "refs/heads/" + name]);
+  const head = (await run(root, ["rev-parse", "--verify", "HEAD"])).trimEnd();
+  if (head !== expectedHead) throw new GitError("working_changed");
+  await run(root, ["branch", "--no-track", "--", name, head]);
+  return { name, head };
+}
+
+export async function switchLocalBranch(
+  path: string,
+  name: string,
+  expectedHead: string,
+  expectedBranch: string | null,
+  options: GitOptions,
+) {
+  if (!options.expectedIdentity) throw new GitError("project_identity_unknown");
+  const repo = await repositoryReader(path, options);
+  const { root, run, checkoutLocation } = repo;
+  const { gitDir } = await checkoutLocation();
+  const ref = "refs/heads/" + name;
+  const [target, index] = await Promise.all([
+    run(root, ["show-ref", "--hash", "--verify", ref]),
+    run(root, ["ls-files", "--stage", "-z"]),
+  ]);
+  const head = target.trimEnd();
+  if (!isGitObjectId(head)) throw new GitError("git_failed");
+  await ensureSupportedCheckout(repo, head);
+  if (hasGitlink(index)) throw new GitError("working_branch_unsupported");
+  const activeOperations = [
+    "MERGE_HEAD",
+    "CHERRY_PICK_HEAD",
+    "REVERT_HEAD",
+    "rebase-apply",
+    "rebase-merge",
+    "sequencer",
+    "BISECT_START",
+  ];
+  for (const marker of activeOperations) {
+    const missing = await stat(join(gitDir, marker)).then(
+      () => false,
+      (reason: NodeJS.ErrnoException) => isMissing(reason),
+    );
+    if (!missing) throw new GitError("working_branch_unsupported");
+  }
+  const current = await checkoutStatus(repo);
+  if (current.head !== expectedHead || current.branch !== expectedBranch)
+    throw new GitError("working_changed");
+  if (Object.values(current.changes).some(Boolean))
+    throw new GitError("working_branch_dirty");
+  await checkoutLocation();
+  await run(root, [
+    "switch",
+    "--no-guess",
+    "--no-recurse-submodules",
+    "--no-overwrite-ignore",
+    "--",
+    name,
+  ]);
+  const [actualHead, actualRef] = await Promise.all([
+    run(root, ["rev-parse", "--verify", "HEAD"]),
+    run(root, ["symbolic-ref", "HEAD"]),
+  ]);
+  if (actualHead.trimEnd() !== head || actualRef.trimEnd() !== ref)
+    throw new GitError("working_changed");
+  return { name, head };
+}
+
+function hasGitlink(data: string) {
+  return data.split("\0").some((entry) => entry.startsWith("160000 "));
+}
+
+async function ensureSupportedCheckout(
+  { run, root }: Awaited<ReturnType<typeof repositoryReader>>,
+  head: string,
+) {
+  const [customConfig, tree] = await Promise.all([
+    run(
+      root,
+      [
+        "config",
+        "--no-includes",
+        "--null",
+        "--name-only",
+        "--get-regexp",
+        "^(filter\\.|include\\.|includeif\\.)",
+      ],
+      { noMatchIsEmpty: true },
+    ),
+    run(root, ["ls-tree", "-rz", head]),
+  ]);
+  if (customConfig || hasGitlink(tree))
+    throw new GitError("working_branch_unsupported");
+}
+
+export async function createLinkedWorktree(
+  path: string,
+  input: { parent: string; folder: string; name: string; expectedHead: string },
+  protectedRoots: string[],
+  options: GitOptions,
+) {
+  if (!options.expectedIdentity) throw new GitError("project_identity_unknown");
+  const repo = await repositoryReader(path, options);
+  const { root, run, checkoutLocation } = repo;
+  const source = await checkoutLocation();
+  const parent = await folder(input.parent);
+  for (const protectedRoot of [...protectedRoots, root]) {
+    const base = await canonicalPath(protectedRoot).catch(() =>
+      resolve(protectedRoot),
+    );
+    const diff = relative(base, parent);
+    if (!isAbsolute(diff) && diff !== ".." && !diff.startsWith(".." + sep))
+      throw new GitError("invalid_folder");
+  }
+  const target = join(parent, input.folder);
+  const targetRef = "refs/heads/" + input.name;
+  const targetHead = (
+    await run(root, ["show-ref", "--hash", "--verify", targetRef])
+  ).trimEnd();
+  if (!isGitObjectId(targetHead)) throw new GitError("git_failed");
+  await ensureSupportedCheckout(repo, targetHead);
+  if (
+    (await run(root, ["rev-parse", "--verify", "HEAD"])).trimEnd() !==
+    input.expectedHead
+  )
+    throw new GitError("working_changed");
+  await checkoutLocation();
+  try {
+    await mkdir(target);
+  } catch (reason) {
+    if ((reason as NodeJS.ErrnoException).code === "EEXIST")
+      throw new GitError("working_worktree_exists");
+    throw new GitError("invalid_folder");
+  }
+  await run(root, [
+    "-c",
+    "submodule.recurse=false",
+    "worktree",
+    "add",
+    "--no-guess-remote",
+    "--",
+    target,
+    input.name,
+  ]);
+  const created = await inspectRepository(target, {
+    expectedRoot: target,
+    signal: options.signal,
+    timeoutMs: options.timeoutMs,
+  });
+  if (
+    !created.isLinkedWorktree ||
+    created.commonGitIdentity !== source.commonGitIdentity ||
+    created.head !== targetHead ||
+    created.branch !== input.name
+  )
+    throw new GitError("working_changed");
+  return created;
 }
 
 export async function contextCheckout(path: string, options: GitOptions) {

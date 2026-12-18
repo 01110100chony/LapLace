@@ -21,6 +21,7 @@ fn main() {
         "codex_request",
         "task_request",
         "working_request",
+        "studio_create_worktree",
         "resume_request",
         "compiler_request",
         "memory_request",

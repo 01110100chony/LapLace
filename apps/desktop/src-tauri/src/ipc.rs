@@ -58,6 +58,9 @@ pub enum ErrorCode {
     TaskExecutionUnavailable,
     TaskResultUnavailable,
     WorkingChanged,
+    WorkingBranchDirty,
+    WorkingBranchUnsupported,
+    WorkingWorktreeExists,
     WorkingUnavailable,
     WorkingConflict,
     ResultReviewConflict,
@@ -337,6 +340,16 @@ enum Payload {
     WorkingCapture(ContextPayload),
     #[serde(rename = "working.compare")]
     WorkingCompare(ContextPayload),
+    #[serde(rename = "working.openFile")]
+    WorkingOpenFile(ContextPayload),
+    #[serde(rename = "working.saveFile")]
+    WorkingSaveFile(ContextPayload),
+    #[serde(rename = "working.createBranch")]
+    WorkingCreateBranch(ContextPayload),
+    #[serde(rename = "working.switchBranch")]
+    WorkingSwitchBranch(ContextPayload),
+    #[serde(rename = "working.createWorktree")]
+    WorkingCreateWorktree(ContextPayload),
     #[serde(rename = "result.reviewStatus")]
     ResultReviewStatus(ContextPayload),
     #[serde(rename = "result.review")]
@@ -546,6 +559,11 @@ impl Payload {
             Self::WorkingLatest(_) => "working.latest",
             Self::WorkingCapture(_) => "working.capture",
             Self::WorkingCompare(_) => "working.compare",
+            Self::WorkingOpenFile(_) => "working.openFile",
+            Self::WorkingSaveFile(_) => "working.saveFile",
+            Self::WorkingCreateBranch(_) => "working.createBranch",
+            Self::WorkingSwitchBranch(_) => "working.switchBranch",
+            Self::WorkingCreateWorktree(_) => "working.createWorktree",
             Self::ResultReviewStatus(_) => "result.reviewStatus",
             Self::ResultReview(_) => "result.review",
             Self::ProjectIdentity(_) => "project.identity",
@@ -671,6 +689,11 @@ impl Payload {
             | Self::WorkingLatest(data)
             | Self::WorkingCapture(data)
             | Self::WorkingCompare(data)
+            | Self::WorkingOpenFile(data)
+            | Self::WorkingSaveFile(data)
+            | Self::WorkingCreateBranch(data)
+            | Self::WorkingSwitchBranch(data)
+            | Self::WorkingCreateWorktree(data)
             | Self::ResultReviewStatus(data)
             | Self::ResultReview(data)
             | Self::DecisionRecord(data) => {
@@ -962,6 +985,11 @@ impl Response {
                                 | Payload::WorkingLatest(data)
                                 | Payload::WorkingCapture(data)
                                 | Payload::WorkingCompare(data)
+                                | Payload::WorkingOpenFile(data)
+                                | Payload::WorkingSaveFile(data)
+                                | Payload::WorkingCreateBranch(data)
+                                | Payload::WorkingSwitchBranch(data)
+                                | Payload::WorkingCreateWorktree(data)
                                 | Payload::ResultReviewStatus(data)
                                 | Payload::ResultReview(data) => {
                                     data.project_id == pid
@@ -998,6 +1026,14 @@ pub enum SearchScope {
 #[derive(Clone, Copy, Serialize)]
 #[serde(tag = "operation")]
 pub enum Operation<'a> {
+    #[serde(rename = "working.createWorktree", rename_all = "camelCase")]
+    CreateWorktree {
+        project_id: &'a str,
+        name: &'a str,
+        folder: &'a str,
+        parent: &'a str,
+        expected_head: &'a str,
+    },
     #[serde(rename = "health")]
     Health,
     #[serde(rename = "workspace.list")]
@@ -1381,6 +1417,28 @@ pub enum WorkingLayer {
     deny_unknown_fields
 )]
 pub enum WorkingRequest {
+    #[serde(rename = "working.switchBranch")]
+    SwitchBranch {
+        project_id: String,
+        name: String,
+        expected_head: String,
+        expected_branch: Option<String>,
+    },
+    #[serde(rename = "working.createBranch")]
+    CreateBranch {
+        project_id: String,
+        name: String,
+        expected_head: String,
+    },
+    #[serde(rename = "working.openFile")]
+    OpenFile { project_id: String, path: String },
+    #[serde(rename = "working.saveFile")]
+    SaveFile {
+        project_id: String,
+        path: String,
+        revision: String,
+        text: String,
+    },
     #[serde(rename = "working.list")]
     List { project_id: String },
     #[serde(rename = "working.latest")]
@@ -1402,6 +1460,10 @@ pub enum WorkingRequest {
 impl WorkingRequest {
     fn name(&self) -> &'static str {
         match self {
+            Self::OpenFile { .. } => "working.openFile",
+            Self::SaveFile { .. } => "working.saveFile",
+            Self::CreateBranch { .. } => "working.createBranch",
+            Self::SwitchBranch { .. } => "working.switchBranch",
             Self::List { .. } => "working.list",
             Self::Latest { .. } => "working.latest",
             Self::Capture { .. } => "working.capture",
@@ -1414,7 +1476,11 @@ impl WorkingRequest {
             Self::List { project_id }
             | Self::Latest { project_id }
             | Self::Capture { project_id, .. }
-            | Self::Compare { project_id, .. } => project_id,
+            | Self::Compare { project_id, .. }
+            | Self::OpenFile { project_id, .. }
+            | Self::SaveFile { project_id, .. }
+            | Self::CreateBranch { project_id, .. }
+            | Self::SwitchBranch { project_id, .. } => project_id,
         }
     }
 }
@@ -3106,6 +3172,7 @@ impl<'a> Operation<'a> {
             Self::Codex(request) => request.name(),
             Self::Task(request) => request.name(),
             Self::Working(request) => request.name(),
+            Self::CreateWorktree { .. } => "working.createWorktree",
             Self::Resume(request) => request.name(),
             Self::Compiler(request) => request.name(),
             Self::Memory(request) => request.name(),
@@ -3131,6 +3198,7 @@ impl<'a> Operation<'a> {
             Self::Codex(request) => Some(request.project_id()),
             Self::Task(request) => Some(request.project_id()),
             Self::Working(request) => Some(request.project_id()),
+            Self::CreateWorktree { project_id, .. } => Some(project_id),
             Self::Resume(request) => Some(request.project_id()),
             Self::Compiler(request) => Some(request.project_id()),
             Self::Memory(request) => Some(request.project_id()),

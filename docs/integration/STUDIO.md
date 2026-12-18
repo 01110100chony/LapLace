@@ -25,9 +25,45 @@ Levantamento documental de 16/12/2026. Os links descrevem comportamentos de seus
 
 ## Viabilidade e próximos experimentos
 
+### Decisão ADE-01 · Editor local
+
+Em `8b6b06c`, Alterações Git permite revisar versões capturadas, mas abrir um arquivo limpo para editar ainda exige sair do LapLace. A extensão mínima adiciona `working.openFile` e `working.saveFile` ao grupo IPC existente. A alternativa de instalar um editor com servidor de linguagens ampliaria dependências, leitura e execução no checkout antes de provar o ciclo de edição.
+
+O identificador do catálogo resolve a worktree no serviço. O serviço confere a identidade Git e reaproveita as regras de caminhos da captura, incluindo exclusões, links e projetos aninhados. O editor trabalha sobre arquivos regulares UTF-8 existentes de até 12 KiB. O recibo combina identidade, versão do arquivo, bytes e revisão Git. Salvar é explícito, refaz a inspeção e usa substituição com arquivo temporário no mesmo diretório. A última comparação reduz a janela de corrida externa, pois o sistema de arquivos não oferece uma operação condicional pelo hash. A gravação não executa comandos do projeto nem entrega contexto a um agente.
+
+O incremento é aditivo e não migra SQLite. A reversão remove a superfície de edição e as duas operações. Arquivos já salvos permanecem na worktree para revisão via Git. Preferências locais de navegação podem ser apagadas sem afetar arquivos ou evidências.
+
+### Uso na bancada
+
+1. Cadastre o projeto pelo Workspace e abra **Studio**. Selecione uma worktree verificada na bancada ou abra **Branches e worktrees**. Crie uma branch no HEAD, escolha essa branch em **Criar worktree de uma branch existente**, indique o nome da nova pasta e selecione a pasta-pai.
+2. No explorador, navegue pelas pastas ou filtre pelo início do nome. Abra o arquivo, edite e use **Salvar** ou **Ctrl+S** dentro do editor. A comparação do rascunho usa a versão aberta como base.
+3. Se a revisão mudou ou o destino ficou indisponível, copie o rascunho se precisar conciliá-lo com a edição externa. **Reler do disco** solicita confirmação antes de substituir um rascunho. Arquivos com finais de linha mistos aparecem em modo de leitura.
+4. Entre em **Git e diff** para revisar o que o Git observou no disco e no índice. Use **Contexto Codex** para chegar ao fluxo existente de seleção e consentimento.
+5. Ao reabrir o aplicativo com o mesmo checkout selecionado, a bancada restaura suas abas de arquivos e relê o disco. O texto ainda em rascunho fica na memória da janela. Salve antes de fechar.
+
+Para trocar a branch de uma worktree existente, escolha **Trocar para branch existente**, informe a branch local e confirme. A troca exige o checkout limpo. Consulte **Git e diff** quando houver alterações. A criação de worktree usa uma branch livre e uma subpasta com nome simples, sem espaços.
+
+### Decisão ADE-02 · Criar branch local
+
+A bancada permite selecionar worktrees cadastradas, mas a criação de uma branch ainda exige trocar de ferramenta. A primeira operação de escrita Git cria uma ref local a partir do HEAD que o autor conferiu. O serviço resolve a pasta cadastrada, confirma a identidade, valida o nome com Git e recusa uma base diferente daquela exibida. A chamada usa o executor Git que desativa hooks e não solicita checkout, atualização remota nem execução de filtros. Git recusa nomes existentes e governa a escrita da ref.
+
+Criar também a worktree envolve destino escolhido, checkout, regras de filtros e recuperação de criação parcial. A criação de ref entrega uma operação que pode ser verificada isoladamente. O contrato IPC é aditivo e dispensa migração. Retirar a operação e o comando da bancada reverte a interface. As refs criadas continuam no repositório para revisão pelo autor.
+
+### Decisão ADE-03 · Troca de branch local
+
+A troca usa o mesmo identificador do catálogo e exige a branch e o HEAD observados na bancada. O serviço recusa mudanças rastreadas ou não rastreadas, operações Git em andamento, checkout com gitlinks, filtros e configurações incluídas. O Git recebe apenas uma branch local existente, com hooks desativados, sem recursão em submódulos, sem sobrescrever arquivos ignorados e com a proteção nativa contra branch em uso por outra worktree. A inspeção anterior não é um bloqueio contra editores externos. Git continua sendo responsável por proteger os caminhos na hora de aplicar o checkout.
+
+Consideramos executar `switch` sem inspeção e deixar o Git carregar alterações locais compatíveis. A troca supervisionada recusa esse transporte para manter a revisão associada à worktree e à branch observadas. A reversão remove o comando e a operação IPC. A branch selecionada permanece observável por Git e o usuário pode trocar de volta após rever o estado.
+
+### Decisão ADE-04 · Criar worktree vinculada
+
+A criação usa uma branch local já existente, um nome de subpasta e a pasta-pai escolhida no seletor nativo. O serviço confirma a identidade da origem e recusa destino existente, pai dentro de checkout cadastrado ou do catálogo, filtros, configurações incluídas e submódulos no commit de destino. O comando Git nativo protege branches em uso e recebe uma pasta nova. O serviço lê o resultado e confirma identidade comum, branch e HEAD antes de cadastrar.
+
+Uma criação concluída com falha no cadastro devolve o caminho para adoção pelo Workspace. Falha, cancelamento ou timeout não disparam nova tentativa nem remoção automática de uma pasta que possa conter trabalho. A alternativa de clonar duplicaria o repositório e perderia o vínculo comprovado. A reversão remove o comando e o IPC e mantém as worktrees e os registros legítimos para revisão.
+
 As opções abaixo são propostas, sem promessas de disponibilidade na RC. Todas exigem uma decisão específica antes de ampliar permissões ou persistência.
 
-- **Editor.** Avaliar [CodeMirror 6](https://codemirror.net/) carregado sob demanda sobre o comparador de texto. Começar por leitura de snapshots e diffs. Só oferecer gravação após validar identidade, digest anterior, codificação, BOM, CRLF e escrita recuperável. Prova eliminatória com dois escritores, substituição por link e falha de disco. Preservar a edição externa em todos os casos. Medir o custo de abertura antes de incluir mais linguagens.
+- **Editor avançado.** Medir latência e cobertura do editor UTF-8 antes de avaliar [CodeMirror 6](https://codemirror.net/), sintaxe e arquivos maiores. O teste ADE-01 cobre escritores sequenciais com observações sobrepostas, substituição por link e permissão de gravação. Exclusão mútua com processos externos e recuperação de uma queda durante a publicação exigem ensaios próprios.
 - **Terminal.** Uma sessão nativa requer [ConPTY](https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session) com canais próprios de entrada e saída, redimensionamento e encerramento da árvore de processos. [xterm.js](https://xtermjs.org/docs/guides/security/) pode renderizar o fluxo. Saída, sequências de controle e links precisam de tratamento como dados não confiáveis. O terminal interativo tem a autoridade do usuário e não demonstra confinamento. Ensaiar colagem multilinha, Unicode, saturação de saída e fechamento forçado. Não persistir teclas nem variáveis de ambiente.
 - **Codex e outros agentes.** Validar o [App Server](https://developers.openai.com/codex/app-server/) por stdio com schema da versão instalada, além do adaptador de consulta existente. O [protocolo de retomada e aprovação](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md) prevê eventos pendentes na reconexão. Guardar associação local entre thread, escopo, destino, revisão do manifesto e última operação confirmada. Reconciliar IDs antes de continuar. Após interrupção, exibir resultado desconhecido e pedir confirmação em vez de repetir comandos. Cada provedor precisa declarar capacidades comprovadas, incluindo cancelamento, citações observáveis e retomada. Inspecionar resposta a revogação, troca de conta e duplicação de eventos.
 - **Especificações vivas e Arena.** Derivar uma verificação da decisão humana só após aprovação explícita do critério, comando, ambiente e orçamento. Executar em worktrees de mesma base, fixar o teste antes da geração dos patches e validar seu digest fora delas. Um teste editado pelo próprio agente deixa o aceite inconclusivo. Usar como controles um comentário inócuo, uma mudança de unidade e um patch que altera o teste. Comparar saídas, custos e resultados registrados. Reaproveitar falhas por caminho, versão da regra e base, exibindo a tentativa que originou o aviso e permitindo marcar uma causa superada. Medir reincidência e alertas falsos contra busca lexical antes de ativar recomendações.
