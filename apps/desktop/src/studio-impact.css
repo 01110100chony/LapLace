@@ -1,0 +1,48 @@
+.impact-studio {
+  overflow-wrap: anywhere;
+}
+.impact-studio form,
+.impact-readings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: end;
+}
+.impact-studio form {
+  margin-block-start: var(--space-4);
+}
+.impact-studio form > :not(button),
+.impact-readings > div {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+.impact-studio form button {
+  min-height: 40px;
+}
+.impact-paths {
+  padding: 0;
+  list-style: none;
+}
+.impact-paths li {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--rule);
+}
+.impact-paths li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  color: var(--accent);
+  font-size: var(--type-ui);
+}
+.impact-paths li > div strong {
+  color: var(--red);
+}
+.impact-paths small {
+  color: var(--sub);
+}
+.impact-studio summary {
+  cursor: pointer;
+  padding-block: var(--space-2);
+}

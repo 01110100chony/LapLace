@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          # The v10 migration fixture builds the real historical sidecar.
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version-file: .node-version
@@ -47,19 +49,41 @@ jobs:
       - run: pnpm build:web
       - name: Prepare native resources
         run: pnpm --filter @laplace/desktop prepare:sidecar
+      - name: Compare installed gateway protocol and static package
+        run: node scripts/pilot-codex.mjs
+        env:
+          TAURI_ENV_TARGET_TRIPLE: x86_64-pc-windows-msvc
       - name: Check Rust formatting and compilation
         run: |
           cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml --all -- --check
           cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml --locked --target x86_64-pc-windows-msvc --features custom-protocol
+      - name: Test native bridge and jobs
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked --workspace --target x86_64-pc-windows-msvc
+      - name: Test native process helper
+        run: cargo test --manifest-path apps/desktop/src-tauri/codex-job/Cargo.toml --locked --target x86_64-pc-windows-msvc
       - name: Build Tauri NSIS installer
         working-directory: apps/desktop
         run: node node_modules/@tauri-apps/cli/tauri.js build --ci --no-sign --target x86_64-pc-windows-msvc -- --locked
-      - name: Smoke test the installed sidecar
+      - name: Verify installed sidecar, decision review and Studio
+        id: smoke
+        timeout-minutes: 5
         run: |
           $bundle = 'apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis'
           $installer = @(Get-ChildItem -LiteralPath $bundle -Filter '*-setup.exe' -File)
           if ($installer.Count -ne 1) { throw 'Expected one NSIS installer.' }
           ./scripts/smoke-windows.ps1 -Installer $installer[0].FullName
+      - uses: actions/upload-artifact@v7
+        if: failure() && steps.smoke.outcome == 'failure'
+        with:
+          name: laplace-diagnostic-only-not-approved
+          path: apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+          retention-days: 2
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: laplace-window-evidence
+          path: window-evidence/*.png
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v7
         with:
           name: laplace-windows-x64-nsis
