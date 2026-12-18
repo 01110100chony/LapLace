@@ -2,6 +2,8 @@
 
 ## Execução
 
+**EV-STUDIO-06 · empacotamento de 17/12/2026.** Em `8f4461b`, o build web passou, mas a coleta de licenças falhou localmente com `ERR_PACKAGE_PATH_NOT_EXPORTED` em `@codemirror/autocomplete/package.json`. A publicação do instalador depende da nova revisão com os avisos completos.
+
 **EV-STUDIO-05 · 17/12/2026 · ADE-01–04 e F1-M05/M06.** A revisão `1898086` reuniu o Studio de `sheepshead` e a interface de `7d328f0`. Este incremento liga o catálogo, as mudanças locais, o impacto e a fonte da decisão ao editor. O [roteiro do Studio](../integration/STUDIO.md) distingue memória da janela, arquivos em disco e evidência histórica. A [execução anterior](https://github.com/01110100chony/LapLace/actions/runs/49895939237) validou as telas F4 e F5 em WebView2. Para este diff, conferir o job Windows na revisão correspondente do [PR 5](https://github.com/01110100chony/LapLace/pull/5), incluindo a abertura de api.ts e a comparação da captura no editor instalado. Continuam em aberto a resposta autenticada com citação e o piloto humano.
 
 **EV-UI-05 · 16/12/2026.** Na [CI de d74fbea](https://github.com/01110100chony/LapLace/actions/runs/49893382853), os 133 testes JS/TS, 12 Rust, NSIS e o serviço instalado passaram. A captura WebView2 da Arena confirmou o layout. A automação interrompeu a navegação ao exigir InvokePattern de um botão com `aria-pressed`. A navegação agora identifica a página atual com `aria-current` e a sonda consulta os padrões disponíveis antes de acionar um botão. Validar a nova execução no PR 5. O artefato de diagnóstico de d74fbea não é candidato para uso.
@@ -111,6 +113,8 @@
 | DEC    | Sem alteração arquitetural proposta | Se surgir incompatibilidade, registrar novo `DEC-nn` com data, tarefa, seção/decisão afetada, evidência, opções, recomendação, responsável e estado proposto/aprovado/rejeitado. Vincular somente as tarefas afetadas. Alteração normativa exige decisão explícita. |
 
 ## Registro de entregas
+
+**EV-STUDIO-06 · diff sobre `8f4461b`.** Em Node 24.22.3, a coleta usa `findPackageJSON` a partir do manifesto do dependente e `realpath` para seguir o layout do pnpm. Falta de manifesto ou licença continua fatal. Passaram ESLint, Prettier e `pnpm --filter @laplace/desktop prepare:sidecar` no Windows GNU. O arquivo gerado contém 15 entradas de CodeMirror e 10 de Lezer. A CI MSVC valida o instalador separadamente.
 
 **EV-STUDIO-05 · diff sobre `1898086`.** Windows x64, Node 24.22.3 e pnpm 11.19.0. Em `apps/desktop/src`, 48 dos 71 arquivos TS, TSX e CSS da base cabiam em 12 KiB e 71 em 88 KiB. A medição avalia tamanho, sem dispensar a política de leitura. `pnpm --filter @laplace/desktop test` passou em 33/33. O IPC real leu e salvou 88 KiB de aspas e barras com escape JSON, rejeitou um byte excedente e recusou excesso após restaurar BOM e CRLF. O limite de diff continua em 12 KiB. O serviço mantém os bloqueios de revisão, vínculo e checkout sujo.
 

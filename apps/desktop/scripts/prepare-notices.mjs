@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { readdir, readFile, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { readdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { findPackageJSON } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 
@@ -86,10 +86,13 @@ export async function prepareNotices(target, output) {
     if (visited.has(path)) continue;
     visited.add(path);
     const pkg = JSON.parse(await readFile(path, "utf8"));
-    const require = createRequire(path);
     for (const name of Object.keys(pkg.dependencies ?? {})) {
       if (name.startsWith("@laplace/")) continue; // Código deste workspace.
-      jsPackages.push(require.resolve(`${name}/package.json`));
+      // A package can keep its manifest private via "exports". Resolve from
+      // the actual pnpm package directory so transitive versions stay distinct.
+      const dependency = findPackageJSON(name, path);
+      if (!dependency) throw new Error(`Manifesto ausente para ${name}.`);
+      jsPackages.push(await realpath(dependency));
     }
     if (pkg.private) continue;
     const texts = await noticesIn(dirname(path));
