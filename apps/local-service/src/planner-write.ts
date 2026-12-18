@@ -32,6 +32,7 @@ export function replaceObservedFile(
   next: Buffer | null,
   mode?: number,
   expectedFileStamp?: string,
+  maxBytes = workingMaxTextBytes,
 ) {
   const target = resolveContainmentPath(root, path, conflict);
   const existing = lstatSync(target, { bigint: true, throwIfNoEntry: false });
@@ -39,7 +40,7 @@ export function replaceObservedFile(
     existing &&
     (!existing.isFile() ||
       existing.nlink !== 1n ||
-      existing.size > workingMaxTextBytes ||
+      existing.size > maxBytes ||
       (expectedFileStamp !== undefined &&
         fileStamp(existing) !== expectedFileStamp))
   ) {

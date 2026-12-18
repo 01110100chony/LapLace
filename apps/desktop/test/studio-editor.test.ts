@@ -1,3 +1,4 @@
+import { studioMaxTextBytes } from "@laplace/contracts";
 import assert from "node:assert/strict";
 import {
   chmod,
@@ -223,7 +224,7 @@ test(
       /working_changed/,
     );
     await assert.rejects(
-      save(a.id, saved.revision, "\n".repeat(7000)),
+      save(a.id, saved.revision, "\n".repeat(studioMaxTextBytes / 2)),
       /context_limit/,
     );
     assert.equal(await readFile(file, "utf8"), "\uFEFFtexto novo\r\n");
@@ -302,5 +303,44 @@ test(
     assert.equal(mixed.editable, false);
     await rename(other, other + "-movida");
     await assert.rejects(open(b.id), /project_unavailable/);
+  },
+);
+
+test(
+  "Studio preserva a margem do IPC e recusa arquivos grandes sem truncar",
+  { timeout: 90000 },
+  async (t) => {
+    const env = await fixture(t);
+    const root = await env.repository("Limites Studio");
+    const path = "editor.ts";
+    const file = join(root, path);
+    const original = '"'.repeat(studioMaxTextBytes);
+    await writeFile(file, original);
+    git(root, "add", path);
+    git(root, "commit", "-qm", "Base");
+    const ipc = env.start();
+    const { id: projectId } = await ipc.request("workspace.addLocal", {
+      path: root,
+    });
+    const before = await readGitInvariantSnapshot(root);
+    const open = () => ipc.request("working.openFile", { projectId, path });
+    const initial = await open();
+    assert.equal(initial.text, original);
+    const text = "\\".repeat(studioMaxTextBytes);
+    const saved = await ipc.request("working.saveFile", {
+      projectId,
+      path,
+      revision: initial.revision,
+      text,
+    });
+    assert.equal(saved.text, text);
+    assert.equal((await open()).text, text);
+    assert.equal(await readFile(file, "utf8"), text);
+    const after = await readGitInvariantSnapshot(root);
+    assert.deepEqual(after.refs, before.refs);
+    assert.equal(after.headFile, before.headFile);
+    await writeFile(file, text + "x");
+    await assert.rejects(open(), /context_limit/);
+    assert.equal(await readFile(file, "utf8"), text + "x");
   },
 );

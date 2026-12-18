@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 const strokes = {
+  code: <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />,
+  save: <path d="M4 3h12l5 5v12H3V3h1Zm3 0v6h9V3M7 20v-7h10v7" />,
   spark: (
     <path d="M10 4c.8 5.1 2.7 7 8 8-5.3.9-7.2 2.8-8 8-.9-5.2-2.8-7.1-8-8 5.2-1 7.1-2.9 8-8Zm8-2v6m-3-3h6m-2 11v5m-2.5-2.5h5" />
   ),

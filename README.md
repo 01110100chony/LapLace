@@ -8,7 +8,7 @@
 2. Em **Retomada**, registre uma decisão humana e escolha a captura como prova. A promoção canônica é explícita. Edite o arquivo e use **Atualizar Git** ou reabra o aplicativo.
 3. Confira a comparação com o original. Registrar conflito prepara uma revisão local para confirmação. Manter ou corrigir captura a nova versão antes da aprovação. A promoção precisa ser escolhida de novo.
 4. Em **Contexto**, confira o destino, a versão, as omissões e o orçamento antes de autorizar uma entrega. Cada leitura revalida o escopo. A troca de projeto revoga concessões de contexto.
-5. Em **Studio**, selecione outra worktree cadastrada e analise os caminhos em comum. O painel só faz leituras sob demanda.
+5. Em **Studio**, abra um arquivo com **Ctrl+P**. Confira **Fonte da decisão** quando houver evidência vinculada. Compare o rascunho, salve com **Ctrl+S** e revise a alteração no Git. Em **Impacto**, compare a worktree atual com outra pasta cadastrada ou um plano. No botão da branch, crie uma referência, troque de branch local ou abra uma nova worktree.
 
 Dados locais em `%LOCALAPPDATA%\br.laplace.desktop`. Antes de experimentar, feche o LapLace e os gateways e preserve a pasta inteira. Evite material privado em pacotes. Workspace Dev não comprova isolamento e o modo estrito permanece bloqueado. Consulte [evidências, privacidade, recuperação e limites](docs/integration/BETA.md), [Studio](docs/integration/STUDIO.md) e [estado técnico](docs/planning/STATUS.md).
 

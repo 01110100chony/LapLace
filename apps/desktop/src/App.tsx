@@ -15,6 +15,7 @@ import type {
   ProjectRecord,
   ResumeSummary,
 } from "@laplace/contracts";
+import { StudioCloseGuard } from "./StudioCloseGuard";
 import { CloneDialog } from "./CloneDialog";
 import { AppTitleBar } from "./AppTitleBar";
 import {
@@ -82,6 +83,8 @@ export function App() {
   >({});
   const [selection, setSelection] = useState<Selection | null>(null);
   const [recentId, setRecentId] = useState<string>();
+  const [recentIdentity, setRecentIdentity] =
+    useState<ProjectIdentityResult | null>(null);
   const [recentResume, setRecentResume] = useState<ResumeSummary | null>(null);
   const [service, setService] = useState<ServiceStatus>({ state: "loading" });
   const [theme, setTheme] = useState(initialTheme);
@@ -151,6 +154,7 @@ export function App() {
     (project: ProjectRecord) => {
       setRecentId(project.id);
       setRecentResume(null);
+      setRecentIdentity(null);
       setSelection({
         id: project.id,
         status: { state: "loading" },
@@ -167,6 +171,7 @@ export function App() {
           }));
         },
         (identity) => {
+          setRecentIdentity(identity);
           setSelection((prev) =>
             prev && prev.id === project.id ? { ...prev, identity } : prev,
           );
@@ -354,6 +359,13 @@ export function App() {
       icon: "folder",
       action: () => openProject(project),
     })),
+    ...projects.map((project): Command => ({
+      id: "studio/" + project.id,
+      label: "Abrir " + project.name + " no Studio",
+      scope: "Projeto",
+      icon: "code",
+      action: () => openProject(project, "studio"),
+    })),
     ...(active
       ? projectDestinations.map(({ id, label, icon }): Command => ({
           id: "section/" + id,
@@ -430,6 +442,7 @@ export function App() {
       data-shell={shellMode}
       data-graph-route={graphRoute}
     >
+      <StudioCloseGuard />
       <a className="skip-link" href="#content">
         Ir para o conteúdo
       </a>
@@ -556,6 +569,7 @@ export function App() {
               summaries={summaries}
               recent={recent}
               recentResume={recentResume}
+              recentIdentity={recentIdentity}
               service={service}
               theme={theme}
               paused={paused}

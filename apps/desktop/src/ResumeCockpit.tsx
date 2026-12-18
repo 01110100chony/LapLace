@@ -128,6 +128,7 @@ export function ResumeCockpit({
   onResumeUpdated,
   onViewChanges,
   onViewGraph,
+  onEditSource,
 }: {
   project: ProjectRecord;
   fallbackSummary: GitObservation | undefined;
@@ -141,6 +142,7 @@ export function ResumeCockpit({
   onResumeUpdated: () => void;
   onViewChanges: () => void;
   onViewGraph?: () => void;
+  onEditSource?: (path: string) => void;
 }) {
   const [actionLatest] = useState(() => createLatestRequest());
   const [sourcesLatest] = useState(() => createLatestRequest());
@@ -898,6 +900,20 @@ export function ResumeCockpit({
                     </button>
                   )}
                 </div>
+                {onEditSource &&
+                  activeDecision.evidence.state === "verified" &&
+                  activeDecision.evidence.ref.projectId ===
+                    resume?.scope.projectId && (
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() =>
+                        onEditSource(activeDecision.evidence.ref!.path)
+                      }
+                    >
+                      <VisualIcon name="code" /> Abrir arquivo atual no Studio
+                    </button>
+                  )}
                 {onViewGraph && (
                   <button
                     type="button"

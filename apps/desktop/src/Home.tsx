@@ -1,11 +1,13 @@
 import type {
   GitObservation,
+  ProjectIdentityResult,
   GitSummary,
   ProjectRecord,
   ResumeSummary,
 } from "@laplace/contracts";
-import type { RefObject } from "react";
+import { useState, type RefObject } from "react";
 import { formatObservation } from "./EvidenceProof";
+import { projectGraph } from "./graph/projectGraph";
 import { GraphTeaser } from "./graph/GraphTeaser";
 import { SpectralField } from "./SpectralField";
 import { VisualIcon } from "./VisualIcon";
@@ -52,6 +54,7 @@ export function Home({
   summaries,
   recent,
   recentResume,
+  recentIdentity,
   service,
   theme,
   paused,
@@ -66,6 +69,7 @@ export function Home({
   summaries: Readonly<Record<string, GitObservation | undefined>>;
   recent: ProjectRecord | undefined;
   recentResume: ResumeSummary | null;
+  recentIdentity: ProjectIdentityResult | null;
   service: ServiceStatus;
   theme: Theme;
   paused: boolean;
@@ -82,6 +86,14 @@ export function Home({
   const last = recent
     ? (matchingResume?.observation.observation ?? summaries[recent.id])
     : undefined;
+  const [filter, setFilter] = useState("");
+  const query = filter.trim().toLocaleLowerCase("pt-BR");
+  const visible = projects.filter((project) =>
+    [project.name, project.root, summaries[project.id]?.branch].some((value) =>
+      value?.toLocaleLowerCase("pt-BR").includes(query),
+    ),
+  );
+  const graph = recent && projectGraph(recent, recentIdentity, matchingResume);
   const decision = matchingResume?.memory.decision;
   const readings = projects
     .flatMap((project) => {
@@ -106,6 +118,10 @@ export function Home({
             <VisualIcon name="workspace" />
           </span>
           <h1>Área de trabalho</h1>
+          <p className="studio-intro">
+            Retome o projeto com as decisões, o código e as mudanças do Git no
+            mesmo lugar.
+          </p>
           <div className="studio-actions">
             <button
               type="button"
@@ -143,7 +159,7 @@ export function Home({
           >
             <header className="surface-heading">
               <VisualIcon name="overview" />
-              <h2 id="workspace-resume-title">Retomar checkout</h2>
+              <h2 id="workspace-resume-title">Continue de onde parou</h2>
             </header>
             {recent ? (
               <>
@@ -197,6 +213,13 @@ export function Home({
                   <button
                     type="button"
                     className="button"
+                    onClick={() => open(recent, "studio")}
+                  >
+                    <VisualIcon name="code" /> Abrir no Studio
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
                     onClick={() => open(recent, "context")}
                   >
                     <VisualIcon name="file" /> Fontes
@@ -228,15 +251,38 @@ export function Home({
           <section className="studio-register" aria-labelledby="local-projects">
             <header className="surface-heading">
               <VisualIcon name="folder" />
-              <h2 id="local-projects">Catálogo de projetos</h2>
+              <h2 id="local-projects">Projetos locais</h2>
               <span className="badge">{projects.length}</span>
             </header>
-            {projects.length ? (
+            {projects.length > 0 && (
+              <label className="catalog-search">
+                <VisualIcon name="search" />
+                <input
+                  type="search"
+                  aria-label="Filtrar projetos, branches e pastas"
+                  placeholder="Buscar projeto, branch ou pasta…"
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                />
+              </label>
+            )}
+            {projects.length > 0 && !visible.length ? (
+              <p role="status" className="work-muted">
+                Nenhum projeto encontrado.{" "}
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => setFilter("")}
+                >
+                  Limpar busca
+                </button>
+              </p>
+            ) : projects.length ? (
               <ul>
-                {projects.map((project) => {
+                {visible.map((project) => {
                   const observation = summaries[project.id];
                   return (
-                    <li key={project.id}>
+                    <li className="catalog-entry" key={project.id}>
                       <button
                         className="studio-project-row"
                         type="button"
@@ -262,6 +308,15 @@ export function Home({
                           )}
                         </small>
                         <VisualIcon name="forward" />
+                      </button>
+                      <button
+                        className="catalog-studio"
+                        type="button"
+                        aria-label={"Abrir " + project.name + " no Studio"}
+                        title="Abrir no Studio"
+                        onClick={() => open(project, "studio")}
+                      >
+                        <VisualIcon name="code" /> <span>Studio</span>
                       </button>
                     </li>
                   );
@@ -318,7 +373,11 @@ export function Home({
               </p>
             )}
           </section>
-          <GraphTeaser onOpen={() => openLab("graph")} preview />
+          {recent && graph ? (
+            <GraphTeaser data={graph} onOpen={() => open(recent, "graph")} />
+          ) : (
+            <GraphTeaser onOpen={() => openLab("graph")} preview />
+          )}
         </aside>
       </div>
     </div>

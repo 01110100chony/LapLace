@@ -2,7 +2,7 @@ import type { IconName } from "./VisualIcon";
 
 export const projectDestinations = [
   { id: "overview", label: "Retomada", icon: "overview" },
-  { id: "studio", label: "Studio", icon: "workspace" },
+  { id: "studio", label: "Studio", icon: "code" },
   { id: "context", label: "Contexto", icon: "layers" },
   { id: "memory", label: "Memória", icon: "archive" },
   { id: "graph", label: "KGraph", icon: "graph" },

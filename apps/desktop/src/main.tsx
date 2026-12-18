@@ -10,5 +10,6 @@ import "./shell.css";
 import "./graph/graph.css";
 import "./studio.css";
 import "./workbench.css";
+import "./product.css";
 
 createRoot(document.getElementById("root")!).render(<App />);

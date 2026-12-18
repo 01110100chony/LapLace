@@ -20,6 +20,7 @@ import { ProjectTaskDigest } from "./ProjectTaskDigest";
 import { ResumeCockpit } from "./ResumeCockpit";
 import { TaskView, type TaskProposal } from "./TaskView";
 import { SpectralField } from "./SpectralField";
+import { sameScope } from "./studioImpact";
 import { StudioView } from "./StudioView";
 import { StudioEditor } from "./StudioEditor";
 import { VisualIcon } from "./VisualIcon";
@@ -228,16 +229,28 @@ export function ProjectView({
               </details>
             </div>
           </div>
-          {(overview || status.state !== "ready") && (
-            <button
-              type="button"
-              className="button checkout-refresh"
-              disabled={loading}
-              onClick={refresh}
-            >
-              <VisualIcon name="refresh" /> Atualizar Git
-            </button>
-          )}
+          <div className="checkout-tools">
+            {section !== "studio" && status.state === "ready" && (
+              <button
+                type="button"
+                className={overview ? "button primary" : "button"}
+                onClick={() => onSection("studio")}
+              >
+                <VisualIcon name="code" />
+                Abrir no Studio
+              </button>
+            )}
+            {(overview || status.state !== "ready") && (
+              <button
+                type="button"
+                className="button checkout-refresh"
+                disabled={loading}
+                onClick={refresh}
+              >
+                <VisualIcon name="refresh" /> Atualizar Git
+              </button>
+            )}
+          </div>
         </div>
         {overview && observation && (
           <ChangeSummary changes={observation.changes} />
@@ -299,14 +312,21 @@ export function ProjectView({
               onWorktreeCreated={onWorktreeCreated}
               showGit={() => onSection("working")}
               showContext={() => onSection("context")}
-            />
-            <StudioView
-              key={resume?.computedAt}
-              identity={identity}
+              initialPath={sectionFocus}
               resume={resume}
-              working={workingClient}
-              planner={plannerClient}
-              navigate={onSection}
+              decisions={decisionClient}
+              showDecision={() => onSection("overview")}
+              impact={(openFile) => (
+                <StudioView
+                  key={resume?.computedAt}
+                  identity={identity}
+                  resume={resume}
+                  working={workingClient}
+                  planner={plannerClient}
+                  navigate={onSection}
+                  openFile={openFile}
+                />
+              )}
             />
           </div>
         ) : (
@@ -326,6 +346,7 @@ export function ProjectView({
           projectId={project.id}
           client={workingClient}
           cockpitObservation={observation}
+          edit={(path) => onSection("studio", path)}
         />
       ) : section === "memory" ? (
         <MemoryWorkspaceView
@@ -379,6 +400,14 @@ export function ProjectView({
             contextClient={contextClient}
             decisionClient={decisionClient}
             onResumeUpdated={onResumeUpdated}
+            onEditSource={
+              identity?.verification === "verified" &&
+              !identity.requiresConfirmation &&
+              resume &&
+              sameScope(resume.scope, identity.scope)
+                ? (path) => onSection("studio", path)
+                : undefined
+            }
             onViewChanges={() => onSection("working")}
             onViewGraph={
               graph?.nodes.some((node) => node.kind === "decision")

@@ -26,7 +26,13 @@ function changeText(change: WorkingChange) {
     : `${change.status} ${change.path}`;
 }
 
-function Paths({ rows }: { rows: ReturnType<typeof assessImpact>["review"] }) {
+function Paths({
+  rows,
+  openFile,
+}: {
+  openFile: (path: string) => void;
+  rows: ReturnType<typeof assessImpact>["review"];
+}) {
   return (
     <ul className="impact-paths">
       {rows.map((row) => (
@@ -35,6 +41,17 @@ function Paths({ rows }: { rows: ReturnType<typeof assessImpact>["review"] }) {
             <code>{row.path}</code>
           </strong>
           <div>
+            {row.current &&
+              !row.current.submodule &&
+              !row.current.status.endsWith("D") && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => openFile(row.current!.path)}
+                >
+                  Abrir no editor
+                </button>
+              )}
             {row.conflict && <strong>Conflito no índice Git</strong>}
             {row.overlap && <span>Alterado nas duas worktrees</span>}
             {row.planned && (
@@ -83,7 +100,9 @@ export function StudioView({
   working,
   planner,
   navigate,
+  openFile,
 }: {
+  openFile: (path: string) => void;
   identity: ProjectIdentityResult;
   resume: ResumeSummary | null;
   working: Client["working"];
@@ -270,12 +289,14 @@ export function StudioView({
               A coincidência de nomes sugere revisão. Não prevê o resultado do
               merge. Arquivos ignorados e caminhos excluídos podem faltar.
             </p>
-            {impact.review.length > 0 && <Paths rows={impact.review} />}
+            {impact.review.length > 0 && (
+              <Paths openFile={openFile} rows={impact.review} />
+            )}
           </div>
           {impact.other.length > 0 && (
             <details>
               <summary>Outros caminhos · {impact.other.length}</summary>
-              <Paths rows={impact.other} />
+              <Paths openFile={openFile} rows={impact.other} />
             </details>
           )}
         </div>

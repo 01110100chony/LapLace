@@ -1,4 +1,4 @@
-import { workingMaxTextBytes, type WorkingDocument } from "@laplace/contracts";
+import { studioMaxTextBytes, type WorkingDocument } from "@laplace/contracts";
 import { fileStamp, isText } from "./context-files.ts";
 import {
   captureEnvironment,
@@ -21,10 +21,10 @@ export async function studioDocument(
 ): Promise<WorkingDocument> {
   const { signal } = captureEnvironment(options);
   const repo = await checkout(project, signal);
-  const paths = pathsFor(repo, options, workingMaxTextBytes, signal);
+  const paths = pathsFor(repo, options, studioMaxTextBytes, signal);
   async function read(file: string) {
     const location = await paths.inspect(file, "file");
-    if (location.info.size > workingMaxTextBytes)
+    if (location.info.size > studioMaxTextBytes)
       throw new GitError("context_limit");
     const bytes = await paths.read(file, location);
     if (!isText(bytes)) throw new GitError("working_unavailable");
@@ -69,7 +69,7 @@ export async function studioDocument(
       throw new GitError("working_changed");
     const body = Buffer.from(edit.text.replaceAll("\n", current.eol));
     const bytes = current.hasBom ? Buffer.concat([bom, body]) : body;
-    if (bytes.length > workingMaxTextBytes) throw new GitError("context_limit");
+    if (bytes.length > studioMaxTextBytes) throw new GitError("context_limit");
     if (!isText(bytes)) throw new GitError("working_unavailable");
     if (current.digest === sha256(bytes)) return current.document;
     if (!(current.location.info.mode & 0o222n))
@@ -83,6 +83,7 @@ export async function studioDocument(
       bytes,
       undefined,
       fileStamp(current.location.info),
+      studioMaxTextBytes,
     );
     const updated = await read(path);
     if (updated.digest !== sha256(bytes)) throw new GitError("working_changed");

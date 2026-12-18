@@ -236,11 +236,13 @@ function WorkingDiff({
 }
 
 export function WorkingTreeView({
+  edit,
   projectId,
   cockpitObservation,
   client,
 }: {
   projectId: string;
+  edit: (path: string) => void;
   cockpitObservation?: GitObservation | null;
   client: Client;
 }) {
@@ -442,25 +444,37 @@ export function WorkingTreeView({
                   </p>
                 )}
                 {visible.map(({ change, kinds }) => (
-                  <label className="git-file" key={change.path}>
-                    <input
-                      type="checkbox"
-                      checked={selection.includes(change.path)}
-                      disabled={
-                        selection.length >= workingSelectionLimit &&
-                        !selection.includes(change.path)
-                      }
-                      onChange={({ target }) =>
-                        setSelection((current) =>
-                          target.checked
-                            ? [...current, change.path]
-                            : current.filter((item) => item !== change.path),
-                        )
-                      }
-                    />
-                    <code>{change.path}</code>
-                    <FileKinds kinds={kinds} />
-                  </label>
+                  <div className="git-file-row" key={change.path}>
+                    <label className="git-file">
+                      <input
+                        type="checkbox"
+                        checked={selection.includes(change.path)}
+                        disabled={
+                          selection.length >= workingSelectionLimit &&
+                          !selection.includes(change.path)
+                        }
+                        onChange={({ target }) =>
+                          setSelection((current) =>
+                            target.checked
+                              ? [...current, change.path]
+                              : current.filter((item) => item !== change.path),
+                          )
+                        }
+                      />
+                      <code>{change.path}</code>
+                      <FileKinds kinds={kinds} />
+                    </label>
+                    {!change.submodule && !change.status.endsWith("D") && (
+                      <button
+                        type="button"
+                        className="text-button"
+                        aria-label={"Editar " + change.path + " no Studio"}
+                        onClick={() => edit(change.path)}
+                      >
+                        Editar
+                      </button>
+                    )}
+                  </div>
                 ))}
               </fieldset>
               {listing?.limited && (

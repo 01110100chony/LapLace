@@ -9,6 +9,8 @@ import { isProject, isProjectId, isRecord, type Project } from "./index.ts";
 export const workingListLimit = 80;
 export const workingSelectionLimit = 16;
 export const workingMaxTextBytes = 12 * 1024;
+// One document per message. Leave room for JSON escaping and IPC metadata.
+export const studioMaxTextBytes = 88 * 1024;
 
 export type WorkingChange = {
   path: string;
@@ -137,8 +139,8 @@ function isLocalBranchName(value: unknown): value is string {
 function isDocumentText(value: unknown): value is string {
   return (
     typeof value === "string" &&
-    value.length <= workingMaxTextBytes &&
-    utf8.encode(value).length <= workingMaxTextBytes &&
+    value.length <= studioMaxTextBytes &&
+    utf8.encode(value).length <= studioMaxTextBytes &&
     !/[\r\0\p{Cs}]/u.test(value)
   );
 }
