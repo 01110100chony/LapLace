@@ -2,6 +2,8 @@
 
 ## Execução
 
+**EV-STUDIO-07 · 17/12/2026.** Na [execução de c45d34e](https://github.com/01110100chony/LapLace/actions/runs/50193551124), o Windows gerou o NSIS, instalou o serviço e abriu api.ts no editor. O WebView2 mostrou a unidade em reais e a decisão em centavos. A automação encontrou o botão expansível da fonte, mas não o ativou. A sonda agora suporta ExpandCollapse e ativação por teclado apenas com janela e controle em foco no runner descartável. Conferir a nova execução do PR 5. O binário de diagnóstico da execução anterior está excluído da entrega.
+
 **EV-STUDIO-06 · empacotamento de 17/12/2026.** Em `8f4461b`, o build web passou, mas a coleta de licenças falhou localmente com `ERR_PACKAGE_PATH_NOT_EXPORTED` em `@codemirror/autocomplete/package.json`. A publicação do instalador depende da nova revisão com os avisos completos.
 
 **EV-STUDIO-05 · 17/12/2026 · ADE-01–04 e F1-M05/M06.** A revisão `1898086` reuniu o Studio de `sheepshead` e a interface de `7d328f0`. Este incremento liga o catálogo, as mudanças locais, o impacto e a fonte da decisão ao editor. O [roteiro do Studio](../integration/STUDIO.md) distingue memória da janela, arquivos em disco e evidência histórica. A [execução anterior](https://github.com/01110100chony/LapLace/actions/runs/49895939237) validou as telas F4 e F5 em WebView2. Para este diff, conferir o job Windows na revisão correspondente do [PR 5](https://github.com/01110100chony/LapLace/pull/5), incluindo a abertura de api.ts e a comparação da captura no editor instalado. Continuam em aberto a resposta autenticada com citação e o piloto humano.
@@ -113,6 +115,8 @@
 | DEC    | Sem alteração arquitetural proposta | Se surgir incompatibilidade, registrar novo `DEC-nn` com data, tarefa, seção/decisão afetada, evidência, opções, recomendação, responsável e estado proposto/aprovado/rejeitado. Vincular somente as tarefas afetadas. Alteração normativa exige decisão explícita. |
 
 ## Registro de entregas
+
+**EV-STUDIO-07 · diff sobre `c45d34e`.** A CI anterior passou nos 138 testes JS/TS, 8 + 4 Rust MSVC, gateway, compilação e preparação do instalador. A janela falhou após a captura do editor. No GNU local, passaram oito testes da ponte em release com protocolo personalizado. Em cópia descartável de `apps/desktop/src`, o serviço empacotado abriu os 76 arquivos TS, TSX e CSS com texto conferido e edição disponível. Na rodada local de leitura sequencial, mediana de 277 ms e p95 de 435 ms. Git inalterado. Em Chromium com o build de produção e ponte simulada, abrir, editar, cancelar o fechamento, salvar e restaurar a aba do TSX de 74.759 bytes funcionou. A primeira asserção com quebras de linha artificiais divergiu por indentação automática. Repetição com comentário simples e comparação integral do texto gravado passou. Conferidas larguras de 440 a 1920 px. A aba ativa do Studio passou a usar `aria-current`, seguindo a navegação do restante do aplicativo.
 
 **EV-STUDIO-06 · diff sobre `8f4461b`.** Em Node 24.22.3, a coleta usa `findPackageJSON` a partir do manifesto do dependente e `realpath` para seguir o layout do pnpm. Falta de manifesto ou licença continua fatal. Passaram ESLint, Prettier e `pnpm --filter @laplace/desktop prepare:sidecar` no Windows GNU. O arquivo gerado contém 15 entradas de CodeMirror e 10 de Lezer. A CI MSVC valida o instalador separadamente.
 

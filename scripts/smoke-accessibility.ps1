@@ -9,6 +9,7 @@ using System.Runtime.InteropServices;
 public static class LaplaceWindow {
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr target,IntPtr dc,uint options);
     [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr target,int x,int y,int w,int h,bool repaint);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 }
 "@
 function Read-LaplaceControls {
@@ -32,8 +33,21 @@ function Invoke-LaplaceButton([string]$Label) {
     } elseif ($button.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$action)) {
         # WebView2 can expose aria-pressed buttons as toggles.
         $action.Toggle()
+    } elseif ($button.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$action)) {
+        # A disclosure with aria-expanded may only expose ExpandCollapse.
+        if ($action.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded) {
+            $action.Collapse()
+        } else {
+            $action.Expand()
+        }
     } else {
-        throw "Button has no activation pattern: $Label"
+        # Only the disposable runner's focused Laplace control may receive Enter.
+        Add-Type -AssemblyName System.Windows.Forms
+        $button.SetFocus()
+        if ([LaplaceWindow]::GetForegroundWindow() -ne $handle -or !$button.Current.HasKeyboardFocus) {
+            throw "Cannot confirm keyboard focus for $Label"
+        }
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
     }
 }
 function Test-LaplaceForm([string]$Name) {

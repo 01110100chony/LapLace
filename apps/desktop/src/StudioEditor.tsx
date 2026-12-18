@@ -642,22 +642,22 @@ export function StudioEditor({
         >
           <VisualIcon name="search" /> Abrir <kbd>Ctrl P</kbd>
         </button>
-        <div className="studio-switch">
+        <nav className="studio-switch" aria-label="Vistas do Studio">
           <button
             type="button"
-            aria-pressed={mode === "edit"}
+            aria-current={mode === "edit" ? "page" : undefined}
             onClick={() => setMode("edit")}
           >
             <VisualIcon name="code" /> Editor
           </button>
           <button
             type="button"
-            aria-pressed={mode === "impact"}
+            aria-current={mode === "impact" ? "page" : undefined}
             onClick={() => setMode("impact")}
           >
             <VisualIcon name="activity" /> Impacto
           </button>
-        </div>
+        </nav>
         <button className="button" type="button" onClick={showGit}>
           <VisualIcon name="compare" /> Git e diff
         </button>

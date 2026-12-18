@@ -153,7 +153,8 @@
   min-height: 28px;
   font-weight: 550;
 }
-.studio-editor button[aria-pressed="true"] {
+.studio-editor button[aria-pressed="true"],
+.studio-switch button[aria-current="page"] {
   background: var(--raised);
   color: var(--accent);
 }
