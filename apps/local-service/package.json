@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test --test-concurrency=4 test/*.test.ts"
   },
   "dependencies": {
-    "@laplace/contracts": "workspace:*"
+    "@laplace/agents": "workspace:*",
+    "@laplace/contracts": "workspace:*",
+    "@laplace/core": "workspace:*"
   }
 }

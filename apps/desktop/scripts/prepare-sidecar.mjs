@@ -20,6 +20,7 @@ const output = fileURLToPath(
 const target =
   process.env.TAURI_ENV_TARGET_TRIPLE ||
   execFileSync("rustc", ["--print", "host-tuple"], { encoding: "utf8" }).trim();
+const development = process.argv[2] === "--development";
 
 if (
   process.platform !== "win32" ||
@@ -107,5 +108,76 @@ await build({
   platform: "node",
   target: "node24",
   format: "cjs",
+  define: {
+    __LAPLACE_DEVELOPMENT__: JSON.stringify(development),
+  },
+});
+await build({
+  entryPoints: [
+    fileURLToPath(
+      new URL("../../local-service/src/mcp-stdio.ts", import.meta.url),
+    ),
+  ],
+  outfile: join(output, "mcp-gateway.cjs"),
+  bundle: true,
+  platform: "node",
+  target: "node24",
+  format: "cjs",
 });
 await prepareNotices(target, output);
+
+const jobManifest = fileURLToPath(
+  new URL("../src-tauri/codex-job/Cargo.toml", import.meta.url),
+);
+const jobTarget = join(output, "codex-job");
+function buildJob(features = []) {
+  execFileSync(
+    "cargo",
+    [
+      "build",
+      "--locked",
+      "--release",
+      "--manifest-path",
+      jobManifest,
+      "--target",
+      target,
+      "--target-dir",
+      jobTarget,
+      ...features,
+    ],
+    { stdio: "inherit" },
+  );
+}
+const builtJob = join(jobTarget, target, "release", "laplace-codex-job.exe");
+buildJob(["--features", "clone-only"]);
+await copyFile(builtJob, join(output, "laplace-git-job-" + target + ".exe"));
+
+buildJob();
+await copyFile(builtJob, join(output, "laplace-codex-job-" + target + ".exe"));
+
+if (development) {
+  const manifest = fileURLToPath(
+    new URL("../src-tauri/Cargo.toml", import.meta.url),
+  );
+  const { target_directory: desktopTarget } = JSON.parse(
+    execFileSync(
+      "cargo",
+      [
+        "metadata",
+        "--format-version",
+        "1",
+        "--no-deps",
+        "--manifest-path",
+        manifest,
+      ],
+      { encoding: "utf8" },
+    ),
+  );
+  for (const dir of [
+    join(desktopTarget, target, "debug"),
+    join(desktopTarget, "debug"),
+  ]) {
+    await mkdir(dir, { recursive: true });
+    await copyFile(builtJob, join(dir, "laplace-codex-job.exe"));
+  }
+}

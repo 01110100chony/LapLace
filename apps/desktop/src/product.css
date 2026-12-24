@@ -1,0 +1,271 @@
+.living-shell .shell-nav {
+  background: linear-gradient(175deg, var(--side), var(--surface-chrome));
+}
+.living-shell .shell-link[aria-current="page"] {
+  background: linear-gradient(
+    105deg,
+    var(--soft),
+    color-mix(in srgb, var(--accent) 6%, var(--side))
+  );
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--rule));
+}
+.living-shell .shell-group-title {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.living-shell .shell-link .visual-icon {
+  width: 18px;
+  height: 18px;
+}
+.living-shell .shell-link {
+  min-height: 37px;
+}
+.living-shell .button {
+  gap: 7px;
+}
+.living-shell .button .visual-icon {
+  flex: none;
+}
+.living-shell .button:focus-visible,
+.living-shell .catalog-entry button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+@media (max-height: 850px) {
+  .living-shell .shell-nav-field {
+    display: none;
+  }
+  .living-shell .shell-link {
+    min-height: 34px;
+    padding-block: 4px;
+    font-size: 13px;
+  }
+  .living-shell .shell-nav-group {
+    padding-block: 6px;
+    gap: 2px;
+  }
+  .living-shell .shell-group-title {
+    margin-block: 1px 4px;
+  }
+}
+.checkout-masthead .checkout-tools {
+  align-self: center;
+  justify-content: flex-end;
+}
+.living-shell .checkout-masthead.subview .checkout-masthead-body {
+  padding-block: 6px 15px;
+  align-items: center;
+}
+.living-shell .checkout-masthead.subview h1 {
+  font-size: clamp(29px, 2.5vw, 37px);
+  letter-spacing: -0.04em;
+}
+.living-shell .checkout-masthead.subview .eyebrow {
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+.living-shell .checkout-masthead.subview .checkout-chip,
+.living-shell .checkout-masthead.subview .checkout-path summary {
+  border-color: var(--rule);
+  font-size: 13px;
+  min-height: 28px;
+}
+.workspace-studio .studio-masthead {
+  background: linear-gradient(115deg, var(--sheet), var(--surface-canvas));
+  padding: 26px clamp(20px, 3vw, 46px);
+}
+.workspace-studio .studio-title h1 {
+  font-size: clamp(36px, 4vw, 58px);
+  letter-spacing: -0.055em;
+  margin-bottom: 10px;
+}
+.studio-intro {
+  max-width: 53ch;
+  color: var(--sub);
+  margin: 0 0 18px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.workspace-studio .studio-landmark {
+  display: none;
+}
+.workspace-studio .studio-masthead .spectral-field {
+  mask-image: linear-gradient(to right, transparent, #000 52%);
+}
+.workspace-studio .resume-ticket {
+  background: linear-gradient(120deg, var(--panel), var(--sheet) 85%);
+  border-color: var(--outline-strong);
+}
+.workspace-studio .resume-ticket .ticket-decision {
+  padding: 12px 14px;
+  border-radius: 0 8px 8px 0;
+  background: var(--side);
+  border-left: 2px solid var(--graph-source);
+}
+.workspace-studio .resume-ticket .ticket-decision svg {
+  color: var(--graph-source);
+}
+.workspace-studio .ticket-actions .button {
+  min-height: 38px;
+}
+.catalog-search {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+  margin: 14px 0 10px;
+  color: var(--dim);
+}
+.catalog-search:focus-within {
+  border-color: var(--focus);
+}
+.catalog-search input {
+  min-width: 0;
+  flex: 1;
+  font: 13px var(--sans);
+  background: none;
+  color: var(--text);
+  border: none;
+  outline: none;
+  min-height: 37px;
+}
+.catalog-entry,
+.git-file-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.catalog-entry .studio-project-row,
+.git-file-row .git-file {
+  flex: 1;
+  min-width: 0;
+}
+.catalog-entry .catalog-studio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  min-height: 34px;
+  border-radius: 7px;
+  padding: 5px 9px;
+  background: var(--soft);
+  color: var(--accent);
+  border: 1px solid var(--outline);
+}
+.catalog-entry .catalog-studio:hover {
+  background: var(--raised);
+}
+.git-file-row > .text-button {
+  padding: 6px 10px;
+  min-height: 35px;
+  font-size: 13px;
+}
+.studio-editor .studio-filename svg {
+  display: inline-block;
+}
+.studio-editor .studio-source {
+  background: color-mix(in srgb, var(--graph-source) 6%, var(--bg));
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+  flex: none;
+}
+.studio-editor .studio-source > button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 0;
+  color: var(--graph-source);
+  font-size: 12px;
+}
+.studio-source > button > strong {
+  flex: none;
+}
+.studio-source > button > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sub);
+}
+.studio-source > button > svg:last-child {
+  margin-left: auto;
+}
+.studio-source > button[aria-expanded="true"] > svg:last-child {
+  transform: rotate(90deg);
+}
+.studio-source-info {
+  padding: 0 16px 14px;
+  overflow: auto;
+  max-height: 32dvh;
+  overflow-wrap: anywhere;
+}
+.studio-source-info p {
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.studio-source-info .studio-editor-bar span {
+  color: var(--sub);
+  font-size: 12px;
+}
+@container (max-width:760px) {
+  .checkout-masthead-body {
+    flex-wrap: wrap;
+  }
+  .checkout-masthead .checkout-tools {
+    justify-content: flex-start;
+  }
+  .catalog-entry .catalog-studio span {
+    display: none;
+  }
+  .workspace-studio .studio-masthead .spectral-field {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell-link,
+  .button,
+  .catalog-studio,
+  .studio-switch button {
+    transition:
+      background-color 0.14s,
+      border-color 0.14s,
+      color 0.14s;
+  }
+}
+.studio-guard {
+  width: min(460px, 92vw);
+  margin: auto;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+}
+.studio-guard h2 {
+  margin: 0;
+  font: 600 24px var(--display);
+}
+.studio-guard p {
+  margin: 12px 0 20px;
+  color: var(--sub);
+  line-height: 1.6;
+}
+.studio-guard::backdrop {
+  background: color-mix(in srgb, var(--bg) 68%, transparent);
+}
+.studio-guard-error {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 100;
+  background: var(--panel);
+  padding: 15px;
+  color: var(--red);
+  border: 1px solid var(--red);
+  border-radius: 8px;
+}
