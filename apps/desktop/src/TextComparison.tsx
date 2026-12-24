@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { useState } from "react";
 import { VisualIcon } from "./VisualIcon";
 
@@ -49,7 +50,7 @@ export function TextComparison({
       <div
         className="comparison-toolbar"
         role="group"
-        aria-label="Apresentação da comparação"
+        aria-label={tr("Apresentação da comparação")}
       >
         <button
           type="button"
@@ -57,7 +58,7 @@ export function TextComparison({
           aria-pressed={mode === "unified"}
           onClick={() => setMode("unified")}
         >
-          Diferenças
+          {tr("Diferenças")}
         </button>
         <button
           type="button"
@@ -65,7 +66,8 @@ export function TextComparison({
           aria-pressed={mode === "split"}
           onClick={() => setMode("split")}
         >
-          <VisualIcon name="split" /> Lado a lado
+          <VisualIcon name="split" />
+          {" " + tr("Lado a lado")}
         </button>
       </div>
       {mode === "split" ? (
@@ -88,7 +90,11 @@ export function TextComparison({
       ) : (
         <>
           {removed.length + added.length > 0 && (
-            <pre className="text-diff" aria-label="Diff unificado" tabIndex={0}>
+            <pre
+              className="text-diff"
+              aria-label={tr("Diff unificado")}
+              tabIndex={0}
+            >
               <span className="diff-location">{`@@ -${beforeRange} +${afterRange} @@\n`}</span>
               {removed.map((line, i) => (
                 <span className="diff-removed" key={i}>
@@ -103,24 +109,32 @@ export function TextComparison({
             </pre>
           )}
           <details>
-            <summary>Ver conteúdo completo</summary>
+            <summary>{tr("Ver conteúdo completo")}</summary>
             <dl className="diff-versions">
-              <dt>Antes</dt>
+              <dt>{tr("Antes")}</dt>
               <dd>
                 {before === null ? (
-                  <p>Arquivo ausente</p>
+                  <p>{tr("Arquivo ausente")}</p>
                 ) : (
-                  <pre className="text-diff" tabIndex={0} aria-label="Antes">
+                  <pre
+                    className="text-diff"
+                    tabIndex={0}
+                    aria-label={tr("Antes")}
+                  >
                     {before}
                   </pre>
                 )}
               </dd>
-              <dt>Depois</dt>
+              <dt>{tr("Depois")}</dt>
               <dd>
                 {after === null ? (
-                  <p>Arquivo ausente</p>
+                  <p>{tr("Arquivo ausente")}</p>
                 ) : (
-                  <pre className="text-diff" tabIndex={0} aria-label="Depois">
+                  <pre
+                    className="text-diff"
+                    tabIndex={0}
+                    aria-label={tr("Depois")}
+                  >
                     {after}
                   </pre>
                 )}
@@ -150,7 +164,7 @@ function CodeVersion({
     <figure className="comparison-version">
       <figcaption>{name}</figcaption>
       {text === null ? (
-        <p>Arquivo ausente</p>
+        <p>{tr("Arquivo ausente")}</p>
       ) : (
         <pre className="text-diff version-lines" tabIndex={0} aria-label={name}>
           {readLines(text).map((line, index) => (

@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   CasPinRecord,
@@ -29,10 +30,10 @@ import { EmptyState, WorkDisclosure, WorkHeading } from "./WorkView";
 type MemoryClient = ReturnType<typeof createDesktopClient>["memory"];
 
 const signalLabels: Record<TimelineSignalKind, string> = {
-  confirmed_link: "Ligação confirmada",
-  objective_drift: "Deriva objetiva / lacuna",
-  inference: "Inferência (derivada)",
-  verifier_signal: "Sinal do verificador",
+  confirmed_link: tr("Ligação confirmada"),
+  objective_drift: tr("Deriva objetiva / lacuna"),
+  inference: tr("Inferência (derivada)"),
+  verifier_signal: tr("Sinal do verificador"),
 };
 
 const signalBadgeClass: Record<TimelineSignalKind, string> = {
@@ -86,7 +87,7 @@ export function MemoryWorkspaceView({
   const [correctContent, setCorrectContent] = useState("");
   const [correctFrom, setCorrectFrom] = useState("2026-01-10T00:00:00.000Z");
   const [correctTo, setCorrectTo] = useState("2026-01-20T00:00:00.000Z");
-  const [correctReason] = useState("Correção parcial retroativa");
+  const [correctReason] = useState(tr("Correção parcial retroativa"));
 
   const [relFromId, setRelFromId] = useState("");
   const [relToId, setRelToId] = useState("");
@@ -113,7 +114,7 @@ export function MemoryWorkspaceView({
   const [gcReport, setGcReport] = useState<GcReport | null>(null);
   const [purgeJob, setPurgeJob] = useState<PurgeJobRecord | null>(null);
   const [purgeReason, setPurgeReason] = useState(
-    "Expurgo explícito solicitado pelo autor",
+    tr("Expurgo explícito solicitado pelo autor"),
   );
 
   const [inboxTitle, setInboxTitle] = useState("");
@@ -133,7 +134,7 @@ export function MemoryWorkspaceView({
     null,
   );
 
-  const [overlayLabel, setOverlayLabel] = useState("Checkpoint local");
+  const [overlayLabel, setOverlayLabel] = useState(tr("Checkpoint local"));
   const [overlays, setOverlays] = useState<DirtyOverlaySummary[]>([]);
   const [overlayVerify, setOverlayVerify] =
     useState<OverlayVerifyResult | null>(null);
@@ -238,15 +239,19 @@ export function MemoryWorkspaceView({
 
   if (!scope) {
     return (
-      <section className="investigation-surface" aria-label="Memória F3">
+      <section className="investigation-surface" aria-label={tr("Memória F3")}>
         <WorkHeading
           id="f3-memory-heading"
           icon="archive"
-          title={`Memória durável, CAS & Overlays · ${projectName}`}
+          title={tr("Memória durável, CAS & Overlays · {0}", projectName)}
         />
-        <EmptyState icon="archive" title="Identidade de checkout pendente">
-          Confirme o vínculo do checkout na aba Retomada antes de registrar
-          revisões bitemporais, pins CAS ou Dirty Overlays.
+        <EmptyState
+          icon="archive"
+          title={tr("Identidade de checkout pendente")}
+        >
+          {tr(
+            "Confirme o vínculo do checkout na aba Retomada antes de registrar revisões bitemporais, pins CAS ou Dirty Overlays.",
+          )}
         </EmptyState>
       </section>
     );
@@ -260,7 +265,7 @@ export function MemoryWorkspaceView({
       <WorkHeading
         id="f3-memory-heading"
         icon="archive"
-        title="Memória durável, CAS & Dirty Overlays (F3)"
+        title={tr("Memória durável, CAS & Dirty Overlays (F3)")}
         actions={
           <button
             type="button"
@@ -279,7 +284,7 @@ export function MemoryWorkspaceView({
               })
             }
           >
-            Atualizar projeção (Agora)
+            {tr("Atualizar projeção (Agora)")}
           </button>
         }
       />
@@ -294,15 +299,17 @@ export function MemoryWorkspaceView({
         <div className="investigation-main">
           <section className="panel cockpit-stack">
             <header className="section-heading">
-              <h3>Linha do tempo bitemporal (V/K) & Sinais KGRAPH</h3>
+              <h3>{tr("Linha do tempo bitemporal (V/K) & Sinais KGRAPH")}</h3>
               <span className="badge">
-                {timeline ? `${timeline.claims.length} visíveis` : "Carregando"}
+                {timeline
+                  ? tr("{0} visíveis", timeline.claims.length)
+                  : tr("Carregando")}
               </span>
             </header>
 
             <div className="cockpit-header-meta">
               <div className="cockpit-field">
-                <label htmlFor="f3-known-at">Conhecido em (K)</label>
+                <label htmlFor="f3-known-at">{tr("Conhecido em (K)")}</label>
                 <input
                   id="f3-known-at"
                   value={knownAt}
@@ -310,10 +317,12 @@ export function MemoryWorkspaceView({
                 />
               </div>
               <div className="cockpit-field">
-                <label htmlFor="f3-valid-at">Válido em (V, opcional)</label>
+                <label htmlFor="f3-valid-at">
+                  {tr("Válido em (V, opcional)")}
+                </label>
                 <input
                   id="f3-valid-at"
-                  placeholder="Vazio = todos os intervalos"
+                  placeholder={tr("Vazio = todos os intervalos")}
                   value={validAt}
                   onChange={(e) => setValidAt(e.target.value)}
                 />
@@ -354,7 +363,7 @@ export function MemoryWorkspaceView({
                   )
                 }
               >
-                Consultar timeline (K/V)
+                {tr("Consultar timeline (K/V)")}
               </button>
             </div>
 
@@ -375,12 +384,12 @@ export function MemoryWorkspaceView({
                       leftTitle={
                         leftEntry
                           ? `${leftEntry.title} (tx#${leftEntry.revision.txSeq})`
-                          : (conflict.revisionIds[0] ?? "Revisão A")
+                          : (conflict.revisionIds[0] ?? tr("Revisão A"))
                       }
                       leftBody={
                         leftEntry
                           ? leftEntry.revision.content
-                          : "Revisão fora do recorte atual V/K."
+                          : tr("Revisão fora do recorte atual V/K.")
                       }
                       leftFooter={
                         leftEntry && (
@@ -393,12 +402,12 @@ export function MemoryWorkspaceView({
                       rightTitle={
                         rightEntry
                           ? `${rightEntry.title} (tx#${rightEntry.revision.txSeq})`
-                          : (conflict.revisionIds[1] ?? "Revisão B")
+                          : (conflict.revisionIds[1] ?? tr("Revisão B"))
                       }
                       rightBody={
                         rightEntry
                           ? rightEntry.revision.content
-                          : "Revisão fora do recorte atual V/K."
+                          : tr("Revisão fora do recorte atual V/K.")
                       }
                       rightFooter={
                         rightEntry && (
@@ -423,15 +432,15 @@ export function MemoryWorkspaceView({
                       <CopyableHash
                         value={entry.claimId}
                         length={8}
-                        label="Copiar claimId"
+                        label={tr("Copiar claimId")}
                       />
                       <p>{entry.revision.content}</p>
                       <small>
                         V:[{entry.revision.validFrom},{" "}
                         {entry.revision.validTo ?? "∞"}) · K:[
                         {entry.revision.knownFrom},{" "}
-                        {entry.revision.knownTo ?? "∞"}) · autor:{" "}
-                        {entry.revision.author}
+                        {entry.revision.knownTo ?? "∞"}
+                        {tr(") · autor:")} {entry.revision.author}
                       </small>
                       {onOpenGraph && (
                         <div>
@@ -442,7 +451,7 @@ export function MemoryWorkspaceView({
                               onOpenGraph(`claim:${entry.claimId}`)
                             }
                           >
-                            Localizar no KGraph
+                            {tr("Localizar no KGraph")}
                           </button>
                         </div>
                       )}
@@ -458,10 +467,10 @@ export function MemoryWorkspaceView({
                         }`}
                       >
                         {entry.resolvedEvidence.state === "verified"
-                          ? "Prova CAS/contexto verificada"
+                          ? tr("Prova CAS/contexto verificada")
                           : entry.resolvedEvidence.state === "gap"
                             ? `Lacuna: ${entry.resolvedEvidence.gapReason ?? "gap"}`
-                            : "Sem prova anexada"}
+                            : tr("Sem prova anexada")}
                       </span>
                       <span className="badge">{entry.revision.visibility}</span>
                     </div>
@@ -470,13 +479,16 @@ export function MemoryWorkspaceView({
               </ul>
             ) : (
               <p className="empty">
-                Nenhuma afirmação visível neste instante bitemporal.
+                {tr("Nenhuma afirmação visível neste instante bitemporal.")}
               </p>
             )}
 
             {timeline && timeline.edges.length > 0 && (
               <div className="cockpit-evidence-box">
-                <h4>Relações KGRAPH visíveis ({timeline.edges.length})</h4>
+                <h4>
+                  {tr("Relações KGRAPH visíveis (")}
+                  {timeline.edges.length})
+                </h4>
                 <ul className="work-list">
                   {timeline.edges.map((edge) => (
                     <li className="work-list-row" key={edge.relationId}>
@@ -500,7 +512,10 @@ export function MemoryWorkspaceView({
 
             {timeline && timeline.signals.length > 0 && (
               <div className="cockpit-evidence-box">
-                <h4>Sinais KGRAPH ({timeline.signals.length})</h4>
+                <h4>
+                  {tr("Sinais KGRAPH (")}
+                  {timeline.signals.length})
+                </h4>
                 <ul className="work-list">
                   {timeline.signals.map((sig) => (
                     <li className="work-list-row" key={sig.signalId}>
@@ -522,8 +537,11 @@ export function MemoryWorkspaceView({
 
           <section className="panel cockpit-stack">
             <header className="section-heading">
-              <h3>Caixa de Entrada & Exportação Governada (F3-M03)</h3>
-              <span className="badge">{inboxItems.length} propostas</span>
+              <h3>{tr("Caixa de Entrada & Exportação Governada (F3-M03)")}</h3>
+              <span className="badge">
+                {inboxItems.length}
+                {" " + tr("propostas")}
+              </span>
             </header>
 
             <form
@@ -551,7 +569,9 @@ export function MemoryWorkspaceView({
             >
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
-                  <label htmlFor="f3-inbox-title">Título da proposta</label>
+                  <label htmlFor="f3-inbox-title">
+                    {tr("Título da proposta")}
+                  </label>
                   <input
                     id="f3-inbox-title"
                     value={inboxTitle}
@@ -560,7 +580,7 @@ export function MemoryWorkspaceView({
                   />
                 </div>
                 <div className="cockpit-field">
-                  <label htmlFor="f3-inbox-origin">Origem</label>
+                  <label htmlFor="f3-inbox-origin">{tr("Origem")}</label>
                   <input
                     id="f3-inbox-origin"
                     value={inboxOrigin}
@@ -570,7 +590,9 @@ export function MemoryWorkspaceView({
                 </div>
               </div>
               <div className="cockpit-field">
-                <label htmlFor="f3-inbox-content">Conteúdo candidato</label>
+                <label htmlFor="f3-inbox-content">
+                  {tr("Conteúdo candidato")}
+                </label>
                 <textarea
                   id="f3-inbox-content"
                   rows={2}
@@ -581,7 +603,7 @@ export function MemoryWorkspaceView({
               </div>
               <div className="cockpit-actions">
                 <button type="submit" className="button" disabled={busy}>
-                  Enviar para Inbox
+                  {tr("Enviar para Inbox")}
                 </button>
               </div>
             </form>
@@ -594,8 +616,9 @@ export function MemoryWorkspaceView({
                     checked={inboxConfirmed}
                     onChange={(e) => setInboxConfirmed(e.target.checked)}
                   />
-                  Confirmo decisão humana explícita (promover/rejeitar) na Caixa
-                  de Entrada
+                  {tr(
+                    "Confirmo decisão humana explícita (promover/rejeitar) na Caixa de Entrada",
+                  )}
                 </label>
                 <ul className="work-list">
                   {inboxItems.map((item) => (
@@ -607,7 +630,10 @@ export function MemoryWorkspaceView({
                           dup ×{item.duplicateCount}
                         </span>
                         <p>{item.content}</p>
-                        <small>Origens: {item.origins.join(", ")}</small>
+                        <small>
+                          {tr("Origens:") + " "}
+                          {item.origins.join(", ")}
+                        </small>
                       </div>
                       {item.status === "pending" && (
                         <div className="cockpit-actions">
@@ -621,8 +647,8 @@ export function MemoryWorkspaceView({
                                   ...s,
                                   proposalId: item.proposalId,
                                   decision: "approve",
-                                  reviewer: "Autor Local",
-                                  note: "Aprovado pelo cockpit F3.",
+                                  reviewer: tr("Autor Local"),
+                                  note: tr("Aprovado pelo cockpit F3."),
                                   promoteCanonical: true,
                                   humanConfirmed: inboxConfirmed,
                                 });
@@ -636,7 +662,7 @@ export function MemoryWorkspaceView({
                               })
                             }
                           >
-                            Promover (humano)
+                            {tr("Promover (humano)")}
                           </button>
                           <button
                             type="button"
@@ -648,8 +674,8 @@ export function MemoryWorkspaceView({
                                   ...s,
                                   proposalId: item.proposalId,
                                   decision: "reject",
-                                  reviewer: "Autor Local",
-                                  note: "Rejeitado pelo cockpit F3.",
+                                  reviewer: tr("Autor Local"),
+                                  note: tr("Rejeitado pelo cockpit F3."),
                                   humanConfirmed: inboxConfirmed,
                                 });
                                 setInboxConfirmed(false);
@@ -662,7 +688,7 @@ export function MemoryWorkspaceView({
                               })
                             }
                           >
-                            Rejeitar
+                            {tr("Rejeitar")}
                           </button>
                         </div>
                       )}
@@ -676,7 +702,7 @@ export function MemoryWorkspaceView({
               {timeline && timeline.claims.length > 0 && (
                 <div className="cockpit-field">
                   <label htmlFor="f3-exp-claim">
-                    Carregar afirmação existente (opcional)
+                    {tr("Carregar afirmação existente (opcional)")}
                   </label>
                   <select
                     id="f3-exp-claim"
@@ -692,7 +718,9 @@ export function MemoryWorkspaceView({
                       }
                     }}
                   >
-                    <option value="">Selecionar afirmação da timeline…</option>
+                    <option value="">
+                      {tr("Selecionar afirmação da timeline…")}
+                    </option>
                     {timeline.claims.map((c) => (
                       <option key={c.claimId} value={c.claimId}>
                         {c.title} ({c.revision.visibility})
@@ -703,7 +731,7 @@ export function MemoryWorkspaceView({
               )}
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
-                  <label htmlFor="f3-exp-dest">Destino</label>
+                  <label htmlFor="f3-exp-dest">{tr("Destino")}</label>
                   <select
                     id="f3-exp-dest"
                     value={exportDest}
@@ -714,7 +742,7 @@ export function MemoryWorkspaceView({
                   </select>
                 </div>
                 <div className="cockpit-field">
-                  <label htmlFor="f3-exp-vis">Visibilidade</label>
+                  <label htmlFor="f3-exp-vis">{tr("Visibilidade")}</label>
                   <select
                     id="f3-exp-vis"
                     value={exportVisibility}
@@ -726,12 +754,14 @@ export function MemoryWorkspaceView({
                       canonical_verified
                     </option>
                     <option value="local_only">local_only</option>
-                    <option value="db_only">db_only (sempre bloqueado)</option>
+                    <option value="db_only">
+                      {tr("db_only (sempre bloqueado)")}
+                    </option>
                   </select>
                 </div>
               </div>
               <div className="cockpit-field">
-                <label htmlFor="f3-exp-content">Item candidato</label>
+                <label htmlFor="f3-exp-content">{tr("Item candidato")}</label>
                 <textarea
                   id="f3-exp-content"
                   rows={2}
@@ -752,7 +782,7 @@ export function MemoryWorkspaceView({
                         items: [
                           {
                             itemId: "item-ui-1",
-                            title: "Item de exportação F3",
+                            title: tr("Item de exportação F3"),
                             visibility: exportVisibility,
                             content: exportContent,
                           },
@@ -764,7 +794,7 @@ export function MemoryWorkspaceView({
                     })
                   }
                 >
-                  Pré-visualizar & escanear segredos
+                  {tr("Pré-visualizar & escanear segredos")}
                 </button>
                 {exportPreview &&
                   !exportPreview.hardDenied &&
@@ -778,7 +808,7 @@ export function MemoryWorkspaceView({
                             setExportExceptionConfirmed(e.target.checked)
                           }
                         />
-                        Confirmo exceção explícita de exportação para{" "}
+                        {tr("Confirmo exceção explícita de exportação para")}{" "}
                         <code>{exportPreview.destinationId}</code>
                       </label>
                       <button
@@ -792,8 +822,8 @@ export function MemoryWorkspaceView({
                               bundleDigest: exportPreview.bundleDigest,
                               destinationId: exportPreview.destinationId,
                               policyVersion: exportPreview.policyVersion,
-                              reviewer: "Autor Local",
-                              reason: "Exceção escopada via cockpit",
+                              reviewer: tr("Autor Local"),
+                              reason: tr("Exceção escopada via cockpit"),
                               humanConfirmed: exportExceptionConfirmed,
                             });
                             setExportException(exc);
@@ -801,7 +831,7 @@ export function MemoryWorkspaceView({
                           })
                         }
                       >
-                        Conceder exceção escopada
+                        {tr("Conceder exceção escopada")}
                       </button>
                     </>
                   )}
@@ -819,7 +849,7 @@ export function MemoryWorkspaceView({
                         items: [
                           {
                             itemId: "item-ui-1",
-                            title: "Item de exportação F3",
+                            title: tr("Item de exportação F3"),
                             visibility: exportVisibility,
                             content: exportContent,
                           },
@@ -832,7 +862,7 @@ export function MemoryWorkspaceView({
                     })
                   }
                 >
-                  Executar exportação auditada
+                  {tr("Executar exportação auditada")}
                 </button>
               </div>
               {exportPreview && (
@@ -850,7 +880,7 @@ export function MemoryWorkspaceView({
                   </span>{" "}
                   <CopyableHash
                     value={exportPreview.bundleDigest}
-                    label="Copiar bundleDigest"
+                    label={tr("Copiar bundleDigest")}
                   />
                   {exportPreview.findings.length > 0 && (
                     <ul className="work-list">
@@ -859,19 +889,20 @@ export function MemoryWorkspaceView({
                           <span className="badge error">
                             {finding.severity}
                           </span>{" "}
-                          <code>{finding.pattern}</code> em{" "}
-                          <code>{finding.itemId}</code>
+                          <code>{finding.pattern}</code>
+                          {" " + tr("em")} <code>{finding.itemId}</code>
                         </li>
                       ))}
                     </ul>
                   )}
                   {exportAudit && (
                     <p>
-                      Auditado em {exportAudit.executedAt} ·{" "}
+                      {tr("Auditado em") + " "}
+                      {exportAudit.executedAt} ·{" "}
                       <CopyableHash
                         value={exportAudit.exportId}
                         length={8}
-                        label="Copiar exportId"
+                        label={tr("Copiar exportId")}
                       />
                     </p>
                   )}
@@ -884,8 +915,8 @@ export function MemoryWorkspaceView({
         <aside className="investigation-inspector">
           <WorkDisclosure
             icon="overview"
-            title="Registrar / Corrigir Afirmação & KGRAPH"
-            detail="Histórico V/K imutável e ligações tipadas"
+            title={tr("Registrar / Corrigir Afirmação & KGRAPH")}
+            detail={tr("Histórico V/K imutável e ligações tipadas")}
           >
             <form
               className="cockpit-form"
@@ -897,7 +928,7 @@ export function MemoryWorkspaceView({
                     requestId: crypto.randomUUID(),
                     title: claimTitle,
                     content: claimContent,
-                    author: "Autor Local",
+                    author: tr("Autor Local"),
                     reason: claimReason || "Registro no cockpit",
                     promoteCanonical: claimPromoteCanonical,
                     conflictKey: claimConflictKey.trim() || undefined,
@@ -923,7 +954,7 @@ export function MemoryWorkspaceView({
               }}
             >
               <div className="cockpit-field">
-                <label htmlFor="f3-claim-title">Título</label>
+                <label htmlFor="f3-claim-title">{tr("Título")}</label>
                 <input
                   id="f3-claim-title"
                   value={claimTitle}
@@ -932,7 +963,7 @@ export function MemoryWorkspaceView({
                 />
               </div>
               <div className="cockpit-field">
-                <label htmlFor="f3-claim-content">Afirmação</label>
+                <label htmlFor="f3-claim-content">{tr("Afirmação")}</label>
                 <textarea
                   id="f3-claim-content"
                   rows={2}
@@ -943,7 +974,7 @@ export function MemoryWorkspaceView({
               </div>
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
-                  <label htmlFor="f3-valid-from">Válido de (V)</label>
+                  <label htmlFor="f3-valid-from">{tr("Válido de (V)")}</label>
                   <input
                     id="f3-valid-from"
                     value={claimValidFrom}
@@ -952,7 +983,9 @@ export function MemoryWorkspaceView({
                   />
                 </div>
                 <div className="cockpit-field">
-                  <label htmlFor="f3-valid-to">Válido até (opcional)</label>
+                  <label htmlFor="f3-valid-to">
+                    {tr("Válido até (opcional)")}
+                  </label>
                   <input
                     id="f3-valid-to"
                     value={claimValidTo}
@@ -962,7 +995,9 @@ export function MemoryWorkspaceView({
               </div>
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
-                  <label htmlFor="f3-conflict-key">Chave conflito</label>
+                  <label htmlFor="f3-conflict-key">
+                    {tr("Chave conflito")}
+                  </label>
                   <input
                     id="f3-conflict-key"
                     value={claimConflictKey}
@@ -970,7 +1005,7 @@ export function MemoryWorkspaceView({
                   />
                 </div>
                 <div className="cockpit-field">
-                  <label htmlFor="f3-pin-id">ID Pin CAS</label>
+                  <label htmlFor="f3-pin-id">{tr("ID Pin CAS")}</label>
                   <input
                     id="f3-pin-id"
                     value={claimPinId}
@@ -979,7 +1014,7 @@ export function MemoryWorkspaceView({
                 </div>
               </div>
               <div className="cockpit-field">
-                <label htmlFor="f3-claim-reason">Justificativa</label>
+                <label htmlFor="f3-claim-reason">{tr("Justificativa")}</label>
                 <input
                   id="f3-claim-reason"
                   value={claimReason}
@@ -992,24 +1027,26 @@ export function MemoryWorkspaceView({
                   checked={claimPromoteCanonical}
                   onChange={(e) => setClaimPromoteCanonical(e.target.checked)}
                 />
-                Promover como decisão canônica (requer intenção humana
-                explícita)
+                {tr(
+                  "Promover como decisão canônica (requer intenção humana explícita)",
+                )}
               </label>
               <button type="submit" className="button primary" disabled={busy}>
-                Registrar afirmação bitemporal
+                {tr("Registrar afirmação bitemporal")}
               </button>
             </form>
 
             {lastClaim && (
               <div className="cockpit-stack">
                 <p className="context-muted">
-                  Última afirmação:{" "}
+                  {tr("Última afirmação:")}{" "}
                   <CopyableHash
                     value={lastClaim.claimId}
                     length={8}
-                    label="Copiar claimId"
+                    label={tr("Copiar claimId")}
                   />{" "}
-                  ({lastClaim.activeCount} segmentos ativos)
+                  ({lastClaim.activeCount}
+                  {" " + tr("segmentos ativos)")}
                 </p>
                 {lastClaim.revisions.length > 0 && (
                   <RevisionStrata
@@ -1038,7 +1075,7 @@ export function MemoryWorkspaceView({
                     requestId: crypto.randomUUID(),
                     claimId: correctClaimId,
                     content: correctContent,
-                    author: "Revisor Local",
+                    author: tr("Revisor Local"),
                     reason: correctReason,
                     correctFrom,
                     correctTo: correctTo.trim() || null,
@@ -1055,7 +1092,9 @@ export function MemoryWorkspaceView({
               }}
             >
               <div className="cockpit-field">
-                <label htmlFor="f3-corr-id">ID afirmação (correção)</label>
+                <label htmlFor="f3-corr-id">
+                  {tr("ID afirmação (correção)")}
+                </label>
                 <input
                   id="f3-corr-id"
                   value={correctClaimId}
@@ -1064,7 +1103,9 @@ export function MemoryWorkspaceView({
                 />
               </div>
               <div className="cockpit-field">
-                <label htmlFor="f3-corr-content">Conteúdo corrigido</label>
+                <label htmlFor="f3-corr-content">
+                  {tr("Conteúdo corrigido")}
+                </label>
                 <input
                   id="f3-corr-content"
                   value={correctContent}
@@ -1074,7 +1115,7 @@ export function MemoryWorkspaceView({
               </div>
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
-                  <label htmlFor="f3-corr-from">Início janela</label>
+                  <label htmlFor="f3-corr-from">{tr("Início janela")}</label>
                   <input
                     id="f3-corr-from"
                     value={correctFrom}
@@ -1083,7 +1124,7 @@ export function MemoryWorkspaceView({
                   />
                 </div>
                 <div className="cockpit-field">
-                  <label htmlFor="f3-corr-to">Fim janela</label>
+                  <label htmlFor="f3-corr-to">{tr("Fim janela")}</label>
                   <input
                     id="f3-corr-to"
                     value={correctTo}
@@ -1092,7 +1133,7 @@ export function MemoryWorkspaceView({
                 </div>
               </div>
               <button type="submit" className="button" disabled={busy}>
-                Aplicar correção parcial §7
+                {tr("Aplicar correção parcial §7")}
               </button>
             </form>
 
@@ -1108,7 +1149,7 @@ export function MemoryWorkspaceView({
                     kind: relKind,
                     signalKind: relSignalKind,
                     rationale: relRationale,
-                    author: "Autor Local",
+                    author: tr("Autor Local"),
                   });
                   await refreshAll(
                     s,
@@ -1121,7 +1162,7 @@ export function MemoryWorkspaceView({
             >
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
-                  <label htmlFor="f3-rel-from">Origem ID</label>
+                  <label htmlFor="f3-rel-from">{tr("Origem ID")}</label>
                   <input
                     id="f3-rel-from"
                     value={relFromId}
@@ -1130,7 +1171,7 @@ export function MemoryWorkspaceView({
                   />
                 </div>
                 <div className="cockpit-field">
-                  <label htmlFor="f3-rel-to">Alvo ID</label>
+                  <label htmlFor="f3-rel-to">{tr("Alvo ID")}</label>
                   <input
                     id="f3-rel-to"
                     value={relToId}
@@ -1141,7 +1182,7 @@ export function MemoryWorkspaceView({
               </div>
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
-                  <label htmlFor="f3-rel-kind">Relação</label>
+                  <label htmlFor="f3-rel-kind">{tr("Relação")}</label>
                   <select
                     id="f3-rel-kind"
                     value={relKind}
@@ -1157,7 +1198,7 @@ export function MemoryWorkspaceView({
                   </select>
                 </div>
                 <div className="cockpit-field">
-                  <label htmlFor="f3-rel-signal">Sinal KGRAPH</label>
+                  <label htmlFor="f3-rel-signal">{tr("Sinal KGRAPH")}</label>
                   <select
                     id="f3-rel-signal"
                     value={relSignalKind}
@@ -1173,7 +1214,9 @@ export function MemoryWorkspaceView({
                 </div>
               </div>
               <div className="cockpit-field">
-                <label htmlFor="f3-rel-rationale">Justificativa relação</label>
+                <label htmlFor="f3-rel-rationale">
+                  {tr("Justificativa relação")}
+                </label>
                 <input
                   id="f3-rel-rationale"
                   value={relRationale}
@@ -1182,18 +1225,18 @@ export function MemoryWorkspaceView({
                 />
               </div>
               <button type="submit" className="button" disabled={busy}>
-                Gravar ligação KGRAPH
+                {tr("Gravar ligação KGRAPH")}
               </button>
             </form>
           </WorkDisclosure>
 
           <WorkDisclosure
             icon="archive"
-            title="CAS Administrado, Pins, GC & Expurgo"
+            title={tr("CAS Administrado, Pins, GC & Expurgo")}
             detail={
               pinsData
                 ? `${pinsData.usedBytes} / ${pinsData.quotaBytes} bytes`
-                : "Proteção e coleta"
+                : tr("Proteção e coleta")
             }
           >
             <form
@@ -1218,7 +1261,7 @@ export function MemoryWorkspaceView({
               }}
             >
               <div className="cockpit-field">
-                <label htmlFor="f3-pin-label">Rótulo do pin CAS</label>
+                <label htmlFor="f3-pin-label">{tr("Rótulo do pin CAS")}</label>
                 <input
                   id="f3-pin-label"
                   value={pinLabel}
@@ -1227,7 +1270,9 @@ export function MemoryWorkspaceView({
                 />
               </div>
               <div className="cockpit-field">
-                <label htmlFor="f3-pin-inline">Prova inline para fixar</label>
+                <label htmlFor="f3-pin-inline">
+                  {tr("Prova inline para fixar")}
+                </label>
                 <textarea
                   id="f3-pin-inline"
                   rows={2}
@@ -1242,7 +1287,7 @@ export function MemoryWorkspaceView({
                   className="button primary"
                   disabled={busy}
                 >
-                  Criar Pin CAS
+                  {tr("Criar Pin CAS")}
                 </button>
                 <button
                   type="button"
@@ -1265,7 +1310,7 @@ export function MemoryWorkspaceView({
                     })
                   }
                 >
-                  Executar GC protegido
+                  {tr("Executar GC protegido")}
                 </button>
               </div>
               <label className="cockpit-check">
@@ -1274,15 +1319,18 @@ export function MemoryWorkspaceView({
                   checked={pinDestructiveConfirmed}
                   onChange={(e) => setPinDestructiveConfirmed(e.target.checked)}
                 />
-                Confirmo operações destrutivas em CAS (GC / liberar pin /
-                expurgar)
+                {tr(
+                  "Confirmo operações destrutivas em CAS (GC / liberar pin / expurgar)",
+                )}
               </label>
             </form>
 
             {gcReport && (
               <p className="context-muted">
-                GC: removidos {gcReport.deletedDigests.length} órfãos ·
-                protegidos {gcReport.protectedCount} digests.
+                {tr("GC: removidos") + " "}
+                {gcReport.deletedDigests.length}
+                {" " + tr("órfãos · protegidos") + " "}
+                {gcReport.protectedCount} digests.
               </p>
             )}
 
@@ -1293,12 +1341,13 @@ export function MemoryWorkspaceView({
                     pinVerifyResult.state === "verified" ? "verified" : "error"
                   }`}
                 >
-                  Verificação CAS: {pinVerifyResult.state}
+                  {tr("Verificação CAS:") + " "}
+                  {pinVerifyResult.state}
                 </span>{" "}
                 {pinVerifyResult.digest && (
                   <CopyableHash
                     value={pinVerifyResult.digest}
-                    label="Copiar digest CAS"
+                    label={tr("Copiar digest CAS")}
                   />
                 )}
                 <small>
@@ -1325,7 +1374,7 @@ export function MemoryWorkspaceView({
                       <CopyableHash
                         value={pin.pinId}
                         length={8}
-                        label="Copiar pinId"
+                        label={tr("Copiar pinId")}
                       />
                       <small>
                         {" "}
@@ -1353,7 +1402,7 @@ export function MemoryWorkspaceView({
                           })
                         }
                       >
-                        Verificar
+                        {tr("Verificar")}
                       </button>
                       <button
                         type="button"
@@ -1376,7 +1425,7 @@ export function MemoryWorkspaceView({
                           })
                         }
                       >
-                        Liberar
+                        {tr("Liberar")}
                       </button>
                       <button
                         type="button"
@@ -1403,7 +1452,7 @@ export function MemoryWorkspaceView({
                           })
                         }
                       >
-                        Expurgar (etapa 1)
+                        {tr("Expurgar (etapa 1)")}
                       </button>
                     </div>
                   </li>
@@ -1412,7 +1461,7 @@ export function MemoryWorkspaceView({
             )}
 
             <div className="cockpit-field">
-              <label htmlFor="f3-purge-reason">Motivo expurgo</label>
+              <label htmlFor="f3-purge-reason">{tr("Motivo expurgo")}</label>
               <input
                 id="f3-purge-reason"
                 value={purgeReason}
@@ -1423,8 +1472,10 @@ export function MemoryWorkspaceView({
             {purgeJob && (
               <div className="cockpit-evidence-box">
                 <p>
-                  Expurgo <code>{purgeJob.purgeId.slice(0, 8)}</code> · estágio{" "}
-                  <strong>{purgeJob.stage}</strong> ({purgeJob.state})
+                  {tr("Expurgo") + " "}
+                  <code>{purgeJob.purgeId.slice(0, 8)}</code>
+                  {" " + tr("· estágio")} <strong>{purgeJob.stage}</strong> (
+                  {purgeJob.state})
                 </p>
                 {purgeJob.state === "in_progress" && (
                   <button
@@ -1447,7 +1498,7 @@ export function MemoryWorkspaceView({
                       })
                     }
                   >
-                    Retomar expurgo até concluir
+                    {tr("Retomar expurgo até concluir")}
                   </button>
                 )}
               </div>
@@ -1456,12 +1507,14 @@ export function MemoryWorkspaceView({
 
           <WorkDisclosure
             icon="git"
-            title="Dirty Overlays Fiéis & Reconstrução OCC (F3-M04)"
+            title={tr("Dirty Overlays Fiéis & Reconstrução OCC (F3-M04)")}
             detail={`${overlays.length} capturados`}
           >
             <div className="cockpit-form">
               <div className="cockpit-field">
-                <label htmlFor="f3-overlay-label">Rótulo do overlay</label>
+                <label htmlFor="f3-overlay-label">
+                  {tr("Rótulo do overlay")}
+                </label>
                 <input
                   id="f3-overlay-label"
                   value={overlayLabel}
@@ -1484,14 +1537,14 @@ export function MemoryWorkspaceView({
                   })
                 }
               >
-                Capturar Dirty Overlay (read-only + OCC)
+                {tr("Capturar Dirty Overlay (read-only + OCC)")}
               </button>
             </div>
 
             <div className="cockpit-form">
               <div className="cockpit-field">
                 <label htmlFor="f3-target-dir">
-                  Destino descartável absoluto (reconstrução)
+                  {tr("Destino descartável absoluto (reconstrução)")}
                 </label>
                 <input
                   id="f3-target-dir"
@@ -1506,8 +1559,9 @@ export function MemoryWorkspaceView({
                   checked={disposableConfirmed}
                   onChange={(e) => setDisposableConfirmed(e.target.checked)}
                 />
-                Confirmo que o destino é descartável e externo ao repositório e
-                catálogo
+                {tr(
+                  "Confirmo que o destino é descartável e externo ao repositório e catálogo",
+                )}
               </label>
             </div>
 
@@ -1520,7 +1574,10 @@ export function MemoryWorkspaceView({
                       <code>{ov.overlayId.slice(0, 8)}</code>
                       <small>
                         {" "}
-                        · {ov.fileCount} arquivos · {ov.gapCount} lacunas
+                        · {ov.fileCount}
+                        {" " + tr("arquivos ·") + " "}
+                        {ov.gapCount}
+                        {" " + tr("lacunas")}
                       </small>
                     </div>
                     <div className="cockpit-actions">
@@ -1538,7 +1595,7 @@ export function MemoryWorkspaceView({
                           })
                         }
                       >
-                        Verificar CAS
+                        {tr("Verificar CAS")}
                       </button>
                       <button
                         type="button"
@@ -1556,7 +1613,7 @@ export function MemoryWorkspaceView({
                           })
                         }
                       >
-                        Reconstruir
+                        {tr("Reconstruir")}
                       </button>
                     </div>
                   </li>
@@ -1566,18 +1623,21 @@ export function MemoryWorkspaceView({
 
             {overlayVerify && (
               <p className="context-muted">
-                Verificação CAS:{" "}
+                {tr("Verificação CAS:")}{" "}
                 <strong>
-                  {overlayVerify.intact ? "Íntegro" : "Falha/Ausente"}
+                  {overlayVerify.intact ? tr("Íntegro") : "Falha/Ausente"}
                 </strong>{" "}
-                ({overlayVerify.checkedBlobs} blobs checados)
+                ({overlayVerify.checkedBlobs}
+                {" " + tr("blobs checados)")}
               </p>
             )}
             {reconstructResult && (
               <p className="context-muted">
-                Reconstrução: {reconstructResult.verifiedCount} gravados ·{" "}
-                {reconstructResult.deletedCount} removidos ·{" "}
-                {reconstructResult.skippedCount} lacunas
+                {tr("Reconstrução:") + " "}
+                {reconstructResult.verifiedCount}
+                {" " + tr("gravados ·")} {reconstructResult.deletedCount}
+                {" " + tr("removidos ·")} {reconstructResult.skippedCount}
+                {" " + tr("lacunas")}
               </p>
             )}
           </WorkDisclosure>

@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import {
   workingSelectionLimit,
   type GitObservation,
@@ -18,31 +19,34 @@ import { EmptyState, WorkHeading } from "./WorkView";
 import { VisualIcon } from "./VisualIcon";
 
 type Client = ReturnType<typeof createDesktopClient>["working"];
-const dateFormat = new Intl.DateTimeFormat("pt-BR", {
+const dateFormat = new Intl.DateTimeFormat(activeLocale, {
   dateStyle: "short",
   timeStyle: "medium",
 });
-const layerLabels = { staged: "HEAD → Índice", unstaged: "Índice → Disco" };
+const layerLabels = {
+  staged: tr("HEAD → Índice"),
+  unstaged: tr("Índice → Disco"),
+};
 const stageLabels: Record<number, string> = {
   1: "Base",
-  2: "Nossa versão",
-  3: "Outra versão",
+  2: tr("Nossa versão"),
+  3: tr("Outra versão"),
 };
 
 const filterLabels = {
-  all: "Todas",
-  staged: "Preparadas",
-  unstaged: "Não preparadas",
-  untracked: "Não rastreadas",
-  conflicted: "Conflitos",
+  all: tr("Todas"),
+  staged: tr("Preparadas"),
+  unstaged: tr("Não preparadas"),
+  untracked: tr("Não rastreadas"),
+  conflicted: tr("Conflitos"),
 } as const;
 type Filter = keyof typeof filterLabels;
 type ChangeKind = Exclude<Filter, "all">;
 const changeLabels: Record<ChangeKind, string> = {
-  staged: "Índice",
-  unstaged: "Disco",
-  untracked: "Não rastreado",
-  conflicted: "Conflito",
+  staged: tr("Índice"),
+  unstaged: tr("Disco"),
+  untracked: tr("Não rastreado"),
+  conflicted: tr("Conflito"),
 };
 const filters = Object.keys(filterLabels) as Filter[];
 
@@ -71,7 +75,7 @@ function FileKinds({ kinds }: { kinds: ChangeKind[] }) {
 }
 
 function VersionSummary({ version }: { version: WorkingVersion }) {
-  if (version.kind === "absent") return <>Arquivo ausente</>;
+  if (version.kind === "absent") return <>{tr("Arquivo ausente")}</>;
   return (
     <>
       {version.kind === "omitted" && omissionLabels[version.reason]}
@@ -136,12 +140,13 @@ function WorkingDiff({
       </div>
       {file.from !== null && (
         <p className="context-muted">
-          Origem <code>{file.from}</code>
+          {tr("Origem") + " "}
+          <code>{file.from}</code>
         </p>
       )}
       {kind === "conflicted" ? (
         <>
-          <p>Conflito no índice</p>
+          <p>{tr("Conflito no índice")}</p>
           <dl className="diff-versions">
             {file.index.map(({ stage, version }) => (
               <div key={stage}>
@@ -155,7 +160,11 @@ function WorkingDiff({
         </>
       ) : (
         <>
-          <div className="git-filters" aria-label="Origem do diff" role="group">
+          <div
+            className="git-filters"
+            aria-label={tr("Origem do diff")}
+            role="group"
+          >
             {(["staged", "unstaged"] as const).map((source) => (
               <button
                 type="button"
@@ -180,7 +189,7 @@ function WorkingDiff({
           )}
           {!problem && !comparison && (
             <p className="work-message" role="status">
-              Carregando comparação…
+              {tr("Carregando comparação…")}
             </p>
           )}
           {comparison && (
@@ -188,11 +197,11 @@ function WorkingDiff({
               {comparison.before.kind === "omitted" ||
               comparison.after.kind === "omitted" ? (
                 <dl className="diff-versions">
-                  <dt>Antes</dt>
+                  <dt>{tr("Antes")}</dt>
                   <dd>
                     <VersionSummary version={comparison.before} />
                   </dd>
-                  <dt>Depois</dt>
+                  <dt>{tr("Depois")}</dt>
                   <dd>
                     <VersionSummary version={comparison.after} />
                   </dd>
@@ -201,7 +210,7 @@ function WorkingDiff({
                 <>
                   {comparison.beforeText === comparison.afterText && (
                     <p className="context-muted">
-                      Sem alteração de conteúdo nesta comparação.
+                      {tr("Sem alteração de conteúdo nesta comparação.")}
                     </p>
                   )}
                   <TextComparison
@@ -209,16 +218,16 @@ function WorkingDiff({
                     after={comparison.afterText}
                   />
                   <details className="git-provenance">
-                    <summary>Origem das duas versões</summary>
+                    <summary>{tr("Origem das duas versões")}</summary>
                     <dl className="repo-info diff-versions">
                       <div>
-                        <dt>Antes</dt>
+                        <dt>{tr("Antes")}</dt>
                         <dd>
                           <VersionSummary version={comparison.before} />
                         </dd>
                       </div>
                       <div>
-                        <dt>Depois</dt>
+                        <dt>{tr("Depois")}</dt>
                         <dd>
                           <VersionSummary version={comparison.after} />
                         </dd>
@@ -332,7 +341,7 @@ export function WorkingTreeView({
     <section className="git-surface" aria-labelledby="working-heading">
       <WorkHeading
         id="working-heading"
-        title="Árvore e comparação"
+        title={tr("Árvore e comparação")}
         icon="git"
         actions={
           <button
@@ -341,7 +350,8 @@ export function WorkingTreeView({
             disabled={loading || capturing}
             onClick={refresh}
           >
-            <VisualIcon name="refresh" /> Atualizar alterações
+            <VisualIcon name="refresh" />
+            {" " + tr("Atualizar alterações")}
           </button>
         }
       />
@@ -349,9 +359,9 @@ export function WorkingTreeView({
         <dl className="checkout-reading">
           {cockpitObservation && (
             <div>
-              <dt>Branch na leitura do cockpit</dt>
+              <dt>{tr("Branch na leitura do cockpit")}</dt>
               <dd>
-                <code>{cockpitObservation.branch ?? "HEAD destacado"}</code>
+                <code>{cockpitObservation.branch ?? tr("HEAD destacado")}</code>
               </dd>
               <dd>
                 <time dateTime={cockpitObservation.observedAt}>
@@ -362,12 +372,12 @@ export function WorkingTreeView({
           )}
           {listing && (
             <div>
-              <dt>HEAD da listagem</dt>
+              <dt>{tr("HEAD da listagem")}</dt>
               <dd>
                 {listing.head ? (
                   <code title={listing.head}>{listing.head.slice(0, 12)}</code>
                 ) : (
-                  "Sem commits"
+                  tr("Sem commits")
                 )}
               </dd>
             </div>
@@ -377,10 +387,10 @@ export function WorkingTreeView({
       <div className="work-grid git-layout">
         <section className="panel" aria-labelledby="git-live-heading">
           <header className="work-panel-heading">
-            <h3 id="git-live-heading">Árvore de trabalho</h3>
+            <h3 id="git-live-heading">{tr("Árvore de trabalho")}</h3>
             {listing && (
               <small>
-                Leitura de{" "}
+                {tr("Leitura de")}{" "}
                 <time dateTime={listing.observedAt}>
                   {dateFormat.format(new Date(listing.observedAt))}
                 </time>
@@ -389,7 +399,7 @@ export function WorkingTreeView({
           </header>
           {loading && (
             <p className="work-message" role="status">
-              Consultando alterações…
+              {tr("Consultando alterações…")}
             </p>
           )}
           {listError && (
@@ -400,10 +410,11 @@ export function WorkingTreeView({
           {listing && !loading && entries.length === 0 && (
             <EmptyState
               icon="check"
-              title="Nenhuma alteração disponível para captura"
+              title={tr("Nenhuma alteração disponível para captura")}
             >
-              A lista mostra os caminhos que podem ser selecionados neste
-              checkout.
+              {tr(
+                "A lista mostra os caminhos que podem ser selecionados neste checkout.",
+              )}
             </EmptyState>
           )}
           {entries.length > 0 && (
@@ -411,7 +422,7 @@ export function WorkingTreeView({
               <div
                 className="git-filters"
                 role="group"
-                aria-label="Filtrar arquivos por estado"
+                aria-label={tr("Filtrar arquivos por estado")}
               >
                 {filters.map((kind) => {
                   const count =
@@ -436,11 +447,11 @@ export function WorkingTreeView({
               </div>
               <fieldset className="git-files" disabled={capturing || loading}>
                 <legend className="visually-hidden">
-                  Arquivos para capturar
+                  {tr("Arquivos para capturar")}
                 </legend>
                 {visible.length === 0 && (
                   <p className="work-message" role="status">
-                    Nenhum arquivo nesta categoria.
+                    {tr("Nenhum arquivo nesta categoria.")}
                   </p>
                 )}
                 {visible.map(({ change, kinds }) => (
@@ -468,10 +479,12 @@ export function WorkingTreeView({
                       <button
                         type="button"
                         className="text-button"
-                        aria-label={"Editar " + change.path + " no Studio"}
+                        aria-label={
+                          "Editar " + change.path + " " + tr("no Studio")
+                        }
                         onClick={() => edit(change.path)}
                       >
-                        Editar
+                        {tr("Editar")}
                       </button>
                     )}
                   </div>
@@ -479,12 +492,15 @@ export function WorkingTreeView({
               </fieldset>
               {listing?.limited && (
                 <p className="work-message">
-                  A lista atingiu o limite de alterações exibidas.
+                  {tr("A lista atingiu o limite de alterações exibidas.")}
                 </p>
               )}
               <div className="context-toolbar git-selection">
                 <small className="work-muted">
-                  {selection.length} de {workingSelectionLimit} selecionados
+                  {selection.length}
+                  {" " + tr("de") + " "}
+                  {workingSelectionLimit}
+                  {" " + tr("selecionados")}
                 </small>
                 <button
                   type="button"
@@ -493,7 +509,7 @@ export function WorkingTreeView({
                   onClick={capture}
                 >
                   <VisualIcon name="archive" />{" "}
-                  {capturing ? "Capturando…" : "Capturar alterações"}
+                  {capturing ? tr("Capturando…") : tr("Capturar alterações")}
                 </button>
               </div>
             </>
@@ -506,16 +522,21 @@ export function WorkingTreeView({
         </section>
         <section className="panel" aria-labelledby="working-saved-heading">
           <header className="work-panel-heading">
-            <h3 id="working-saved-heading">Captura Git preservada</h3>
+            <h3 id="working-saved-heading">{tr("Captura Git preservada")}</h3>
           </header>
           {snapshot === undefined && !captureError && (
             <p className="work-message" role="status">
-              Buscando última captura…
+              {tr("Buscando última captura…")}
             </p>
           )}
           {snapshot === null && (
-            <EmptyState icon="archive" title="Nenhuma captura Git preservada">
-              Selecione arquivos na árvore de trabalho para comparar as versões.
+            <EmptyState
+              icon="archive"
+              title={tr("Nenhuma captura Git preservada")}
+            >
+              {tr(
+                "Selecione arquivos na árvore de trabalho para comparar as versões.",
+              )}
             </EmptyState>
           )}
           {snapshot && (
@@ -527,7 +548,7 @@ export function WorkingTreeView({
                 {" · "}
                 <code>
                   {snapshot.branch ??
-                    (snapshot.head ? "HEAD destacado" : "Sem commits")}
+                    (snapshot.head ? tr("HEAD destacado") : tr("Sem commits"))}
                 </code>
                 {snapshot.head && (
                   <>
@@ -540,10 +561,10 @@ export function WorkingTreeView({
                 )}
               </p>
               <details className="git-provenance">
-                <summary>Proveniência da captura</summary>
+                <summary>{tr("Proveniência da captura")}</summary>
                 <dl className="repo-info">
                   <div>
-                    <dt>Captura</dt>
+                    <dt>{tr("Captura")}</dt>
                     <dd>
                       <code>{snapshot.snapshotId}</code>
                     </dd>
@@ -558,7 +579,7 @@ export function WorkingTreeView({
               </details>
               {file && (
                 <label className="work-field">
-                  <span>Arquivo preservado</span>
+                  <span>{tr("Arquivo preservado")}</span>
                   <select
                     value={file.path}
                     onChange={(event) => setPath(event.target.value)}

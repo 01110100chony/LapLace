@@ -1,11 +1,18 @@
+import { t as tr } from "../locale/index.ts";
 import { VisualIcon } from "../VisualIcon";
 import { nodeKinds, type GraphData, type GraphNode } from "./model";
 
 const sample: readonly GraphNode[] = [
-  { id: "project", kind: "project", label: "Projeto de exemplo", x: 0, y: 0 },
-  { id: "decision", kind: "decision", label: "Decisão", x: 105, y: -15 },
-  { id: "source", kind: "source", label: "Fonte", x: 180, y: 49 },
-  { id: "task", kind: "task", label: "Tarefa", x: -123, y: 34 },
+  {
+    id: "project",
+    kind: "project",
+    label: tr("Projeto de exemplo"),
+    x: 0,
+    y: 0,
+  },
+  { id: "decision", kind: "decision", label: tr("Decisão"), x: 105, y: -15 },
+  { id: "source", kind: "source", label: tr("Fonte"), x: 180, y: 49 },
+  { id: "task", kind: "task", label: tr("Tarefa"), x: -123, y: 34 },
 ];
 
 export function GraphTeaser({
@@ -36,7 +43,7 @@ export function GraphTeaser({
       <span className="surface-heading">
         <VisualIcon name="graph" />
         <strong>KGraph</strong>
-        {preview && <span className="badge">Prévia</span>}
+        {preview && <span className="badge">{tr("Prévia")}</span>}
         <VisualIcon name="forward" />
       </span>
       <svg
@@ -73,12 +80,14 @@ export function GraphTeaser({
       <span className="teaser-footer">
         {data && (
           <span>
-            {data.nodes.length} {data.nodes.length === 1 ? "nó" : "nós"} ·{" "}
-            {data.edges.length}{" "}
-            {data.edges.length === 1 ? "relação" : "relações"}
+            {data.nodes.length} {data.nodes.length === 1 ? tr("nó") : tr("nós")}{" "}
+            · {data.edges.length}{" "}
+            {data.edges.length === 1 ? tr("relação") : tr("relações")}
           </span>
         )}
-        <span>{preview ? "Explorar relações de exemplo" : "Abrir canvas"}</span>
+        <span>
+          {preview ? tr("Explorar relações de exemplo") : tr("Abrir canvas")}
+        </span>
         {kinds.length > 0 && (
           <span className="teaser-legend" aria-hidden="true">
             {kinds.map((kind) => (

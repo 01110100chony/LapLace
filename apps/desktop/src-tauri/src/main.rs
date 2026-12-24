@@ -23,13 +23,24 @@ async fn workspace_list(id: String, sidecar: State<'_, Sidecar>) -> Result<Respo
 #[tauri::command]
 async fn workspace_add_local(
     id: String,
+    locale: Option<String>,
     window: WebviewWindow,
     sidecar: State<'_, Sidecar>,
 ) -> Result<Option<Response>, Fault> {
+    let english = locale.as_deref() == Some("en");
     if !ipc::valid_id(&id) {
         return Err(ErrorCode::InvalidRequest.into());
     }
-    let Some(path) = choose_folder(&window, "Selecionar repositório Git").await? else {
+    let Some(path) = choose_folder(
+        &window,
+        ui_text(
+            english,
+            "Selecionar repositório Git",
+            "Choose Git repository",
+        ),
+    )
+    .await?
+    else {
         return Ok(None);
     };
     Ok(Some(
@@ -40,14 +51,25 @@ async fn workspace_add_local(
 #[tauri::command]
 async fn clone_start(
     id: String,
+    locale: Option<String>,
     url: String,
     window: WebviewWindow,
     sidecar: State<'_, Sidecar>,
 ) -> Result<Option<Response>, Fault> {
+    let english = locale.as_deref() == Some("en");
     if !ipc::valid_id(&id) || url.len() > 180 {
         return Err(ErrorCode::InvalidRequest.into());
     }
-    let Some(parent) = choose_folder(&window, "Selecionar pasta de destino do clone").await? else {
+    let Some(parent) = choose_folder(
+        &window,
+        ui_text(
+            english,
+            "Selecionar pasta de destino do clone",
+            "Choose clone destination folder",
+        ),
+    )
+    .await?
+    else {
         return Ok(None);
     };
     let plan = sidecar
@@ -63,15 +85,26 @@ async fn clone_start(
     let (sender, receiver) = tokio::sync::oneshot::channel();
     window
         .dialog()
-        .message(format!(
-            "Repositório\n{}\n\nNova pasta\n{}",
-            plan.url, plan.destination
+        .message(if english {
+            format!(
+                "Repository\n{}\n\nNew folder\n{}",
+                plan.url, plan.destination
+            )
+        } else {
+            format!(
+                "Repositório\n{}\n\nNova pasta\n{}",
+                plan.url, plan.destination
+            )
+        })
+        .title(ui_text(
+            english,
+            "Confirmar destino do clone",
+            "Confirm clone destination",
         ))
-        .title("Confirmar destino do clone")
         .parent(&window)
         .buttons(MessageDialogButtons::OkCancelCustom(
-            "Clonar".into(),
-            "Cancelar".into(),
+            ui_text(english, "Clonar", "Clone").into(),
+            ui_text(english, "Cancelar", "Cancel").into(),
         ))
         .show(move |accepted| {
             let _ = sender.send(accepted);
@@ -127,6 +160,14 @@ async fn clone_cancel(
             },
         )
         .await?)
+}
+
+fn ui_text<'a>(english: bool, portuguese: &'a str, english_text: &'a str) -> &'a str {
+    if english {
+        english_text
+    } else {
+        portuguese
+    }
 }
 
 async fn choose_folder(window: &WebviewWindow, title: &str) -> Result<Option<String>, ErrorCode> {
@@ -187,14 +228,25 @@ async fn project_inspect(
 #[tauri::command]
 async fn project_relocate(
     id: String,
+    locale: Option<String>,
     project_id: String,
     window: WebviewWindow,
     sidecar: State<'_, Sidecar>,
 ) -> Result<Option<Response>, Fault> {
+    let english = locale.as_deref() == Some("en");
     if !ipc::valid_id(&id) || !ipc::valid_project_id(&project_id) {
         return Err(ErrorCode::InvalidRequest.into());
     }
-    let Some(path) = choose_folder(&window, "Relocalizar repositório Git").await? else {
+    let Some(path) = choose_folder(
+        &window,
+        ui_text(
+            english,
+            "Relocalizar repositório Git",
+            "Locate Git repository",
+        ),
+    )
+    .await?
+    else {
         return Ok(None);
     };
     Ok(Some(
@@ -413,6 +465,7 @@ async fn working_request(
 #[tauri::command]
 async fn studio_create_worktree(
     id: String,
+    locale: Option<String>,
     project_id: String,
     name: String,
     folder: String,
@@ -420,10 +473,20 @@ async fn studio_create_worktree(
     window: WebviewWindow,
     sidecar: State<'_, Sidecar>,
 ) -> Result<Option<Response>, Fault> {
+    let english = locale.as_deref() == Some("en");
     if !ipc::valid_id(&id) || !ipc::valid_id(&project_id) || name.len() > 128 || folder.len() > 64 {
         return Err(ErrorCode::InvalidRequest.into());
     }
-    let Some(parent) = choose_folder(&window, "Escolher pasta-pai da nova worktree").await? else {
+    let Some(parent) = choose_folder(
+        &window,
+        ui_text(
+            english,
+            "Escolher pasta-pai da nova worktree",
+            "Choose the new worktree's parent folder",
+        ),
+    )
+    .await?
+    else {
         return Ok(None);
     };
     Ok(Some(
@@ -462,6 +525,7 @@ async fn compiler_request(
 
 async fn confirm_native_dialog(
     window: &WebviewWindow,
+    english: bool,
     title: &str,
     message: String,
     confirm_label: &str,
@@ -474,7 +538,7 @@ async fn confirm_native_dialog(
         .parent(window)
         .buttons(MessageDialogButtons::OkCancelCustom(
             confirm_label.into(),
-            "Cancelar".into(),
+            ui_text(english, "Cancelar", "Cancel").into(),
         ))
         .show(move |accepted| {
             let _ = sender.send(accepted);
@@ -485,10 +549,12 @@ async fn confirm_native_dialog(
 #[tauri::command]
 async fn memory_request(
     id: String,
+    locale: Option<String>,
     mut request: MemoryRequest,
     window: WebviewWindow,
     sidecar: State<'_, Sidecar>,
 ) -> Result<Response, Fault> {
+    let english = locale.as_deref() == Some("en");
     match &mut request {
         MemoryRequest::PurgeStart {
             target_kind,
@@ -499,12 +565,24 @@ async fn memory_request(
         } => {
             let accepted = confirm_native_dialog(
                 &window,
-                "Confirmar expurgo definitivo",
-                format!(
-                    "Confirma expurgar permanentemente {} ({})?\n\nMotivo: {}",
-                    target_kind, target_id, reason
+                english,
+                ui_text(
+                    english,
+                    "Confirmar expurgo definitivo",
+                    "Confirm permanent purge",
                 ),
-                "Confirmar expurgo",
+                if english {
+                    format!(
+                        "Permanently purge {} ({})?\n\nReason: {}",
+                        target_kind, target_id, reason
+                    )
+                } else {
+                    format!(
+                        "Confirma expurgar permanentemente {} ({})?\n\nMotivo: {}",
+                        target_kind, target_id, reason
+                    )
+                },
+                ui_text(english, "Confirmar expurgo", "Purge"),
             )
             .await;
             if !accepted {
@@ -521,12 +599,14 @@ async fn memory_request(
         } => {
             let accepted = confirm_native_dialog(
                 &window,
-                "Confirmar exceção de exportação",
-                format!(
-                    "Confirma conceder exceção escopada para destino {}?\n\nBundle SHA-256: {}\nMotivo: {}",
-                    destination_id, bundle_digest, reason
-                ),
-                "Conceder exceção",
+                english,
+                ui_text(english, "Confirmar exceção de exportação", "Confirm export exception"),
+                if english {
+                    format!("Grant a scoped exception for destination {}?\n\nBundle SHA-256: {}\nReason: {}", destination_id, bundle_digest, reason)
+                } else {
+                    format!("Confirma conceder exceção escopada para destino {}?\n\nBundle SHA-256: {}\nMotivo: {}", destination_id, bundle_digest, reason)
+                },
+                ui_text(english, "Conceder exceção", "Grant exception"),
             )
             .await;
             if !accepted {
@@ -542,12 +622,24 @@ async fn memory_request(
         } => {
             let accepted = confirm_native_dialog(
                 &window,
-                "Confirmar reconstrução de DirtyOverlay",
-                format!(
-                    "Confirma reconstruir o overlay {} no diretório descartável abaixo?\n\n{}",
-                    overlay_id, target_dir
+                english,
+                ui_text(
+                    english,
+                    "Confirmar reconstrução de DirtyOverlay",
+                    "Confirm DirtyOverlay reconstruction",
                 ),
-                "Reconstruir overlay",
+                if english {
+                    format!(
+                        "Reconstruct overlay {} in this disposable directory?\n\n{}",
+                        overlay_id, target_dir
+                    )
+                } else {
+                    format!(
+                        "Confirma reconstruir o overlay {} no diretório descartável abaixo?\n\n{}",
+                        overlay_id, target_dir
+                    )
+                },
+                ui_text(english, "Reconstruir overlay", "Reconstruct"),
             )
             .await;
             if !accepted {
@@ -563,10 +655,12 @@ async fn memory_request(
 #[tauri::command]
 async fn planner_request(
     id: String,
+    locale: Option<String>,
     mut request: PlannerRequest,
     window: WebviewWindow,
     sidecar: State<'_, Sidecar>,
 ) -> Result<Response, Fault> {
+    let english = locale.as_deref() == Some("en");
     match &mut request {
         PlannerRequest::ExecutionStart {
             command_argv: Some(_),
@@ -580,12 +674,14 @@ async fn planner_request(
         } => {
             let accepted = confirm_native_dialog(
                 &window,
-                "Confirmar aplicação local (OCC)",
-                format!(
-                    "Confirma capturar DirtyOverlay preventivo e aplicar o diff da execução {} na worktree de origem?\n\nDiff SHA-256: {}",
-                    execution_id, expected_diff_digest
-                ),
-                "Aplicar localmente",
+                english,
+                ui_text(english, "Confirmar aplicação local (OCC)", "Confirm local application (OCC)"),
+                if english {
+                    format!("Capture a recovery DirtyOverlay and apply run {}'s diff to the source worktree?\n\nDiff SHA-256: {}", execution_id, expected_diff_digest)
+                } else {
+                    format!("Confirma capturar DirtyOverlay preventivo e aplicar o diff da execução {} na worktree de origem?\n\nDiff SHA-256: {}", execution_id, expected_diff_digest)
+                },
+                ui_text(english, "Aplicar localmente", "Apply"),
             )
             .await;
             if !accepted {
@@ -602,12 +698,14 @@ async fn planner_request(
         } => {
             let accepted = confirm_native_dialog(
                 &window,
-                "Confirmar aprovação de verificador",
-                format!(
-                    "Confirma aprovar a tupla exata do verificador {}?\n\nRevisor: {}\nDefinition SHA-256: {}",
-                    definition_id, reviewer, expected_definition_digest
-                ),
-                "Aprovar verificador",
+                english,
+                ui_text(english, "Confirmar aprovação de verificador", "Confirm verifier approval"),
+                if english {
+                    format!("Approve the exact tuple for verifier {}?\n\nReviewer: {}\nDefinition SHA-256: {}", definition_id, reviewer, expected_definition_digest)
+                } else {
+                    format!("Confirma aprovar a tupla exata do verificador {}?\n\nRevisor: {}\nDefinition SHA-256: {}", definition_id, reviewer, expected_definition_digest)
+                },
+                ui_text(english, "Aprovar verificador", "Approve"),
             )
             .await;
             if !accepted {
@@ -643,10 +741,12 @@ async fn intelligence_request(
 #[tauri::command]
 async fn codex_request(
     id: String,
+    locale: Option<String>,
     mut request: CodexRequest,
     window: WebviewWindow,
     sidecar: State<'_, Sidecar>,
 ) -> Result<Response, Fault> {
+    let english = locale.as_deref() == Some("en");
     if let CodexRequest::Start {
         project_id,
         context_id,
@@ -671,9 +771,18 @@ async fn codex_request(
         }
         let dialog = match approval.mode {
             CodexMode::VerifiedIsolated => Some((
-                "Autorizar consulta ao Codex",
-                "Autoriza o envio da pergunta e das fontes da prévia para OpenAI Codex?".into(),
-                "Autorizar envio",
+                ui_text(
+                    english,
+                    "Autorizar consulta ao Codex",
+                    "Authorize Codex query",
+                ),
+                ui_text(
+                    english,
+                    "Autoriza o envio da pergunta e das fontes da prévia para OpenAI Codex?",
+                    "Send the question and the previewed sources to OpenAI Codex?",
+                )
+                .into(),
+                ui_text(english, "Autorizar envio", "Authorize sending"),
             )),
             CodexMode::MockDevelopment => None,
             CodexMode::UnconfinedWorkspaceDevelopment => {
@@ -684,16 +793,31 @@ async fn codex_request(
                     .collect::<Vec<_>>()
                     .join("\n");
                 Some((
-                    "Modo de desenvolvimento — acesso de leitura não isolado",
-                    format!(
+                    ui_text(
+                        english,
+                        "Modo de desenvolvimento — acesso de leitura não isolado",
+                        "Development mode — unconfined read access",
+                    ),
+                    if english {
+                        format!(
+                            "Codex will run in read-only mode. This configuration cannot guarantee that Codex will only read the selected files. Keep confidential projects, credentials, and sensitive data out of this mode.\n\n\
+                            Project {}\nSnapshot {}\nSHA-256 {}\n\n\
+                            Destination OpenAI Codex\nWorkspace Dev mode\nRead confinement unverified\n\n\
+                            Selected files\n{}\n\n{} source bytes · {} input bytes",
+                            approval.project_name, context_id, approval.snapshot_digest,
+                            sources, approval.source_bytes, approval.prompt_bytes,
+                        )
+                    } else {
+                        format!(
                         "O Codex será executado em modo somente leitura, mas essa configuração não garante que ele só consiga acessar os arquivos selecionados. Não utilize projetos confidenciais, credenciais ou dados sensíveis neste modo.\n\n\
                         Projeto {}\nCaptura {}\nSHA-256 {}\n\n\
                         Destino OpenAI Codex\nModo Workspace Dev\nIsolamento de leitura não verificado\n\n\
                         Arquivos selecionados\n{}\n\n{} bytes de fontes · {} bytes de entrada",
                         approval.project_name, context_id, approval.snapshot_digest,
                         sources, approval.source_bytes, approval.prompt_bytes,
-                    ),
-                    "Autorizar esta consulta",
+                    )
+                    },
+                    ui_text(english, "Autorizar esta consulta", "Authorize this query"),
                 ))
             }
         };
@@ -706,7 +830,7 @@ async fn codex_request(
                 .parent(&window)
                 .buttons(MessageDialogButtons::OkCancelCustom(
                     button.into(),
-                    "Cancelar".into(),
+                    ui_text(english, "Cancelar", "Cancel").into(),
                 ))
                 .show(move |accepted| {
                     let _ = sender.send(accepted);

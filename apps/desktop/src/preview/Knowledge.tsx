@@ -1,3 +1,4 @@
+import { t as tr } from "../locale/index.ts";
 import { VisualIcon } from "../VisualIcon";
 import { useState } from "react";
 import { memoryRecords, sources } from "./fixtures";
@@ -31,9 +32,9 @@ export function MemoryExplorer({
     active?.revisions[0];
   return (
     <div className="preview-workbench">
-      <PreviewSection title="Registros de memória" icon="archive">
+      <PreviewSection title={tr("Registros de memória")} icon="archive">
         <label className="preview-input">
-          <span>Filtrar registros</span>
+          <span>{tr("Filtrar registros")}</span>
           <input
             type="search"
             value={query}
@@ -58,11 +59,11 @@ export function MemoryExplorer({
           </ul>
         ) : (
           <p className="preview-muted">
-            Nenhum registro corresponde ao filtro.
+            {tr("Nenhum registro corresponde ao filtro.")}
           </p>
         )}
       </PreviewSection>
-      <PreviewSection title="Revisão e origem" icon="decision">
+      <PreviewSection title={tr("Revisão e origem")} icon="decision">
         {active && revision ? (
           <>
             <p className="preview-detail-title">{active.title}</p>
@@ -79,14 +80,15 @@ export function MemoryExplorer({
                 className="text-button"
                 onClick={() => navigate("graph", active.id)}
               >
-                Localizar no KGraph <VisualIcon name="forward" />
+                {tr("Localizar no KGraph") + " "}
+                <VisualIcon name="forward" />
               </button>
             </div>
             <PreviewLinks ids={["replay"]} navigate={navigate} />
           </>
         ) : (
           <p className="preview-muted">
-            Escolha um registro para examinar sua revisão.
+            {tr("Escolha um registro para examinar sua revisão.")}
           </p>
         )}
       </PreviewSection>
@@ -108,9 +110,9 @@ export function ContextCompiler({ navigate }: { navigate: NavigatePreview }) {
 
   return (
     <div className="preview-workbench">
-      <PreviewSection title="Seleção e orçamento">
+      <PreviewSection title={tr("Seleção e orçamento")}>
         <fieldset className="preview-checks">
-          <legend>Fontes disponíveis</legend>
+          <legend>{tr("Fontes disponíveis")}</legend>
           {sources.map((source) => (
             <label key={source.id}>
               <input
@@ -127,7 +129,8 @@ export function ContextCompiler({ navigate }: { navigate: NavigatePreview }) {
               <span>
                 <code>{source.path}</code>
                 <small>
-                  {source.kind} · {source.tokens} tokens estimados
+                  {tr(source.kind)} · {source.tokens}
+                  {" " + tr("tokens estimados")}
                 </small>
               </span>
             </label>
@@ -135,7 +138,7 @@ export function ContextCompiler({ navigate }: { navigate: NavigatePreview }) {
         </fieldset>
         <label className="preview-input">
           <span>
-            Orçamento em tokens{" "}
+            {tr("Orçamento em tokens")}{" "}
             <span className="budget-label" aria-hidden="true">
               {budget}
             </span>
@@ -150,7 +153,7 @@ export function ContextCompiler({ navigate }: { navigate: NavigatePreview }) {
           />
         </label>
       </PreviewSection>
-      <PreviewSection title="Manifesto de exemplo">
+      <PreviewSection title={tr("Manifesto de exemplo")}>
         <BudgetSpectrum manifest={manifest} budget={budget} />
         {manifest.length ? (
           <ul className="preview-events">
@@ -159,19 +162,19 @@ export function ContextCompiler({ navigate }: { navigate: NavigatePreview }) {
                 <code>{source.path}</code>
                 <small data-included={source.included}>
                   {source.included
-                    ? "Incluída por inteiro"
-                    : "Omitida pelo limite"}
+                    ? tr("Incluída por inteiro")
+                    : tr("Omitida pelo limite")}
                 </small>
               </li>
             ))}
           </ul>
         ) : (
           <p className="preview-muted">
-            Nenhuma fonte selecionada para o pacote.
+            {tr("Nenhuma fonte selecionada para o pacote.")}
           </p>
         )}
         <details className="preview-disclosure">
-          <summary>Inspecionar pacote</summary>
+          <summary>{tr("Inspecionar pacote")}</summary>
           <pre className="preview-code" tabIndex={0}>
             {JSON.stringify(
               {

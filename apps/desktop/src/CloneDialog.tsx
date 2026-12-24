@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import {
   parseGitHubRepository,
   type CloneJob,
@@ -15,11 +16,11 @@ type Props = {
 };
 
 const phases: Record<ClonePhase, string> = {
-  connecting: "Conectando ao GitHub…",
-  receiving: "Recebendo objetos…",
-  resolving: "Resolvendo deltas…",
-  checking_out: "Preparando checkout…",
-  registering: "Adicionando ao catálogo…",
+  connecting: tr("Conectando ao GitHub…"),
+  receiving: tr("Recebendo objetos…"),
+  resolving: tr("Resolvendo deltas…"),
+  checking_out: tr("Preparando checkout…"),
+  registering: tr("Adicionando ao catálogo…"),
 };
 
 export function CloneDialog({ dialogRef, client, onSelected }: Props) {
@@ -36,12 +37,12 @@ export function CloneDialog({ dialogRef, client, onSelected }: Props) {
   const busy = monitoring || running;
   const status = running
     ? job.state === "cancelling"
-      ? "Cancelando clone…"
+      ? tr("Cancelando clone…")
       : phases[job.phase]
     : job?.state === "cancelled"
-      ? "Clone cancelado."
+      ? tr("Clone cancelado.")
       : monitoring
-        ? "Aguardando seleção e confirmação do destino…"
+        ? tr("Aguardando seleção e confirmação do destino…")
         : "";
 
   async function monitor(start: () => Promise<CloneJob | null>) {
@@ -113,18 +114,18 @@ export function CloneDialog({ dialogRef, client, onSelected }: Props) {
       onClose={reset}
     >
       <div className="dialog-heading">
-        <h2 id={heading}>Clonar do GitHub</h2>
+        <h2 id={heading}>{tr("Clonar do GitHub")}</h2>
         <button
           className="icon-button"
           disabled={busy}
           onClick={() => dialogRef.current?.close()}
-          aria-label="Fechar"
+          aria-label={tr("Fechar")}
         >
           <VisualIcon name="close" />
         </button>
       </div>
       <form className="task-fields" onSubmit={submit} aria-labelledby={heading}>
-        <label htmlFor={input}>URL HTTPS do repositório</label>
+        <label htmlFor={input}>{tr("URL HTTPS do repositório")}</label>
         <input
           id={input}
           name="url"
@@ -146,7 +147,9 @@ export function CloneDialog({ dialogRef, client, onSelected }: Props) {
             setInvalidUrl(false);
           }}
         />
-        <small id={hint}>Formato https://github.com/conta/repositorio</small>
+        <small id={hint}>
+          {tr("Formato https://github.com/conta/repositorio")}
+        </small>
         {job && <p className="clone-path">{job.destination}</p>}
         <p className={status ? undefined : "visually-hidden"} role="status">
           {status}
@@ -164,7 +167,7 @@ export function CloneDialog({ dialogRef, client, onSelected }: Props) {
           role="alert"
         >
           {invalidUrl
-            ? "Informe a URL HTTPS de um repositório em github.com."
+            ? tr("Informe a URL HTTPS de um repositório em github.com.")
             : failure}
           {job?.leftover && <p className="clone-path">{job.leftover}</p>}
         </div>
@@ -177,7 +180,7 @@ export function CloneDialog({ dialogRef, client, onSelected }: Props) {
                   className="button"
                   onClick={() => void monitor(() => client.status(job.cloneId))}
                 >
-                  Consultar andamento
+                  {tr("Consultar andamento")}
                 </button>
               )}
               <button
@@ -190,12 +193,12 @@ export function CloneDialog({ dialogRef, client, onSelected }: Props) {
                 }
                 onClick={() => void cancel(job.cloneId)}
               >
-                Cancelar clone
+                {tr("Cancelar clone")}
               </button>
             </>
           ) : (
             <button className="button primary" type="submit" disabled={busy}>
-              Selecionar destino
+              {tr("Selecionar destino")}
             </button>
           )}
         </div>

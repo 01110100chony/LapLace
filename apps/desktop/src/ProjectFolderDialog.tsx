@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { useId, useRef, useState, type RefObject } from "react";
 import type { Project } from "@laplace/contracts";
 import { errorMessage } from "./ipc";
@@ -64,28 +65,33 @@ export function ProjectFolderDialog({
     >
       <div className="dialog-heading">
         <h2 id={headingId}>
-          {mode === "import" ? "Adicionar projeto" : "Relocalizar projeto"}
+          {mode === "import"
+            ? tr("Adicionar projeto")
+            : tr("Relocalizar projeto")}
         </h2>
         <button
           className="icon-button"
           disabled={busy}
           onClick={() => dialogRef.current?.close()}
-          aria-label="Fechar"
+          aria-label={tr("Fechar")}
         >
           <VisualIcon name="close" />
         </button>
       </div>
       <p id={descriptionId}>
         {mode === "import"
-          ? "Escolha uma pasta de um repositório Git no seu computador."
-          : "Selecione o mesmo checkout Git na nova localização. O projeto mantém seu nome e registro."}
+          ? tr("Escolha uma pasta de um repositório Git no seu computador.")
+          : tr(
+              "Selecione o mesmo checkout Git na nova localização. O projeto mantém seu nome e registro.",
+            )}
       </p>
       <p className={failure ? "dialog-error" : "visually-hidden"} role="alert">
         {failure}
       </p>
       {busy && (
         <p className="loading" role="status">
-          <span aria-hidden="true" /> Aguardando seleção ou leitura do Git…
+          <span aria-hidden="true" />
+          {" " + tr("Aguardando seleção ou leitura do Git…")}
         </p>
       )}
       <div className="dialog-actions">
@@ -94,7 +100,7 @@ export function ProjectFolderDialog({
           disabled={busy}
           onClick={() => dialogRef.current?.close()}
         >
-          Cancelar
+          {tr("Cancelar")}
         </button>
         <button
           className="button primary"
@@ -106,7 +112,7 @@ export function ProjectFolderDialog({
             if (!busy) void select();
           }}
         >
-          Selecionar pasta
+          {tr("Selecionar pasta")}
         </button>
       </div>
     </dialog>

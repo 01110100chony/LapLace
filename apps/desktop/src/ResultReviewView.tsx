@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import type {
   ResultReview,
   ReviewChoice,
@@ -9,8 +10,8 @@ import { createLatestRequest } from "./workspace";
 
 type Client = ReturnType<typeof createDesktopClient>["execution"];
 const choiceLabel: Record<ReviewChoice, string> = {
-  approved: "Diff aprovado",
-  rejected: "Diff recusado",
+  approved: tr("Diff aprovado"),
+  rejected: tr("Diff recusado"),
 };
 
 export function ResultReviewView({
@@ -82,14 +83,17 @@ export function ResultReviewView({
   }
 
   return (
-    <section className="result-review" aria-label="Revisão do diff simulado">
-      <h4>Revisão do diff simulado</h4>
+    <section
+      className="result-review"
+      aria-label={tr("Revisão do diff simulado")}
+    >
+      <h4>{tr("Revisão do diff simulado")}</h4>
       {status && (
         <>
           <p role="status">
             {status.latest
               ? choiceLabel[status.latest.choice]
-              : "Aguardando revisão"}
+              : tr("Aguardando revisão")}
           </p>
           <div className="context-toolbar">
             <button
@@ -98,7 +102,7 @@ export function ResultReviewView({
               disabled={pending || status.latest?.choice === "approved"}
               onClick={() => submit("approved")}
             >
-              Aprovar diff
+              {tr("Aprovar diff")}
             </button>
             <button
               type="button"
@@ -106,7 +110,7 @@ export function ResultReviewView({
               disabled={pending || status.latest?.choice === "rejected"}
               onClick={() => submit("rejected")}
             >
-              Recusar diff
+              {tr("Recusar diff")}
             </button>
           </div>
         </>
@@ -122,7 +126,7 @@ export function ResultReviewView({
             disabled={pending}
             onClick={load}
           >
-            Atualizar revisão
+            {tr("Atualizar revisão")}
           </button>
         </>
       )}

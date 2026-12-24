@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import type {
   ContextBrowse,
   ContextHistory,
@@ -26,20 +27,21 @@ type Load<T> =
   | { state: "ready"; data: T }
   | { state: "error"; message: string };
 
-const dateFormat = new Intl.DateTimeFormat("pt-BR", {
+const dateFormat = new Intl.DateTimeFormat(activeLocale, {
   dateStyle: "short",
   timeStyle: "medium",
 });
 const statuses: Record<ContextStatus, string> = {
-  complete: "Válida",
-  partial: "Parcial",
-  invalidated: "Invalidada",
+  complete: tr("Válida"),
+  partial: tr("Parcial"),
+  invalidated: tr("Invalidada"),
 };
 const issues: Record<ContextIssue, string> = {
-  repository_changed:
+  repository_changed: tr(
     "O estado do Git mudou ou deixou de estar disponível durante a captura.",
-  timeout: "O tempo de leitura da captura se esgotou.",
-  source_changed: "Uma fonte mudou durante a captura.",
+  ),
+  timeout: tr("O tempo de leitura da captura se esgotou."),
+  source_changed: tr("Uma fonte mudou durante a captura."),
 };
 
 function ContextTime({ value }: { value: string }) {
@@ -66,55 +68,56 @@ function SnapshotDetail({
     <>
       <header className="section-heading">
         <h3 ref={heading} id="context-result" tabIndex={-1}>
-          Captura {statuses[snapshot.status].toLowerCase()}
+          {tr("Captura") + " "}
+          {statuses[snapshot.status].toLowerCase()}
         </h3>
         {snapshot.status !== "invalidated" && (
           <button className="button" disabled={checking} onClick={validate}>
-            Comparar com estado atual
+            {tr("Comparar com estado atual")}
           </button>
         )}
       </header>
       {snapshot.issue && (
         <p className="service-error" role="status">
-          {issues[snapshot.issue]} Faça uma nova tentativa para preservar os
-          bytes.
+          {issues[snapshot.issue]}
+          {" " + tr("Faça uma nova tentativa para preservar os bytes.")}
         </p>
       )}
       <dl className="repo-info context-metadata">
         <div>
-          <dt>Concluída</dt>
+          <dt>{tr("Concluída")}</dt>
           <dd>
             <ContextTime value={snapshot.completedAt} />
           </dd>
         </div>
         <div>
-          <dt>Branch observada</dt>
+          <dt>{tr("Branch observada")}</dt>
           <dd>
-            <code>{snapshot.branch ?? "HEAD destacado"}</code>
+            <code>{snapshot.branch ?? tr("HEAD destacado")}</code>
           </dd>
         </div>
         <div>
-          <dt>HEAD observado</dt>
+          <dt>{tr("HEAD observado")}</dt>
           <dd>
             {snapshot.head ? (
-              <CopyableHash value={snapshot.head} label="Copiar HEAD" />
+              <CopyableHash value={snapshot.head} label={tr("Copiar HEAD")} />
             ) : (
-              "Sem commits"
+              tr("Sem commits")
             )}
           </dd>
         </div>
         <div>
-          <dt>Raiz observada</dt>
+          <dt>{tr("Raiz observada")}</dt>
           <dd>
             <code>{snapshot.gitRoot}</code>
           </dd>
         </div>
         <div>
-          <dt>SHA-256 do manifesto</dt>
+          <dt>{tr("SHA-256 do manifesto")}</dt>
           <dd>
             <CopyableHash
               value={snapshot.digest}
-              label="Copiar digest do manifesto"
+              label={tr("Copiar digest do manifesto")}
             />
           </dd>
         </div>
@@ -276,17 +279,18 @@ export function ContextView({
   function validate() {
     if (!snapshot || busy || detailBusy || validating) return;
     setValidating(true);
-    setMessage("Comparando com o estado atual…");
+    setMessage(tr("Comparando com o estado atual…"));
     setProblem("");
     void requests.validation.run(
       () => client.validate(projectId, snapshot.contextId),
       (result) => {
         setValidating(false);
         const states = {
-          matches: "A seleção e o estado Git correspondem à captura.",
-          differs: "A seleção ou o estado Git difere da captura histórica.",
-          inconclusive:
+          matches: tr("A seleção e o estado Git correspondem à captura."),
+          differs: tr("A seleção ou o estado Git difere da captura histórica."),
+          inconclusive: tr(
             "O estado mudou durante a verificação. Tente novamente.",
+          ),
         };
         setMessage(
           `${states[result.state]} ${dateFormat.format(new Date(result.checkedAt))}`,
@@ -314,14 +318,15 @@ export function ContextView({
       <WorkHeading
         id="context-heading"
         icon="layers"
-        title="Contexto"
+        title={tr("Contexto")}
         actions={
           <button
             className="button"
             aria-controls="context-source-picker"
             onClick={() => openDisclosure(sourcesPanel.current)}
           >
-            <VisualIcon name="folder" /> Selecionar fontes
+            <VisualIcon name="folder" />
+            {" " + tr("Selecionar fontes")}
           </button>
         }
       />
@@ -342,7 +347,7 @@ export function ContextView({
         </div>
         <aside
           className="work-stack investigation-inspector"
-          aria-label="Fontes e proveniência"
+          aria-label={tr("Fontes e proveniência")}
         >
           {snapshot && (
             <section
@@ -361,7 +366,10 @@ export function ContextView({
                 </p>
               )}
               <h4>
-                {snapshot.included} incluídos · {snapshot.omitted} omitidos
+                {snapshot.included}
+                {" " + tr("incluídos ·") + " "}
+                {snapshot.omitted}
+                {" " + tr("omitidos")}
               </h4>
               <ul className="context-list context-entries">
                 {snapshot.entries.map((entry) => (
@@ -374,14 +382,17 @@ export function ContextView({
                       </code>
                     </strong>
                     {entry.outcome === "omitted" ? (
-                      <p>Omitido · {omissionLabels[entry.reason]}</p>
+                      <p>
+                        {tr("Omitido ·") + " "}
+                        {omissionLabels[entry.reason]}
+                      </p>
                     ) : (
                       <>
                         <p>
-                          Árvore de trabalho ·{" "}
+                          {tr("Árvore de trabalho ·")}{" "}
                           {entry.index.length
-                            ? "Rastreado no índice"
-                            : "Sem entrada no índice"}{" "}
+                            ? tr("Rastreado no índice")
+                            : tr("Sem entrada no índice")}{" "}
                           · {entry.size} B
                         </p>
                         <p>
@@ -389,12 +400,12 @@ export function ContextView({
                         </p>
                         {entry.index.length > 0 && (
                           <details>
-                            <summary>Versões no índice</summary>
+                            <summary>{tr("Versões no índice")}</summary>
                             <ul className="context-list">
                               {entry.index.map((stage) => (
                                 <li key={stage.stage}>
-                                  Estágio {stage.stage} ·{" "}
-                                  <code>{stage.oid}</code>
+                                  {tr("Estágio") + " "}
+                                  {stage.stage} · <code>{stage.oid}</code>
                                 </li>
                               ))}
                             </ul>
@@ -413,18 +424,18 @@ export function ContextView({
             aria-labelledby="context-history"
           >
             <header className="work-panel-heading">
-              <h3 id="context-history">Capturas</h3>
+              <h3 id="context-history">{tr("Capturas")}</h3>
             </header>
             {history.state === "loading" && (
               <p className="work-message" role="status">
-                Carregando histórico…
+                {tr("Carregando histórico…")}
               </p>
             )}
             {history.state === "error" && (
               <p className="work-message" role="alert">
                 {history.message}{" "}
                 <button className="text-button" onClick={() => readHistory()}>
-                  Tentar novamente
+                  {tr("Tentar novamente")}
                 </button>
               </p>
             )}
@@ -445,7 +456,8 @@ export function ContextView({
                           <VisualIcon name="archive" />
                           <span className="work-row-copy">
                             <strong>
-                              {statuses[item.status]} · {item.included} fontes
+                              {statuses[item.status]} · {item.included}
+                              {" " + tr("fontes")}
                             </strong>
                             <small>
                               <ContextTime value={item.completedAt} /> ·{" "}
@@ -454,7 +466,7 @@ export function ContextView({
                                   {item.head.slice(0, 12)}
                                 </code>
                               ) : (
-                                "Sem commits"
+                                tr("Sem commits")
                               )}
                             </small>
                           </span>
@@ -464,20 +476,25 @@ export function ContextView({
                     ))}
                   </ul>
                 ) : (
-                  <EmptyState icon="archive" title="Nenhuma captura salva">
-                    Selecione fontes para preservar uma primeira leitura.
+                  <EmptyState
+                    icon="archive"
+                    title={tr("Nenhuma captura salva")}
+                  >
+                    {tr(
+                      "Selecione fontes para preservar uma primeira leitura.",
+                    )}
                   </EmptyState>
                 )}
                 <div className="context-toolbar">
                   <button className="text-button" onClick={() => readHistory()}>
-                    Atualizar histórico
+                    {tr("Atualizar histórico")}
                   </button>
                   {history.data.nextBefore && (
                     <button
                       className="text-button"
                       onClick={() => readHistory(history.data.nextBefore)}
                     >
-                      Mais antigas
+                      {tr("Mais antigas")}
                     </button>
                   )}
                 </div>
@@ -485,7 +502,7 @@ export function ContextView({
             )}
             {detailBusy && (
               <p className="work-message" role="status">
-                Abrindo captura…
+                {tr("Abrindo captura…")}
               </p>
             )}
           </section>
@@ -493,10 +510,10 @@ export function ContextView({
             ref={sourcesPanel}
             id="context-source-picker"
             icon="folder"
-            title="Fontes da árvore de trabalho"
+            title={tr("Fontes da árvore de trabalho")}
             detail={
               selected.length
-                ? `${selected.length} arquivos selecionados`
+                ? tr("{0} arquivos selecionados", selected.length)
                 : undefined
             }
           >
@@ -509,7 +526,8 @@ export function ContextView({
                       readFolder(folder.split("/").slice(0, -1).join("/"))
                     }
                   >
-                    <VisualIcon name="back" /> Pasta acima
+                    <VisualIcon name="back" />
+                    {" " + tr("Pasta acima")}
                   </button>
                 )}
                 <code>{folder || "/"}</code>
@@ -522,7 +540,7 @@ export function ContextView({
                 }}
               >
                 <label htmlFor="context-prefix">
-                  Filtrar por início do nome
+                  {tr("Filtrar por início do nome")}
                 </label>
                 <input
                   id="context-prefix"
@@ -530,11 +548,11 @@ export function ContextView({
                   maxLength={128}
                   onChange={(event) => setPrefix(event.target.value)}
                 />
-                <button className="button">Filtrar</button>
+                <button className="button">{tr("Filtrar")}</button>
               </form>
               {browse.state === "loading" && (
                 <p role="status" className="empty">
-                  Carregando fontes…
+                  {tr("Carregando fontes…")}
                 </p>
               )}
               {browse.state === "error" && (
@@ -544,15 +562,15 @@ export function ContextView({
                     className="text-button"
                     onClick={() => readFolder(folder, prefix)}
                   >
-                    Tentar novamente
+                    {tr("Tentar novamente")}
                   </button>
                 </p>
               )}
               {browse.state === "ready" && (
                 <fieldset className="context-files">
-                  <legend>Arquivos e pastas desta pasta</legend>
+                  <legend>{tr("Arquivos e pastas desta pasta")}</legend>
                   {browse.data.items.length === 0 && (
-                    <p className="empty">Nenhuma fonte disponível.</p>
+                    <p className="empty">{tr("Nenhuma fonte disponível.")}</p>
                   )}
                   {browse.data.items.map(({ path, kind }) =>
                     kind === "folder" ? (
@@ -582,15 +600,16 @@ export function ContextView({
                   )}
                   {browse.data.limited && (
                     <p className="empty">
-                      Limite da listagem atingido. Filtre por nome ou informe o
-                      caminho.
+                      {tr(
+                        "Limite da listagem atingido. Filtre por nome ou informe o caminho.",
+                      )}
                     </p>
                   )}
                 </fieldset>
               )}
               <div className="source-tools">
                 <details>
-                  <summary>Adicionar pelo caminho</summary>
+                  <summary>{tr("Adicionar pelo caminho")}</summary>
                   <form
                     className="context-form"
                     onSubmit={(event) => {
@@ -606,7 +625,7 @@ export function ContextView({
                     }}
                   >
                     <label htmlFor="context-manual">
-                      Caminho relativo (use /)
+                      {tr("Caminho relativo (use /)")}
                     </label>
                     <input
                       id="context-manual"
@@ -623,13 +642,16 @@ export function ContextView({
                         selected.length >= maxContextFiles
                       }
                     >
-                      Selecionar
+                      {tr("Selecionar")}
                     </button>
                   </form>
                 </details>
                 <details className="context-selection">
                   <summary>
-                    {selected.length} de {maxContextFiles} arquivos selecionados
+                    {selected.length}
+                    {" " + tr("de") + " "}
+                    {maxContextFiles}
+                    {" " + tr("arquivos selecionados")}
                   </summary>
                   {selected.length > 0 && (
                     <ul className="context-list">
@@ -642,7 +664,7 @@ export function ContextView({
                             disabled={busy}
                             onClick={() => toggle(path)}
                           >
-                            Remover
+                            {tr("Remover")}
                           </button>
                         </li>
                       ))}
@@ -655,11 +677,12 @@ export function ContextView({
                 disabled={busy || !selected.length}
                 onClick={capture}
               >
-                <VisualIcon name="archive" /> Capturar contexto
+                <VisualIcon name="archive" />
+                {" " + tr("Capturar contexto")}
               </button>
               {busy && (
                 <p className="empty" role="status">
-                  Capturando e verificando os arquivos…
+                  {tr("Capturando e verificando os arquivos…")}
                 </p>
               )}
             </div>
@@ -667,8 +690,8 @@ export function ContextView({
           <WorkDisclosure
             ref={providerPanel}
             icon="search"
-            title="Consulta com Codex"
-            detail="Verificar provedor e revisar fontes"
+            title={tr("Consulta com Codex")}
+            detail={tr("Verificar provedor e revisar fontes")}
             onOpen={() => setProviderActivated(true)}
           >
             {providerActivated && (
@@ -685,8 +708,10 @@ export function ContextView({
           </WorkDisclosure>
           <WorkDisclosure
             icon="layers"
-            title="Compilador de Contexto, MCP & Handoff (F2)"
-            detail="Manifesto versionado, grant revogável e consulta auditada"
+            title={tr("Compilador de Contexto, MCP & Handoff (F2)")}
+            detail={tr(
+              "Manifesto versionado, grant revogável e consulta auditada",
+            )}
           >
             <ContextCompilerView
               key={`f2-${projectId}/${scope?.worktreeId ?? "unverified"}`}
@@ -697,8 +722,8 @@ export function ContextView({
             />
           </WorkDisclosure>
           <button type="button" className="desk-link" onClick={openMemory}>
-            <VisualIcon name="archive" /> Abrir memória do projeto{" "}
-            <VisualIcon name="chevron" />
+            <VisualIcon name="archive" />
+            {" " + tr("Abrir memória do projeto")} <VisualIcon name="chevron" />
           </button>
         </aside>
       </div>

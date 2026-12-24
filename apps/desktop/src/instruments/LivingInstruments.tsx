@@ -1,3 +1,4 @@
+import { t as tr } from "../locale/index.ts";
 import type { ReactNode } from "react";
 
 export function Instrument({
@@ -29,7 +30,7 @@ export type RevisionStrataItem = {
 };
 
 export function RevisionStrata({
-  title = "Estratigrafia de revisões",
+  title = tr("Estratigrafia de revisões"),
   detail,
   revisions,
   selectedKey,
@@ -43,7 +44,7 @@ export function RevisionStrata({
 }) {
   return (
     <Instrument title={title} detail={detail}>
-      <ol className="revision-strata" aria-label="Revisões do registro">
+      <ol className="revision-strata" aria-label={tr("Revisões do registro")}>
         {revisions.map(({ key, indexLabel, description }) => (
           <li key={key}>
             <button
@@ -70,7 +71,7 @@ export type BudgetSpectrumEntry = {
 };
 
 export function BudgetSpectrum({
-  title = "Espectro de orçamento",
+  title = tr("Espectro de orçamento"),
   entries,
   budget,
   usedTokens,
@@ -101,7 +102,10 @@ export function BudgetSpectrum({
       title={title}
       detail={
         <>
-          {used} de {budget} tokens estimados
+          {used}
+          {" " + tr("de") + " "}
+          {budget}
+          {" " + tr("tokens estimados")}
         </>
       }
     >
@@ -128,16 +132,18 @@ export function BudgetSpectrum({
         <div className="spectrum-limit" style={{ left: width(safeBudget) }} />
       </div>
       <p className="instrument-note">
-        {requested} solicitados · {effectiveOmitted}{" "}
-        {effectiveOmitted === 1 ? "fonte omitida" : "fontes omitidas"}
+        {requested}
+        {" " + tr("solicitados ·") + " "}
+        {effectiveOmitted}{" "}
+        {effectiveOmitted === 1 ? tr("fonte omitida") : tr("fontes omitidas")}
       </p>
     </Instrument>
   );
 }
 
 export function ConflictComparison({
-  title = "Comparação de conflito",
-  detail = "Revisão humana",
+  title = tr("Comparação de conflito"),
+  detail = tr("Revisão humana"),
   leftTitle,
   leftBody,
   leftFooter,
@@ -173,7 +179,7 @@ export function ConflictComparison({
 }
 
 export function AgentObservatory({
-  title = "Observatório de execução",
+  title = tr("Observatório de execução"),
   attemptLabel,
   stateLabel,
   blocked = false,
@@ -209,7 +215,7 @@ export function AgentObservatory({
           λ
         </text>
       </svg>
-      <ol aria-label="Eventos da tentativa">
+      <ol aria-label={tr("Eventos da tentativa")}>
         {events.map((event) => (
           <li key={event.key}>{event.label}</li>
         ))}
@@ -226,10 +232,10 @@ export type TopologyStepItem = {
 };
 
 export function GitTopology({
-  title = "Topologia do plano",
+  title = tr("Topologia do plano"),
   detail,
-  baseLabel = "Checkout original",
-  branchLabel = "Worktree proposta",
+  baseLabel = tr("Checkout original"),
+  branchLabel = tr("Worktree proposta"),
   steps,
   binding,
   reviewed,
@@ -261,10 +267,10 @@ export function GitTopology({
       detail={
         detail ??
         (reviewed
-          ? "Revisado"
+          ? tr("Revisado")
           : binding
-            ? "Vínculo confirmado"
-            : "Vínculo pendente")
+            ? tr("Vínculo confirmado")
+            : tr("Vínculo pendente"))
       }
     >
       <svg
@@ -272,7 +278,8 @@ export function GitTopology({
         viewBox="0 0 680 130"
         role="img"
         aria-label={
-          `${baseLabel} e ${branchLabel}. Etapas selecionadas: ` +
+          tr("{0} e {1}. Etapas selecionadas:", baseLabel, branchLabel) +
+          " " +
           (selectedNames.join(", ") || "nenhuma")
         }
       >
@@ -326,7 +333,7 @@ export type PreFlightCondition = {
 };
 
 export function PreFlightAstrolabe({
-  title = "Astrolábio de prontidão",
+  title = tr("Astrolábio de prontidão"),
   detail,
   conditions,
 }: {
@@ -375,7 +382,7 @@ export type DivergenceItem = {
 };
 
 export function DivergenceField({
-  title = "Bifurcação de hipóteses",
+  title = tr("Bifurcação de hipóteses"),
   revisionLabel,
   items,
 }: {
@@ -389,7 +396,8 @@ export function DivergenceField({
       title={title}
       detail={
         <>
-          Base Git <code>{revisionLabel}</code>
+          {tr("Base Git") + " "}
+          <code>{revisionLabel}</code>
         </>
       }
     >
@@ -398,7 +406,8 @@ export function DivergenceField({
         viewBox="0 0 700 154"
         role="img"
         aria-label={
-          "Trajetórias da mesma base: " +
+          tr("Trajetórias da mesma base:") +
+          " " +
           items.map(({ title: itemTitle }) => itemTitle).join(", ")
         }
       >
@@ -445,7 +454,7 @@ export type ChronoscopeEvent = {
 };
 
 export function Chronoscope({
-  title = "Cronoscópio bitemporal",
+  title = tr("Cronoscópio bitemporal"),
   events,
   baseId,
   targetId,
@@ -460,7 +469,9 @@ export function Chronoscope({
   if (events.length === 0) {
     return (
       <Instrument title={title}>
-        <p className="instrument-note">Nenhum marco bitemporal disponível.</p>
+        <p className="instrument-note">
+          {tr("Nenhum marco bitemporal disponível.")}
+        </p>
       </Instrument>
     );
   }
@@ -507,10 +518,10 @@ export function Chronoscope({
     >
       <svg className="instrument-svg" viewBox="0 0 680 132" aria-hidden="true">
         <text className="instrument-axis" x="18" y="58">
-          Vigência (V)
+          {tr("Vigência (V)")}
         </text>
         <text className="instrument-axis" x="18" y="104">
-          Registro (K)
+          {tr("Registro (K)")}
         </text>
         <path className="lv-accent" d="M130 54H640" opacity=".66" />
         <path className="lv-source" d="M130 100H640" opacity=".66" />
@@ -560,7 +571,7 @@ export function Chronoscope({
       <div
         className="chrono-events"
         role="group"
-        aria-label="Momento a inspecionar"
+        aria-label={tr("Momento a inspecionar")}
       >
         {events.map((event) => (
           <button

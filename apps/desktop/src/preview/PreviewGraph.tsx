@@ -1,3 +1,4 @@
+import { t as tr } from "../locale/index.ts";
 import type { ReactNode } from "react";
 import { KGraph } from "../graph/KGraph";
 import type { GraphData, GraphNode } from "../graph/model";
@@ -10,10 +11,12 @@ const nodes: GraphNode[] = [
   {
     id: "project",
     kind: "project",
-    label: "Acervo Atlas",
+    label: tr("Acervo Atlas"),
     x: 0,
     y: 0,
-    facts: [{ label: "Origem", value: "Cenário sintético do Laboratório" }],
+    facts: [
+      { label: tr("Origem"), value: tr("Cenário sintético do Laboratório") },
+    ],
   },
   ...memoryRecords.map((record, i): GraphNode => ({
     id: record.id,
@@ -24,9 +27,12 @@ const nodes: GraphNode[] = [
     description: record.revisions[0]?.content,
     target: record.id,
     facts: [
-      { label: "Origem", value: record.scope },
-      { label: "Revisão", value: String(record.revisions[0]?.version ?? 1) },
-      { label: "Observada em", value: record.revisions[0]?.observed ?? "" },
+      { label: tr("Origem"), value: record.scope },
+      {
+        label: tr("Revisão"),
+        value: String(record.revisions[0]?.version ?? 1),
+      },
+      { label: tr("Observada em"), value: record.revisions[0]?.observed ?? "" },
     ],
   })),
   ...sources.map((source, i): GraphNode => ({
@@ -37,25 +43,25 @@ const nodes: GraphNode[] = [
     y: [-201, 114, -156, -41][i]!,
     target: source.id,
     facts: [
-      { label: "Origem", value: `${source.kind} da fixture` },
-      { label: "Cobertura", value: "Trecho de exemplo" },
+      { label: tr("Origem"), value: tr("{0} da fixture", tr(source.kind)) },
+      { label: tr("Cobertura"), value: "Trecho de exemplo" },
     ],
   })),
   {
     id: "review",
     kind: "task",
-    label: "Revisar a prova",
+    label: tr("Revisar a prova"),
     x: -250,
     y: -112,
-    facts: [{ label: "Origem", value: "Tarefa do cenário sintético" }],
+    facts: [{ label: tr("Origem"), value: tr("Tarefa do cenário sintético") }],
   },
   {
     id: "inspect",
     kind: "task",
-    label: "Checar alterações",
+    label: tr("Checar alterações"),
     x: -250,
     y: 126,
-    facts: [{ label: "Origem", value: "Tarefa do cenário sintético" }],
+    facts: [{ label: tr("Origem"), value: tr("Tarefa do cenário sintético") }],
   },
 ];
 
@@ -64,7 +70,7 @@ const small: GraphData = {
   nodes,
   edges: [
     ...memoryRecords.flatMap(({ id, source }) => [
-      { from: "project", to: id, label: "tem decisão" },
+      { from: "project", to: id, label: tr("tem decisão") },
       { from: id, to: source, label: "referencia" },
     ]),
     { from: "s3", to: "m1", label: "registra" },
@@ -73,17 +79,17 @@ const small: GraphData = {
   ].map((edge) => ({
     ...edge,
     id: `${edge.from}-${edge.to}`,
-    origin: "Relação definida na fixture",
+    origin: tr("Relação definida na fixture"),
   })),
 };
 
 function mediumFixture(): GraphData {
   const kinds = ["source", "decision", "task", "capture"] as const;
   const labels = {
-    source: "Fonte",
-    decision: "Decisão",
-    task: "Tarefa",
-    capture: "Captura",
+    source: tr("Fonte"),
+    decision: tr("Decisão"),
+    task: tr("Tarefa"),
+    capture: tr("Captura"),
   };
   const nodes = Array.from({ length: 75 }, (_, i): GraphNode => {
     const kind = kinds[i % kinds.length]!;
@@ -93,7 +99,7 @@ function mediumFixture(): GraphData {
       label: `${labels[kind]} ${i + 1}`,
       x: (i % 9) * 245,
       y: Math.floor(i / 9) * 125 + (i % 2) * 17,
-      facts: [{ label: "Origem", value: "Fixture de escala" }],
+      facts: [{ label: tr("Origem"), value: "Fixture de escala" }],
     };
   });
   const edges = nodes.flatMap((node, i) =>
@@ -106,11 +112,11 @@ function mediumFixture(): GraphData {
       from: nodes[index]!.id,
       to: node.id,
       label: "relaciona",
-      origin: "Relação sintética para verificar leitura espacial",
+      origin: tr("Relação sintética para verificar leitura espacial"),
     })),
   );
   return {
-    scope: { ...scope, label: "Cenário de escala · 75 nós" },
+    scope: { ...scope, label: tr("Cenário de escala · 75 nós") },
     nodes,
     edges,
   };
@@ -141,7 +147,7 @@ export function PreviewGraph({
         if (node.kind === "source")
           return (
             <details className="graph-fixture-proof">
-              <summary>Abrir fonte de exemplo</summary>
+              <summary>{tr("Abrir fonte de exemplo")}</summary>
               <Evidence id={target} />
             </details>
           );
@@ -151,7 +157,8 @@ export function PreviewGraph({
             className="button"
             onClick={() => navigate("memory", target)}
           >
-            Abrir registro de memória <VisualIcon name="forward" />
+            {tr("Abrir registro de memória") + " "}
+            <VisualIcon name="forward" />
           </button>
         );
       }}

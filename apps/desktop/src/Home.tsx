@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import type {
   GitObservation,
   ProjectIdentityResult,
@@ -17,7 +18,7 @@ import type { PreviewId, ProjectSection } from "./navigation";
 import type { ServiceStatus } from "./views";
 
 export function branchLabel(summary: GitSummary) {
-  return summary.branch ?? "HEAD destacado";
+  return summary.branch ?? tr("HEAD destacado");
 }
 
 export function ObservationTime({ iso }: { iso: string }) {
@@ -28,20 +29,20 @@ export function ChangeSummary({ changes }: { changes: GitSummary["changes"] }) {
   return (
     <dl className="change-summary">
       <div>
-        <dt>No índice</dt>
+        <dt>{tr("No índice")}</dt>
         <dd>{changes.staged}</dd>
       </div>
       <div>
-        <dt>No disco</dt>
+        <dt>{tr("No disco")}</dt>
         <dd>{changes.unstaged}</dd>
       </div>
       <div>
-        <dt>Sem rastreio</dt>
+        <dt>{tr("Sem rastreio")}</dt>
         <dd>{changes.untracked}</dd>
       </div>
       {changes.conflicted > 0 && (
         <div className="change-conflicts">
-          <dt>Em conflito</dt>
+          <dt>{tr("Em conflito")}</dt>
           <dd>{changes.conflicted}</dd>
         </div>
       )}
@@ -87,10 +88,10 @@ export function Home({
     ? (matchingResume?.observation.observation ?? summaries[recent.id])
     : undefined;
   const [filter, setFilter] = useState("");
-  const query = filter.trim().toLocaleLowerCase("pt-BR");
+  const query = filter.trim().toLocaleLowerCase(activeLocale);
   const visible = projects.filter((project) =>
     [project.name, project.root, summaries[project.id]?.branch].some((value) =>
-      value?.toLocaleLowerCase("pt-BR").includes(query),
+      value?.toLocaleLowerCase(activeLocale).includes(query),
     ),
   );
   const graph = recent && projectGraph(recent, recentIdentity, matchingResume);
@@ -117,10 +118,11 @@ export function Home({
           <span className="studio-landmark" aria-hidden="true">
             <VisualIcon name="workspace" />
           </span>
-          <h1>Área de trabalho</h1>
+          <h1>{tr("Área de trabalho")}</h1>
           <p className="studio-intro">
-            Retome o projeto com as decisões, o código e as mudanças do Git no
-            mesmo lugar.
+            {tr(
+              "Retome o projeto com as decisões, o código e as mudanças do Git no mesmo lugar.",
+            )}
           </p>
           <div className="studio-actions">
             <button
@@ -129,7 +131,8 @@ export function Home({
               disabled={!ready}
               onClick={add}
             >
-              <VisualIcon name="plus" /> Adicionar projeto
+              <VisualIcon name="plus" />
+              {" " + tr("Adicionar projeto")}
             </button>
             <button
               type="button"
@@ -137,7 +140,8 @@ export function Home({
               disabled={!ready}
               onClick={clone}
             >
-              <VisualIcon name="download" /> Clonar do GitHub
+              <VisualIcon name="download" />
+              {" " + tr("Clonar do GitHub")}
             </button>
           </div>
         </div>
@@ -147,7 +151,7 @@ export function Home({
           <VisualIcon name="activity" />
           <span>{service.message}</span>
           <button className="text-button" type="button" onClick={retryService}>
-            Reconectar
+            {tr("Reconectar")}
           </button>
         </div>
       )}
@@ -159,7 +163,9 @@ export function Home({
           >
             <header className="surface-heading">
               <VisualIcon name="overview" />
-              <h2 id="workspace-resume-title">Continue de onde parou</h2>
+              <h2 id="workspace-resume-title">
+                {tr("Continue de onde parou")}
+              </h2>
             </header>
             {recent ? (
               <>
@@ -181,8 +187,8 @@ export function Home({
                       </span>
                       <span className="checkout-observed">
                         {matchingResume?.observation.state === "cached"
-                          ? "Git em cache"
-                          : "Leitura Git"}{" "}
+                          ? tr("Git em cache")
+                          : tr("Leitura Git")}{" "}
                         · <ObservationTime iso={last.observedAt} />
                       </span>
                     </div>
@@ -190,14 +196,14 @@ export function Home({
                   </>
                 ) : (
                   <p className="work-muted">
-                    Sem leitura Git para este checkout.
+                    {tr("Sem leitura Git para este checkout.")}
                   </p>
                 )}
                 {decision && (
                   <div className="ticket-decision">
                     <VisualIcon name="decision" />
                     <div>
-                      <strong>Decisão vigente</strong>
+                      <strong>{tr("Decisão vigente")}</strong>
                       <p>{decision.content}</p>
                     </div>
                   </div>
@@ -208,21 +214,24 @@ export function Home({
                     className="button primary"
                     onClick={() => open(recent)}
                   >
-                    Retomar projeto <VisualIcon name="forward" />
+                    {tr("Retomar projeto") + " "}
+                    <VisualIcon name="forward" />
                   </button>
                   <button
                     type="button"
                     className="button"
                     onClick={() => open(recent, "studio")}
                   >
-                    <VisualIcon name="code" /> Abrir no Studio
+                    <VisualIcon name="code" />
+                    {" " + tr("Abrir no Studio")}
                   </button>
                   <button
                     type="button"
                     className="button"
                     onClick={() => open(recent, "context")}
                   >
-                    <VisualIcon name="file" /> Fontes
+                    <VisualIcon name="file" />
+                    {" " + tr("Fontes")}
                   </button>
                 </div>
               </>
@@ -234,14 +243,14 @@ export function Home({
                 <div>
                   <h3>
                     {ready
-                      ? "Nenhum checkout aberto"
+                      ? tr("Nenhum checkout aberto")
                       : service.state === "loading"
-                        ? "Carregando catálogo…"
-                        : "Catálogo indisponível"}
+                        ? tr("Carregando catálogo…")
+                        : tr("Catálogo indisponível")}
                   </h3>
                   {ready && projects.length > 0 && (
                     <p className="work-muted">
-                      Escolha um projeto no catálogo.
+                      {tr("Escolha um projeto no catálogo.")}
                     </p>
                   )}
                 </div>
@@ -251,7 +260,7 @@ export function Home({
           <section className="studio-register" aria-labelledby="local-projects">
             <header className="surface-heading">
               <VisualIcon name="folder" />
-              <h2 id="local-projects">Projetos locais</h2>
+              <h2 id="local-projects">{tr("Projetos locais")}</h2>
               <span className="badge">{projects.length}</span>
             </header>
             {projects.length > 0 && (
@@ -259,8 +268,8 @@ export function Home({
                 <VisualIcon name="search" />
                 <input
                   type="search"
-                  aria-label="Filtrar projetos, branches e pastas"
-                  placeholder="Buscar projeto, branch ou pasta…"
+                  aria-label={tr("Filtrar projetos, branches e pastas")}
+                  placeholder={tr("Buscar projeto, branch ou pasta…")}
                   value={filter}
                   onChange={(event) => setFilter(event.target.value)}
                 />
@@ -268,13 +277,13 @@ export function Home({
             )}
             {projects.length > 0 && !visible.length ? (
               <p role="status" className="work-muted">
-                Nenhum projeto encontrado.{" "}
+                {tr("Nenhum projeto encontrado.")}{" "}
                 <button
                   type="button"
                   className="text-button"
                   onClick={() => setFilter("")}
                 >
-                  Limpar busca
+                  {tr("Limpar busca")}
                 </button>
               </p>
             ) : projects.length ? (
@@ -304,7 +313,7 @@ export function Home({
                           {observation ? (
                             <ObservationTime iso={observation.observedAt} />
                           ) : (
-                            "Sem leitura nesta sessão"
+                            tr("Sem leitura nesta sessão")
                           )}
                         </small>
                         <VisualIcon name="forward" />
@@ -312,8 +321,10 @@ export function Home({
                       <button
                         className="catalog-studio"
                         type="button"
-                        aria-label={"Abrir " + project.name + " no Studio"}
-                        title="Abrir no Studio"
+                        aria-label={
+                          "Abrir " + project.name + " " + tr("no Studio")
+                        }
+                        title={tr("Abrir no Studio")}
                         onClick={() => open(project, "studio")}
                       >
                         <VisualIcon name="code" /> <span>Studio</span>
@@ -325,25 +336,29 @@ export function Home({
             ) : (
               <EmptyState
                 icon="folder"
-                title={ready ? "Nenhum projeto cadastrado" : "Catálogo local"}
+                title={
+                  ready ? tr("Nenhum projeto cadastrado") : tr("Catálogo local")
+                }
               >
                 {ready
-                  ? "Adicione um checkout ou clone um repositório."
+                  ? tr("Adicione um checkout ou clone um repositório.")
                   : service.state === "loading"
-                    ? "Aguardando o serviço local."
-                    : "O catálogo estará disponível quando o serviço conectar."}
+                    ? tr("Aguardando o serviço local.")
+                    : tr(
+                        "O catálogo estará disponível quando o serviço conectar.",
+                      )}
               </EmptyState>
             )}
           </section>
         </div>
-        <aside className="studio-aside" aria-label="Atividade e relações">
+        <aside className="studio-aside" aria-label={tr("Atividade e relações")}>
           <section
             className="studio-timeline"
             aria-labelledby="workspace-timeline"
           >
             <header className="surface-heading">
               <VisualIcon name="activity" />
-              <h2 id="workspace-timeline">Leituras recentes</h2>
+              <h2 id="workspace-timeline">{tr("Leituras recentes")}</h2>
             </header>
             {readings.length > 0 ? (
               <ol>
@@ -369,7 +384,7 @@ export function Home({
               </ol>
             ) : (
               <p className="work-muted">
-                Nenhuma leitura Git registrada nesta sessão.
+                {tr("Nenhuma leitura Git registrada nesta sessão.")}
               </p>
             )}
           </section>

@@ -1,3 +1,4 @@
+import { t as tr } from "../locale/index.ts";
 import type { ReactNode } from "react";
 import {
   AgentObservatory as LiveAgentObservatory,
@@ -35,7 +36,7 @@ export function RevisionStrata({
       revisions={record.revisions.map(({ version, observed }) => ({
         key: String(version),
         indexLabel: `v${version}`,
-        description: `Observada em ${observed}`,
+        description: tr("Observada em {0}", observed),
       }))}
       selectedKey={String(selected)}
       onSelect={(key) => onSelect(Number(key))}
@@ -73,7 +74,7 @@ export function AgentObservatory({
   return (
     <LiveAgentObservatory
       attemptLabel={`Tentativa ${session.attempt}`}
-      stateLabel={session.state}
+      stateLabel={tr(session.state)}
       blocked={session.state === "Bloqueada"}
       events={session.events.map((event) => ({ key: event, label: event }))}
     />
@@ -89,7 +90,7 @@ export function GitTopology({
   binding: boolean;
   reviewed: boolean;
 }) {
-  const shortLabels = ["Vínculo", "Comparação", "Revisão"];
+  const shortLabels = [tr("Vínculo"), tr("Comparação"), tr("Revisão")];
   return (
     <LiveGitTopology
       steps={plannerSteps.map((step, index) => ({

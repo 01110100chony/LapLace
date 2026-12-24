@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import {
   codexMaxQuestionBytes,
   codexMaxSourceBytes,
@@ -22,16 +23,20 @@ import { CodexResponse, modeLabel, stateLabel } from "./CodexResponse";
 
 type Client = ReturnType<typeof createDesktopClient>["codex"];
 const availability: Record<CodexStatus["state"], string> = {
-  missing: "Executável Codex CLI indisponível.",
-  unsupported:
+  missing: tr("Executável Codex CLI indisponível."),
+  unsupported: tr(
     "A versão do Codex CLI está fora do perfil homologado pelo adaptador.",
-  probe_failed: "Falha ao verificar o Codex CLI ou sua autenticação.",
-  unauthenticated: "Entre no Codex CLI para disponibilizar a autenticação.",
-  confinement_unverified:
+  ),
+  probe_failed: tr("Falha ao verificar o Codex CLI ou sua autenticação."),
+  unauthenticated: tr("Entre no Codex CLI para disponibilizar a autenticação."),
+  confinement_unverified: tr(
     "Envio bloqueado. O confinamento de leitura do Codex ainda precisa ser comprovado neste ambiente.",
-  ready: "Confinamento verificado. Codex disponível para consulta.",
-  mock_ready: "Simulação local com dados fictícios.",
-  workspace_ready: "Codex disponível. Isolamento de leitura não verificado.",
+  ),
+  ready: tr("Confinamento verificado. Codex disponível para consulta."),
+  mock_ready: tr("Simulação local com dados fictícios."),
+  workspace_ready: tr(
+    "Codex disponível. Isolamento de leitura não verificado.",
+  ),
 };
 
 export function CodexQueryView({
@@ -316,18 +321,18 @@ export function CodexQueryView({
   return (
     <section className="context-result" aria-labelledby="codex-query">
       <div className="work-panel-heading">
-        <h3 id="codex-query">Disponibilidade e fontes</h3>
+        <h3 id="codex-query">{tr("Disponibilidade e fontes")}</h3>
         <button
           className="button"
           onClick={check}
           disabled={checking || busy || running}
         >
-          Verificar disponibilidade
+          {tr("Verificar disponibilidade")}
         </button>
       </div>
       <p role="status" className="context-muted">
         {checking
-          ? "Verificando disponibilidade…"
+          ? tr("Verificando disponibilidade…")
           : status
             ? [
                 modeLabel[status.mode],
@@ -335,27 +340,28 @@ export function CodexQueryView({
                 availability[status.state],
                 !ready &&
                   status.state !== "confinement_unverified" &&
-                  "Execução bloqueada",
+                  tr("Execução bloqueada"),
                 !ready &&
                   status.mode === "verified_isolated" &&
                   status.state !== "confinement_unverified" &&
-                  "Isolamento indisponível",
+                  tr("Isolamento indisponível"),
               ]
                 .filter(Boolean)
                 .join(" · ")
-            : "Verifique a disponibilidade antes de consultar."}
+            : tr("Verifique a disponibilidade antes de consultar.")}
       </p>
       {status?.mode === "unconfined_workspace_development" && (
         <p className="service-error">
-          Isolamento de leitura não verificado. Use somente dados fictícios ou
-          não sensíveis.
+          {tr(
+            "Isolamento de leitura não verificado. Use somente dados fictícios ou não sensíveis.",
+          )}
         </p>
       )}
       {contextId && (
         <details className="context-result">
-          <summary>Histórico da captura</summary>
+          <summary>{tr("Histórico da captura")}</summary>
           {loadingHistory && (
-            <p className="context-muted">Carregando histórico…</p>
+            <p className="context-muted">{tr("Carregando histórico…")}</p>
           )}
           {historyProblem && (
             <>
@@ -367,13 +373,13 @@ export function CodexQueryView({
                 className="button"
                 onClick={() => fetchHistory()}
               >
-                Recarregar histórico
+                {tr("Recarregar histórico")}
               </button>
             </>
           )}
           {!loadingHistory && !historyProblem && !history?.items.length && (
             <p className="context-muted">
-              Nenhuma consulta salva nesta captura.
+              {tr("Nenhuma consulta salva nesta captura.")}
             </p>
           )}
           {!!history?.items.length && (
@@ -395,7 +401,7 @@ export function CodexQueryView({
                   </button>
                   <p className="context-muted">
                     <time dateTime={item.finishedAt}>
-                      {new Date(item.finishedAt).toLocaleString("pt-BR")}
+                      {new Date(item.finishedAt).toLocaleString(activeLocale)}
                     </time>
                     {` · ${stateLabel[item.state]} · ${modeLabel[item.mode]}`}
                   </p>
@@ -410,13 +416,13 @@ export function CodexQueryView({
               disabled={loadingHistory}
               onClick={() => fetchHistory(history.nextBefore)}
             >
-              Ver consultas anteriores
+              {tr("Ver consultas anteriores")}
             </button>
           )}
         </details>
       )}
       {!eligible ? (
-        <p>Abra uma captura com fontes preservadas no histórico.</p>
+        <p>{tr("Abra uma captura com fontes preservadas no histórico.")}</p>
       ) : (
         <form
           onSubmit={(event) => {
@@ -425,24 +431,30 @@ export function CodexQueryView({
           }}
         >
           <fieldset disabled={busy || running} className="codex-form">
-            <legend>Selecionar fontes preservadas</legend>
+            <legend>{tr("Selecionar fontes preservadas")}</legend>
             <p className="context-muted">
-              {selection.length} de até {codexMaxSources} fontes ·{" "}
-              {codexMaxSourceBytes / 1024} KiB de fontes por consulta · um
-              arquivo inteiro ou um trecho por caminho
+              {selection.length}
+              {" " + tr("de até") + " "}
+              {codexMaxSources}
+              {" " + tr("fontes ·")} {codexMaxSourceBytes / 1024}
+              {" " +
+                tr(
+                  "KiB de fontes por consulta · um arquivo inteiro ou um trecho por caminho",
+                )}
             </p>
             {excerpts.map((item) =>
               sourceControl(
                 item,
                 <>
-                  <code>{item.path}</code> · Linhas {item.firstLine}–
-                  {item.lastLine}
+                  <code>{item.path}</code>
+                  {" " + tr("· Linhas") + " "}
+                  {item.firstLine}–{item.lastLine}
                   {item.splitLine && " · linha parcial"}
                 </>,
               ),
             )}
             <details>
-              <summary>Arquivos da captura</summary>
+              <summary>{tr("Arquivos da captura")}</summary>
               {snapshot.entries.map(
                 (entry) =>
                   entry.outcome === "included" &&
@@ -454,7 +466,7 @@ export function CodexQueryView({
                   ),
               )}
             </details>
-            <label htmlFor="codex-question">Pergunta</label>
+            <label htmlFor="codex-question">{tr("Pergunta")}</label>
             <textarea
               id="codex-question"
               rows={3}
@@ -472,7 +484,7 @@ export function CodexQueryView({
                 type="submit"
                 disabled={!selection.length || !isCodexQuestion(question)}
               >
-                Preparar prévia
+                {tr("Preparar prévia")}
               </button>
             </div>
           </fieldset>
@@ -481,57 +493,68 @@ export function CodexQueryView({
       {preview && (
         <section className="context-result" aria-labelledby="codex-preview">
           <h4 id="codex-preview" ref={heading} tabIndex={-1}>
-            Prévia da consulta
+            {tr("Prévia da consulta")}
           </h4>
           <p>
-            Destino{" "}
+            {tr("Destino")}{" "}
             <strong>
               {preview.mode === "mock_development"
-                ? "Mock local"
+                ? tr("Mock local")
                 : "OpenAI Codex"}
             </strong>{" "}
-            · Projeto <strong>{projectName}</strong>
+            {tr("· Projeto") + " "}
+            <strong>{projectName}</strong>
           </p>
           <p>{modeLabel[preview.mode]}</p>
           <p>
-            Captura <code>{preview.contextId}</code> ·{" "}
+            {tr("Captura") + " "}
+            <code>{preview.contextId}</code> ·{" "}
             <time dateTime={preview.capturedAt}>
-              {new Date(preview.capturedAt).toLocaleString("pt-BR")}
+              {new Date(preview.capturedAt).toLocaleString(activeLocale)}
             </time>
           </p>
           <p>
-            SHA-256 da captura <code>{preview.snapshotDigest}</code>
+            {tr("SHA-256 da captura") + " "}
+            <code>{preview.snapshotDigest}</code>
           </p>
           <p>
-            {preview.sourceBytes} bytes de fontes · {preview.promptBytes} bytes
-            de entrada
+            {preview.sourceBytes}
+            {" " + tr("bytes de fontes ·") + " "}
+            {preview.promptBytes}
+            {" " + tr("bytes de entrada")}
             {preview.mode !== "mock_development" && (
               <>
                 {" "}
-                · sessão efêmera · somente leitura · sem escalonamento · até{" "}
+                {tr(
+                  "· sessão efêmera · somente leitura · sem escalonamento · até",
+                )}{" "}
                 {codexTimeoutMs / 1000} s
               </>
             )}
           </p>
           <p>
-            Pergunta <strong>{preview.question}</strong>
+            {tr("Pergunta") + " "}
+            <strong>{preview.question}</strong>
           </p>
-          <h5>Fontes autorizáveis e verificadas pelo Laplace</h5>
+          <h5>{tr("Fontes autorizáveis e verificadas pelo Laplace")}</h5>
           <ul className="context-list">
             {preview.sources.map(
               ({ id, path, range, sentSha256, sha256, bytes }) => (
                 <li key={id}>
                   <code>{path}</code> ·{" "}
                   {range
-                    ? `Linhas ${range.firstLine}–${range.lastLine}${range.splitLine ? " · linha parcial" : ""}`
-                    : "Arquivo inteiro"}{" "}
+                    ? `Linhas ${range.firstLine}–${range.lastLine}${range.splitLine ? " " + tr("· linha parcial") : ""}`
+                    : tr("Arquivo inteiro")}{" "}
                   · {bytes} bytes
                   <div className="context-muted">
-                    {id} · SHA-256 da fonte <code>{sha256}</code>
+                    {id}
+                    {" " + tr("· SHA-256 da fonte") + " "}
+                    <code>{sha256}</code>
                   </div>
                   {sentSha256 !== sha256 && (
                     <div className="context-muted">
-                      SHA-256 do trecho <code>{sentSha256}</code>
+                      {tr("SHA-256 do trecho") + " "}
+                      <code>{sentSha256}</code>
                     </div>
                   )}
                 </li>
@@ -540,16 +563,19 @@ export function CodexQueryView({
           </ul>
           {preview.omissions.length > 0 && (
             <details>
-              <summary>Omissões ({preview.omissions.length})</summary>
+              <summary>
+                {tr("Omissões (")}
+                {preview.omissions.length})
+              </summary>
               <ul className="context-list">
                 {preview.omissions.map(({ path, reason }) => (
                   <li key={path}>
                     <code>{path}</code> ·{" "}
                     {
                       {
-                        not_selected: "Fora da seleção",
-                        outside_excerpt: "Bytes fora do trecho",
-                        snapshot_omission: "Omitido na captura",
+                        not_selected: tr("Fora da seleção"),
+                        outside_excerpt: tr("Bytes fora do trecho"),
+                        snapshot_omission: tr("Omitido na captura"),
                       }[reason]
                     }
                   </li>
@@ -571,17 +597,19 @@ export function CodexQueryView({
               onClick={start}
             >
               {preview.mode === "mock_development"
-                ? "Executar simulação"
-                : "Autorizar e consultar"}
+                ? tr("Executar simulação")
+                : tr("Autorizar e consultar")}
             </button>
             {running && (
               <button className="button" disabled={cancelling} onClick={cancel}>
-                {cancelling ? "Cancelando…" : "Cancelar consulta"}
+                {cancelling ? tr("Cancelando…") : tr("Cancelar consulta")}
               </button>
             )}
           </div>
           <p className="context-muted">
-            Pergunta e resposta ficam salvas neste dispositivo após a consulta.
+            {tr(
+              "Pergunta e resposta ficam salvas neste dispositivo após a consulta.",
+            )}
           </p>
         </section>
       )}

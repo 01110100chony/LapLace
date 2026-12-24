@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "../locale/index.ts";
 import type {
   ProjectIdentityResult,
   ProjectRecord,
@@ -6,7 +7,7 @@ import type {
 } from "@laplace/contracts";
 import type { GraphData, GraphEdge, GraphNode } from "./model";
 
-const dateTime = new Intl.DateTimeFormat("pt-BR", {
+const dateTime = new Intl.DateTimeFormat(activeLocale, {
   dateStyle: "short",
   timeStyle: "short",
 });
@@ -16,9 +17,9 @@ function formatObservation(iso: string) {
 }
 
 const proofCoverage = {
-  full: "Integral",
-  partial: "Parcial",
-  none: "Ausente",
+  full: tr("Integral"),
+  partial: tr("Parcial"),
+  none: tr("Ausente"),
 } as const;
 
 export function projectGraph(
@@ -50,7 +51,7 @@ export function projectGraph(
       facts: [
         { label: "Checkout", value: resume.root, mono: true },
         { label: "Worktree", value: scope.worktreeId, mono: true },
-        { label: "Leitura", value: formatObservation(resume.computedAt) },
+        { label: tr("Leitura"), value: formatObservation(resume.computedAt) },
       ],
     },
   ];
@@ -60,31 +61,31 @@ export function projectGraph(
     nodes.push({
       id: "git",
       kind: "git",
-      label: observed.branch ?? "HEAD destacado",
+      label: observed.branch ?? tr("HEAD destacado"),
       x: -270,
       y: -133,
       target: "working",
       facts: [
         {
-          label: "Origem",
+          label: tr("Origem"),
           value:
             resume.observation.state === "cached"
-              ? "Cache Git"
-              : "Observação Git",
+              ? tr("Cache Git")
+              : tr("Observação Git"),
         },
         {
-          label: "Observado em",
+          label: tr("Observado em"),
           value: formatObservation(observed.observedAt),
         },
-        { label: "HEAD", value: observed.head ?? "Sem commit", mono: true },
+        { label: "HEAD", value: observed.head ?? tr("Sem commit"), mono: true },
       ],
     });
     edges.push({
       id: "project-git",
       from: "project",
       to: "git",
-      label: "tem leitura Git",
-      origin: "Observação do checkout vinculada na F1",
+      label: tr("tem leitura Git"),
+      origin: tr("Observação do checkout vinculada na F1"),
     });
   }
 
@@ -97,31 +98,31 @@ export function projectGraph(
     nodes.push({
       id: "decision",
       kind: "decision",
-      label: "Decisão vigente",
+      label: tr("Decisão vigente"),
       description: decision.content,
       x: 276,
       y: -130,
       target: "overview",
       facts: [
         {
-          label: "Autoridade",
+          label: tr("Autoridade"),
           value:
             decision.visibility === "canonical_verified"
-              ? "Canônica verificada"
-              : "Decisão local",
+              ? tr("Canônica verificada")
+              : tr("Decisão local"),
         },
-        { label: "Autor", value: decision.author },
-        { label: "Revisão", value: String(decision.revision) },
+        { label: tr("Autor"), value: decision.author },
+        { label: tr("Revisão"), value: String(decision.revision) },
         {
-          label: "Registrada em",
+          label: tr("Registrada em"),
           value: formatObservation(decision.recordedAt),
         },
         {
-          label: "Prova",
+          label: tr("Prova"),
           value:
             evidence?.state === "verified" && sourceHere
-              ? "Vinculada"
-              : "Lacuna de evidência",
+              ? tr("Vinculada")
+              : tr("Lacuna de evidência"),
         },
       ],
     });
@@ -129,8 +130,8 @@ export function projectGraph(
       id: "project-decision",
       from: "project",
       to: "decision",
-      label: "tem decisão",
-      origin: "Decisão humana selecionada para este vínculo",
+      label: tr("tem decisão"),
+      origin: tr("Decisão humana selecionada para este vínculo"),
     });
   }
   if (sourceHere && ref && evidence) {
@@ -143,27 +144,27 @@ export function projectGraph(
       target: evidence.state === "verified" ? "source" : undefined,
       facts: [
         {
-          label: "Origem",
+          label: tr("Origem"),
           value:
             evidence.sourceOrigin === "context_search"
-              ? "Índice C02"
+              ? tr("Índice C02")
               : evidence.sourceOrigin === "context_capture"
-                ? "Captura C01"
-                : "Origem indisponível",
+                ? tr("Captura C01")
+                : tr("Origem indisponível"),
         },
-        { label: "Cobertura", value: proofCoverage[evidence.coverage] },
+        { label: tr("Cobertura"), value: proofCoverage[evidence.coverage] },
         {
-          label: "Disponibilidade",
+          label: tr("Disponibilidade"),
           value:
             evidence.state === "verified"
-              ? "Preservada na última leitura"
-              : "Lacuna na última leitura",
+              ? tr("Preservada na última leitura")
+              : tr("Lacuna na última leitura"),
         },
-        { label: "Captura", value: ref.contextId, mono: true },
+        { label: tr("Captura"), value: ref.contextId, mono: true },
         ...(evidence.capturedAt
           ? [
               {
-                label: "Capturada em",
+                label: tr("Capturada em"),
                 value: formatObservation(evidence.capturedAt),
               },
             ]
@@ -176,7 +177,7 @@ export function projectGraph(
       from: "decision",
       to: "source",
       label: "referencia",
-      origin: "Vínculo de evidência da revisão da decisão",
+      origin: tr("Vínculo de evidência da revisão da decisão"),
     });
   }
   const capture = resume.activity.lastCapture;
@@ -184,23 +185,27 @@ export function projectGraph(
     nodes.push({
       id: "capture",
       kind: "capture",
-      label: "Última captura",
+      label: tr("Última captura"),
       x: -88,
       y: 168,
       target: "context",
       facts: [
-        { label: "Origem", value: "Catálogo de capturas C01" },
-        { label: "Captura", value: capture.contextId, mono: true },
+        { label: tr("Origem"), value: tr("Catálogo de capturas C01") },
+        { label: tr("Captura"), value: capture.contextId, mono: true },
         {
-          label: "Concluída em",
+          label: tr("Concluída em"),
           value: formatObservation(capture.completedAt),
         },
         {
-          label: "Cobertura",
+          label: tr("Cobertura"),
           value:
             capture.status === "invalidated"
-              ? "Invalidada"
-              : `${capture.included} incluídas · ${capture.omitted} omitidas`,
+              ? tr("Invalidada")
+              : tr(
+                  "{0} incluídas · {1} omitidas",
+                  capture.included,
+                  capture.omitted,
+                ),
         },
       ],
     });
@@ -208,16 +213,16 @@ export function projectGraph(
       id: "project-capture",
       from: "project",
       to: "capture",
-      label: "tem captura",
-      origin: "Última captura registrada para o checkout",
+      label: tr("tem captura"),
+      origin: tr("Última captura registrada para o checkout"),
     });
     if (sourceHere && ref?.contextId === capture.contextId)
       edges.push({
         id: "capture-source",
         from: "capture",
         to: "source",
-        label: "contém a fonte",
-        origin: "Identificador da captura na referência de evidência",
+        label: tr("contém a fonte"),
+        origin: tr("Identificador da captura na referência de evidência"),
       });
   }
   const execution = resume.activity.lastExecution;
@@ -225,26 +230,26 @@ export function projectGraph(
     nodes.push({
       id: "task",
       kind: "task",
-      label: "Tentativa simulada",
+      label: tr("Tentativa simulada"),
       x: -303,
       y: 87,
       target: "tasks",
       facts: [
-        { label: "Origem", value: "Registro legado · execução Mock" },
-        { label: "Estado", value: execution.state },
+        { label: tr("Origem"), value: tr("Registro legado · execução Mock") },
+        { label: tr("Estado"), value: execution.state },
         {
-          label: "Registrada em",
+          label: tr("Registrada em"),
           value: formatObservation(execution.recordedAt),
         },
-        { label: "Tentativa", value: execution.executionId, mono: true },
+        { label: tr("Tentativa"), value: execution.executionId, mono: true },
       ],
     });
     edges.push({
       id: "project-task",
       from: "project",
       to: "task",
-      label: "tem registro",
-      origin: "Última tentativa simulada do checkout",
+      label: tr("tem registro"),
+      origin: tr("Última tentativa simulada do checkout"),
     });
   }
   const sameScope =
@@ -274,28 +279,31 @@ export function projectGraph(
         description: rev.content,
         facts: [
           {
-            label: "Autoridade",
+            label: tr("Autoridade"),
             value:
               rev.authority === "human_promoted"
-                ? "Promovida canônica"
+                ? tr("Promovida canônica")
                 : "Local confirmada",
           },
-          { label: "Visibilidade", value: rev.visibility },
-          { label: "Vigência desde", value: formatObservation(rev.validFrom) },
+          { label: tr("Visibilidade"), value: rev.visibility },
           {
-            label: "Registro em",
+            label: tr("Vigência desde"),
+            value: formatObservation(rev.validFrom),
+          },
+          {
+            label: tr("Registro em"),
             value: formatObservation(rev.knownFrom),
           },
           {
-            label: "Evidência",
+            label: tr("Evidência"),
             value:
               entry.resolvedEvidence.state === "verified"
                 ? `Verificada (${entry.resolvedEvidence.source})`
                 : entry.resolvedEvidence.state === "gap"
-                  ? `Lacuna: ${entry.resolvedEvidence.gapReason ?? "indisponível"}`
-                  : "Sem anexo",
+                  ? `Lacuna: ${entry.resolvedEvidence.gapReason ?? tr("indisponível")}`
+                  : tr("Sem anexo"),
           },
-          { label: "Revisão", value: rev.revisionId, mono: true },
+          { label: tr("Revisão"), value: rev.revisionId, mono: true },
         ],
       });
       edges.push({
@@ -304,9 +312,9 @@ export function projectGraph(
         to: claimNodeId,
         label:
           rev.authority === "human_promoted"
-            ? "afirmação canônica"
-            : "afirmação local",
-        origin: "Catálogo bitemporal F3",
+            ? tr("afirmação canônica")
+            : tr("afirmação local"),
+        origin: tr("Catálogo bitemporal F3"),
       });
       if (rev.evidenceRef?.kind === "pin") {
         const pinNodeId = `pin:${rev.evidenceRef.pinId}`;
@@ -319,7 +327,11 @@ export function projectGraph(
             y: y + 48,
             target: "memory",
             facts: [
-              { label: "Pin CAS", value: rev.evidenceRef.pinId, mono: true },
+              {
+                label: tr("Pin CAS"),
+                value: rev.evidenceRef.pinId,
+                mono: true,
+              },
               ...(entry.resolvedEvidence.digest
                 ? [
                     {
@@ -330,11 +342,11 @@ export function projectGraph(
                   ]
                 : []),
               {
-                label: "Estado",
+                label: tr("Estado"),
                 value:
                   entry.resolvedEvidence.state === "verified"
-                    ? "Íntegro"
-                    : (entry.resolvedEvidence.gapReason ?? "Lacuna"),
+                    ? tr("Íntegro")
+                    : (entry.resolvedEvidence.gapReason ?? tr("Lacuna")),
               },
             ],
           });
@@ -343,8 +355,8 @@ export function projectGraph(
           id: `${claimNodeId}-${pinNodeId}`,
           from: claimNodeId,
           to: pinNodeId,
-          label: "lastreada por",
-          origin: "Anexo CAS F3",
+          label: tr("lastreada por"),
+          origin: tr("Anexo CAS F3"),
         });
       } else if (rev.evidenceRef?.kind === "context_excerpt") {
         const excerptNodeId = `excerpt:${rev.evidenceRef.contextId}:${rev.evidenceRef.chunk}`;
@@ -358,17 +370,17 @@ export function projectGraph(
             target: "memory",
             facts: [
               {
-                label: "Captura",
+                label: tr("Captura"),
                 value: rev.evidenceRef.contextId,
                 mono: true,
               },
               { label: "SHA-256", value: rev.evidenceRef.sha256, mono: true },
               {
-                label: "Estado",
+                label: tr("Estado"),
                 value:
                   entry.resolvedEvidence.state === "verified"
-                    ? "Íntegro"
-                    : (entry.resolvedEvidence.gapReason ?? "Lacuna"),
+                    ? tr("Íntegro")
+                    : (entry.resolvedEvidence.gapReason ?? tr("Lacuna")),
               },
             ],
           });
@@ -377,16 +389,16 @@ export function projectGraph(
           id: `${claimNodeId}-${excerptNodeId}`,
           from: claimNodeId,
           to: excerptNodeId,
-          label: "cita trecho",
-          origin: "Trecho preservado F3",
+          label: tr("cita trecho"),
+          origin: tr("Trecho preservado F3"),
         });
       }
     });
     const signalOriginLabels: Record<string, string> = {
-      confirmed_link: "Vínculo confirmado",
-      objective_drift: "Alerta de desvio",
-      inference: "Inferência rastreada",
-      verifier_signal: "Sinal de verificador",
+      confirmed_link: tr("Vínculo confirmado"),
+      objective_drift: tr("Alerta de desvio"),
+      inference: tr("Inferência rastreada"),
+      verifier_signal: tr("Sinal de verificador"),
     };
     timeline.edges.forEach((rel) => {
       const fromNode = claimNodeIds.get(rel.fromId);

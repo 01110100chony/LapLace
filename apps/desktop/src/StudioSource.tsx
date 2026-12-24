@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import { useEffect, useState } from "react";
 import type {
   EvidencePresentComparison,
@@ -44,7 +45,7 @@ export function StudioSource({
                 evidence.path !== path ||
                 evidence.contextId !== contextId))
           ) {
-            setError("A comparação não corresponde à captura selecionada.");
+            setError(tr("A comparação não corresponde à captura selecionada."));
             return;
           }
           setComparison(result);
@@ -73,7 +74,7 @@ export function StudioSource({
         }}
       >
         <VisualIcon name="decision" />
-        <strong>Fonte da decisão</strong>
+        <strong>{tr("Fonte da decisão")}</strong>
         <span>{decision.content}</span>
         <VisualIcon name="chevron" />
       </button>
@@ -84,25 +85,28 @@ export function StudioSource({
             <strong>
               {error ||
                 (comparison?.comparison === "matches"
-                  ? "Disco igual à captura"
+                  ? tr("Disco igual à captura")
                   : comparison?.comparison === "differs"
-                    ? "Disco diferente da captura"
+                    ? tr("Disco diferente da captura")
                     : comparison
-                      ? "Comparação indisponível"
-                      : "Comparando captura e disco…")}
+                      ? tr("Comparação indisponível")
+                      : tr("Comparando captura e disco…"))}
             </strong>
             {comparison && (
               <span>
-                {new Date(comparison.present.checkedAt).toLocaleString("pt-BR")}{" "}
-                · sem o rascunho
+                {new Date(comparison.present.checkedAt).toLocaleString(
+                  activeLocale,
+                )}{" "}
+                {tr("· sem o rascunho")}
               </span>
             )}
             <button type="button" className="button" onClick={refresh}>
               <VisualIcon name="refresh" />
-              Conferir de novo
+              {tr("Conferir de novo")}
             </button>
             <button type="button" className="button" onClick={review}>
-              Revisar decisão <VisualIcon name="forward" />
+              {tr("Revisar decisão") + " "}
+              <VisualIcon name="forward" />
             </button>
           </div>
           {comparison?.comparison === "differs" &&
@@ -110,8 +114,9 @@ export function StudioSource({
             comparison.historical.excerpt && (
               <>
                 <p>
-                  Trecho capturado a partir da linha{" "}
-                  {comparison.historical.excerpt.firstLine} e trecho em disco
+                  {tr("Trecho capturado a partir da linha")}{" "}
+                  {comparison.historical.excerpt.firstLine}
+                  {" " + tr("e trecho em disco")}
                 </p>
                 <TextComparison
                   before={comparison.historical.excerpt.text}

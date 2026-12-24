@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { isTauri } from "@tauri-apps/api/core";
 import {
   getCurrentWindow,
@@ -53,19 +54,21 @@ function WindowControls({ app }: { app: TauriWindow }) {
     };
   }, [app]);
 
-  const maximizeLabel = maximized ? "Restaurar janela" : "Maximizar janela";
+  const maximizeLabel = maximized
+    ? tr("Restaurar janela")
+    : tr("Maximizar janela");
 
   return (
     <div
       className="window-controls"
       role="group"
-      aria-label="Controles da janela"
+      aria-label={tr("Controles da janela")}
     >
       <button
         type="button"
         className="window-control"
-        aria-label="Minimizar janela"
-        title="Minimizar janela"
+        aria-label={tr("Minimizar janela")}
+        title={tr("Minimizar janela")}
         onClick={() => void app.minimize().catch(reportWindowError)}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -90,8 +93,8 @@ function WindowControls({ app }: { app: TauriWindow }) {
       <button
         type="button"
         className="window-control window-close"
-        aria-label="Fechar janela"
-        title="Fechar janela"
+        aria-label={tr("Fechar janela")}
+        title={tr("Fechar janela")}
         onClick={() => void app.close().catch(reportWindowError)}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -135,10 +138,10 @@ export function AppTitleBar({
   }, []);
 
   const navigationLabel = narrow
-    ? "Abrir navegação"
+    ? tr("Abrir navegação")
     : shellMode === "compact"
-      ? "Expandir navegação"
-      : "Recolher navegação";
+      ? tr("Expandir navegação")
+      : tr("Recolher navegação");
 
   return (
     <header className="app-titlebar">
@@ -176,11 +179,11 @@ export function AppTitleBar({
           }
         />
       </button>
-      <div className="breadcrumb" aria-label="Localização atual">
+      <div className="breadcrumb" aria-label={tr("Localização atual")}>
         {(projectName || isPreview) && (
           <>
             <span className="shell-context">
-              {projectName ?? "Laboratório"}
+              {projectName ?? tr("Laboratório")}
             </span>
             <span className="breadcrumb-separator" aria-hidden="true">
               <VisualIcon name="chevron" />
@@ -199,21 +202,23 @@ export function AppTitleBar({
       <button
         className="command-trigger"
         type="button"
-        aria-label="Abrir navegação rápida"
+        aria-label={tr("Abrir navegação rápida")}
         aria-keyshortcuts="Control+K Meta+K"
         ref={paletteTrigger}
       >
-        <VisualIcon name="search" /> <span>Navegação rápida</span>{" "}
+        <VisualIcon name="search" /> <span>{tr("Navegação rápida")}</span>{" "}
         <kbd>Ctrl K</kbd>
       </button>
       <button
         type="button"
         className="shell-motion"
         aria-label={
-          paused ? "Retomar campo espectral" : "Pausar campo espectral"
+          paused ? tr("Retomar campo espectral") : tr("Pausar campo espectral")
         }
         aria-pressed={paused}
-        title={paused ? "Retomar campo espectral" : "Pausar campo espectral"}
+        title={
+          paused ? tr("Retomar campo espectral") : tr("Pausar campo espectral")
+        }
         onClick={onTogglePause}
       >
         <VisualIcon name={paused ? "play" : "pause"} />

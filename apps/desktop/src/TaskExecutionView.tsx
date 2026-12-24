@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import {
   isTaskRunActive,
   type Task,
@@ -13,13 +14,13 @@ import { TaskResultView } from "./TaskResultView";
 
 type Client = ReturnType<typeof createDesktopClient>["execution"];
 const labels: Record<TaskRunState, string> = {
-  running: "Execução em andamento",
-  cancelling: "Cancelamento solicitado",
-  completed: "Execução concluída",
-  failed: "Falha na execução",
-  cancelled: "Execução cancelada",
-  interrupted: "Execução interrompida",
-  timeout: "Tempo da execução esgotado",
+  running: tr("Execução em andamento"),
+  cancelling: tr("Cancelamento solicitado"),
+  completed: tr("Execução concluída"),
+  failed: tr("Falha na execução"),
+  cancelled: tr("Execução cancelada"),
+  interrupted: tr("Execução interrompida"),
+  timeout: tr("Tempo da execução esgotado"),
 };
 
 export function TaskExecutionView({
@@ -156,14 +157,14 @@ export function TaskExecutionView({
       aria-labelledby="task-execution-heading"
     >
       <div className="work-panel-heading">
-        <h4 id="task-execution-heading">Execução da tarefa</h4>
+        <h4 id="task-execution-heading">{tr("Execução da tarefa")}</h4>
         <button
           type="button"
           className="text-button"
           disabled={checking || pending}
           onClick={load}
         >
-          Atualizar execução
+          {tr("Atualizar execução")}
         </button>
       </div>
       {problem && (
@@ -173,7 +174,9 @@ export function TaskExecutionView({
       )}
       {mode === null && (
         <p className="context-muted">
-          Nesta versão, novas execuções usam o modo Mock de desenvolvimento.
+          {tr(
+            "Nesta versão, novas execuções usam o modo Mock de desenvolvimento.",
+          )}
         </p>
       )}
       {mode === "mock_development" && (
@@ -184,7 +187,7 @@ export function TaskExecutionView({
             disabled={running || pending || checking}
             onClick={start}
           >
-            Executar simulação
+            {tr("Executar simulação")}
           </button>
           {running && (
             <button
@@ -193,14 +196,17 @@ export function TaskExecutionView({
               disabled={pending || run?.state === "cancelling"}
               onClick={cancel}
             >
-              Cancelar execução
+              {tr("Cancelar execução")}
             </button>
           )}
         </div>
       )}
       {run && (
         <>
-          <p className="context-muted">Mock · Revisão {run.taskRevision}</p>
+          <p className="context-muted">
+            {tr("Mock · Revisão") + " "}
+            {run.taskRevision}
+          </p>
           <p role="status">{labels[run.state]}</p>
           {events
             .filter((item) => item.type === "message")

@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { BenchHeading, WorkbenchNav, executionLabels } from "./Workbench";
 import { VisualIcon } from "./VisualIcon";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -29,30 +30,30 @@ import {
 import { TextComparison } from "./TextComparison";
 
 const preflightLabels = {
-  valid: "Base válida",
-  blocked: "Bloqueada",
-  invalidated_by_drift: "Base alterada",
+  valid: tr("Base válida"),
+  blocked: tr("Bloqueada"),
+  invalidated_by_drift: tr("Base alterada"),
 };
-const riskLabels = { low: "baixo", medium: "médio", high: "alto" };
+const riskLabels = { low: "baixo", medium: tr("médio"), high: "alto" };
 const executionStateLabels = {
-  running: "Em execução",
-  cancelling: "Cancelando",
-  completed: "Concluída",
-  failed: "Falhou",
-  cancelled: "Cancelada",
-  interrupted: "Interrompida",
-  timeout: "Tempo esgotado",
+  running: tr("Em execução"),
+  cancelling: tr("Cancelando"),
+  completed: tr("Concluída"),
+  failed: tr("Falhou"),
+  cancelled: tr("Cancelada"),
+  interrupted: tr("Interrompida"),
+  timeout: tr("Tempo esgotado"),
 };
 const worktreeLabels = {
-  active: "Worktree ativa",
-  retained_for_review: "Worktree preservada para revisão",
-  cleaned: "Worktree removida",
-  orphaned: "Worktree sem vínculo",
+  active: tr("Worktree ativa"),
+  retained_for_review: tr("Worktree preservada para revisão"),
+  cleaned: tr("Worktree removida"),
+  orphaned: tr("Worktree sem vínculo"),
 };
 const approvalLabels = {
-  pending: "Aguardando aprovação",
-  approved: "Aprovado",
-  revoked_by_redefinition: "Alterado · requer nova aprovação",
+  pending: tr("Aguardando aprovação"),
+  approved: tr("Aprovado"),
+  revoked_by_redefinition: tr("Alterado · requer nova aprovação"),
 };
 type PlannerTab = "plans" | "runs" | "checks";
 
@@ -121,7 +122,7 @@ export function PlannerSupervisionView({
 
   // Verifier form state
   const [verId, setVerId] = useState("verif-local");
-  const [verLabel, setVerLabel] = useState("Verificador local");
+  const [verLabel, setVerLabel] = useState(tr("Verificador local"));
   const [verArgvText, setVerArgvText] = useState("node --version");
   const [verCwdRelative, setVerCwdRelative] = useState(".");
   const [verEnvWhitelist, setVerEnvWhitelist] = useState("NODE_ENV");
@@ -206,11 +207,15 @@ export function PlannerSupervisionView({
     return (
       <section className="dashboard-panel" aria-live="polite">
         <header className="dashboard-heading">
-          <h2>Supervisão e Planejador Git</h2>
+          <h2>{tr("Supervisão e Planejador Git")}</h2>
         </header>
         <p className="muted">
-          Selecione e verifique a identidade do projeto {projectName} antes de
-          abrir o planejador, concessões de operação ou verificadores.
+          {tr("Selecione e verifique a identidade do projeto") + " "}
+          {projectName}
+          {" " +
+            tr(
+              "antes de abrir o planejador, concessões de operação ou verificadores.",
+            )}
         </p>
       </section>
     );
@@ -249,7 +254,7 @@ export function PlannerSupervisionView({
     const res = await client.explore({ ...activeScope });
     if (!isCurrent(activeKey, gen)) return;
     setExploration(res);
-    setNotice("Estado Git observado de forma passiva.");
+    setNotice(tr("Estado Git observado de forma passiva."));
   }
 
   async function handlePlanCreate(gen: number) {
@@ -270,10 +275,10 @@ export function PlannerSupervisionView({
     const created = await client.planCreate({
       ...activeScope,
       requestId: crypto.randomUUID(),
-      title: planTitle.trim() || "Plano supervisionado",
+      title: planTitle.trim() || tr("Plano supervisionado"),
       objective:
         planObjective.trim() ||
-        "Executar alteração isolada em worktree dedicada",
+        tr("Executar alteração isolada em worktree dedicada"),
       operationKind,
       backendMode,
       targetBranch: targetBranch.trim() || null,
@@ -287,7 +292,11 @@ export function PlannerSupervisionView({
     setSelectedPlanId(created.planId);
     setGrantConfirmed(false);
     setNotice(
-      `Plano criado · risco ${riskLabels[created.riskLevel]} · ${preflightLabels[created.preflightStatus]}.`,
+      tr(
+        "Plano criado · risco {0} · {1}.",
+        riskLabels[created.riskLevel],
+        preflightLabels[created.preflightStatus],
+      ),
     );
     await refreshAll(activeScope, activeKey, gen);
   }
@@ -326,7 +335,7 @@ export function PlannerSupervisionView({
     if (!isCurrent(activeKey, gen)) return;
     setGrantConfirmed(false);
     setNotice(
-      "Autorização emitida. Confira o plano antes de iniciar a execução.",
+      tr("Autorização emitida. Confira o plano antes de iniciar a execução."),
     );
     setTab("runs");
     await refreshAll(activeScope, activeKey, gen);
@@ -349,7 +358,7 @@ export function PlannerSupervisionView({
       ...(plan.sessionGrantId ? { sessionGrantId: plan.sessionGrantId } : {}),
     });
     if (!isCurrent(activeKey, gen)) return;
-    setNotice(`Execução iniciada em ${exec.dedicatedRoot}.`);
+    setNotice(tr("Execução iniciada em {0}.", exec.dedicatedRoot));
     await refreshAll(activeScope, activeKey, gen);
   }
 
@@ -372,7 +381,9 @@ export function PlannerSupervisionView({
     const updated = await client.diffGet(activeScope, diffView.executionId);
     if (!isCurrent(activeKey, gen)) return;
     setDiffView(updated);
-    setNotice(`Revisão registrada (${choice}, aplicado localmente: não).`);
+    setNotice(
+      tr("Revisão registrada ({0}, aplicado localmente: não).", choice),
+    );
   }
 
   async function handleApplyLocal(gen: number) {
@@ -390,7 +401,11 @@ export function PlannerSupervisionView({
     if (!isCurrent(activeKey, gen)) return;
     setApplyConfirmed(false);
     setNotice(
-      `Aplicação local concluída (${applied.appliedPaths.length} arquivo(s), overlay backup: ${applied.backupOverlayId ?? "n/d"}).`,
+      tr(
+        "Aplicação local concluída ({0} arquivo(s), overlay backup: {1}).",
+        applied.appliedPaths.length,
+        applied.backupOverlayId ?? "n/d",
+      ),
     );
     const updated = await client.diffGet(activeScope, diffView.executionId);
     if (!isCurrent(activeKey, gen)) return;
@@ -415,7 +430,11 @@ export function PlannerSupervisionView({
     });
     if (!isCurrent(activeKey, gen)) return;
     setNotice(
-      `Verificador salvo · ${approvalLabels[def.approvalStatus]} · ${def.definitionDigest.slice(0, 12)}.`,
+      tr(
+        "Verificador salvo · {0} · {1}.",
+        approvalLabels[def.approvalStatus],
+        def.definitionDigest.slice(0, 12),
+      ),
     );
     await refreshAll(activeScope, activeKey, gen);
   }
@@ -423,7 +442,7 @@ export function PlannerSupervisionView({
   return (
     <div className="workspace-flow workbench" aria-busy={busy || undefined}>
       <WorkbenchNav<PlannerTab>
-        label="Ferramentas de supervisão"
+        label={tr("Ferramentas de supervisão")}
         current={tab}
         select={(next) => {
           if (next === tab) return;
@@ -439,9 +458,9 @@ export function PlannerSupervisionView({
           void runScoped((gen) => refreshAll(activeScope, activeKey, gen))
         }
         items={[
-          ["plans", "Planejamento", "git"],
-          ["runs", "Execuções", "agent"],
-          ["checks", "Verificadores", "terminal"],
+          ["plans", tr("Planejamento"), "git"],
+          ["runs", tr("Execuções"), "agent"],
+          ["checks", tr("Verificadores"), "terminal"],
         ]}
       />
       {error && (
@@ -459,20 +478,20 @@ export function PlannerSupervisionView({
         <details className="bench-details bench-boundary">
           <summary>
             <VisualIcon name="shield" />
-            <strong>Ambiente de execução</strong>
+            <strong>{tr("Ambiente de execução")}</strong>
             <span
               className={
                 boundary.strictBackendAllowed && boundary.lpacVerified
                   ? "bench-status"
-                  : "bench-status warning"
+                  : tr("bench-status warning")
               }
             >
               <VisualIcon name="lock" />
               {boundary.strictBackendAllowed && boundary.lpacVerified
-                ? "Isolamento verificado"
-                : "Isolamento estrito bloqueado"}
+                ? tr("Isolamento verificado")
+                : tr("Isolamento estrito bloqueado")}
             </span>
-            <span className="boundary-summary">Diagnóstico</span>
+            <span className="boundary-summary">{tr("Diagnóstico")}</span>
             <VisualIcon name="chevron" />
           </summary>
           <div className="work-stack">
@@ -482,11 +501,13 @@ export function PlannerSupervisionView({
                   <strong>{executionLabels[mode.mode]}</strong>
                   <span
                     className={
-                      mode.available ? "bench-status" : "bench-status warning"
+                      mode.available
+                        ? "bench-status"
+                        : tr("bench-status warning")
                     }
                   >
                     <VisualIcon name={mode.available ? "check" : "lock"} />
-                    {mode.available ? "Disponível" : "Bloqueado"}
+                    {mode.available ? tr("Disponível") : tr("Bloqueado")}
                   </span>
                   {mode.blockedReason &&
                     mode.blockedReason !== boundary.lpacDetail && (
@@ -496,8 +517,10 @@ export function PlannerSupervisionView({
               ))}
             </ul>
             <p>
-              Serviço nativo de supervisão ·{" "}
-              {boundary.supervisionHelperAvailable ? "Disponível" : "Ausente"}
+              {tr("Serviço nativo de supervisão ·")}{" "}
+              {boundary.supervisionHelperAvailable
+                ? tr("Disponível")
+                : tr("Ausente")}
             </p>
             <code>LPAC · {boundary.lpacDetail}</code>
           </div>
@@ -507,8 +530,10 @@ export function PlannerSupervisionView({
         <section className="dashboard-panel">
           <BenchHeading
             icon="git"
-            title="Planejar alteração"
-            detail="Defina o escopo e confira a base Git antes de autorizar qualquer execução."
+            title={tr("Planejar alteração")}
+            detail={tr(
+              "Defina o escopo e confira a base Git antes de autorizar qualquer execução.",
+            )}
           >
             <button
               type="button"
@@ -517,7 +542,7 @@ export function PlannerSupervisionView({
               onClick={() => void runScoped(handleExplore)}
             >
               <VisualIcon name="search" />
-              Inspecionar checkout
+              {tr("Inspecionar checkout")}
             </button>
           </BenchHeading>
           {exploration && (
@@ -527,19 +552,20 @@ export function PlannerSupervisionView({
                 <code>{exploration.base.head ?? "(unborn)"}</code> ·{" "}
                 <strong>Branch:</strong>{" "}
                 <code>{exploration.base.branch ?? "(detached)"}</code> ·{" "}
-                <strong>Worktrees dedicadas ativas:</strong>{" "}
+                <strong>{tr("Worktrees dedicadas ativas:")}</strong>{" "}
                 {exploration.dedicatedWorktreeCount}
               </p>
               <p className="muted">
-                Arquivos alterados: {exploration.dirtyPaths.length} · Conflitos:{" "}
-                {exploration.conflictedPaths.length}
+                {tr("Arquivos alterados:") + " "}
+                {exploration.dirtyPaths.length}
+                {" " + tr("· Conflitos:")} {exploration.conflictedPaths.length}
               </p>
             </div>
           )}
 
           <form
             className="work-stack"
-            aria-label="Criar plano Git"
+            aria-label={tr("Criar plano Git")}
             onSubmit={(e) => {
               e.preventDefault();
               void runScoped(handlePlanCreate);
@@ -547,23 +573,23 @@ export function PlannerSupervisionView({
           >
             <div className="bench-fields plan-fields">
               <label>
-                Título do plano
+                {tr("Título do plano")}
                 <input
                   value={planTitle}
                   onChange={(e) => setPlanTitle(e.target.value)}
-                  placeholder="Atualizar a documentação"
+                  placeholder={tr("Atualizar a documentação")}
                 />
               </label>
               <label>
-                Objetivo
+                {tr("Objetivo")}
                 <input
                   value={planObjective}
                   onChange={(e) => setPlanObjective(e.target.value)}
-                  placeholder="O que precisa mudar?"
+                  placeholder={tr("O que precisa mudar?")}
                 />
               </label>
               <label>
-                Tipo de operação
+                {tr("Tipo de operação")}
                 <select
                   value={operationKind}
                   onChange={(e) =>
@@ -571,15 +597,21 @@ export function PlannerSupervisionView({
                   }
                 >
                   <option value="worktree_edit">
-                    Editar em outra worktree
+                    {tr("Editar em outra worktree")}
                   </option>
-                  <option value="branch_patch">Preparar patch em branch</option>
-                  <option value="agent_supervised">Supervisionar agente</option>
-                  <option value="verifier_only">Executar verificador</option>
+                  <option value="branch_patch">
+                    {tr("Preparar patch em branch")}
+                  </option>
+                  <option value="agent_supervised">
+                    {tr("Supervisionar agente")}
+                  </option>
+                  <option value="verifier_only">
+                    {tr("Executar verificador")}
+                  </option>
                 </select>
               </label>
               <label>
-                Modo de execução
+                {tr("Modo de execução")}
                 <select
                   value={backendMode}
                   onChange={(e) =>
@@ -607,7 +639,7 @@ export function PlannerSupervisionView({
                 </select>
               </label>
               <label>
-                Arquivos separados por vírgula
+                {tr("Arquivos separados por vírgula")}
                 <input
                   className="bench-code"
                   spellCheck={false}
@@ -616,10 +648,10 @@ export function PlannerSupervisionView({
                 />
               </label>
               <label>
-                Branch de destino (opcional)
+                {tr("Branch de destino (opcional)")}
                 <input
                   className="bench-code"
-                  placeholder="Usar a base atual"
+                  placeholder={tr("Usar a base atual")}
                   spellCheck={false}
                   value={targetBranch}
                   onChange={(e) => setTargetBranch(e.target.value)}
@@ -628,24 +660,24 @@ export function PlannerSupervisionView({
             </div>
             <label>
               {backendMode === "mock_supervised"
-                ? "Conteúdo simulado"
-                : "Conteúdo proposto"}{" "}
-              para o primeiro arquivo (opcional)
+                ? tr("Conteúdo simulado")
+                : tr("Conteúdo proposto")}{" "}
+              {tr("para o primeiro arquivo (opcional)")}
               <textarea
                 rows={3}
                 className="bench-code"
                 spellCheck={false}
-                placeholder="Cole aqui o conteúdo que deseja testar"
+                placeholder={tr("Cole aqui o conteúdo que deseja testar")}
                 value={proposedContent}
                 onChange={(e) => setProposedContent(e.target.value)}
               />
             </label>
             {backendMode.startsWith("codex_cli_") && (
               <label>
-                Autorização de contexto do Codex
+                {tr("Autorização de contexto do Codex")}
                 <input
                   className="bench-code"
-                  placeholder="ID da autorização emitida em Contexto"
+                  placeholder={tr("ID da autorização emitida em Contexto")}
                   value={sessionGrantId}
                   onChange={(e) => setSessionGrantId(e.target.value)}
                 />
@@ -655,12 +687,12 @@ export function PlannerSupervisionView({
               <p className="bench-hint">
                 <VisualIcon name="shield" />
                 {backendMode === "codex_cli_workspace"
-                  ? "Workspace Dev não oferece isolamento verificado."
-                  : "Criar o plano não altera os arquivos do checkout."}
+                  ? tr("Workspace Dev não oferece isolamento verificado.")
+                  : tr("Criar o plano não altera os arquivos do checkout.")}
               </p>
               <button type="submit" className="button primary" disabled={busy}>
                 <VisualIcon name="plus" />
-                Simular e criar plano
+                {tr("Simular e criar plano")}
               </button>
             </footer>
           </form>
@@ -669,11 +701,11 @@ export function PlannerSupervisionView({
             <div
               className="work-actions saved-plans"
               role="group"
-              aria-label="Planos salvos"
+              aria-label={tr("Planos salvos")}
             >
               <h3>
                 <VisualIcon name="layers" />
-                Planos salvos
+                {tr("Planos salvos")}
               </h3>
               {plans.map((p) => (
                 <button
@@ -699,17 +731,22 @@ export function PlannerSupervisionView({
                 <span className="bench-status">
                   {executionLabels[selectedPlan.backendMode]}
                 </span>
-                <span>Risco {riskLabels[selectedPlan.riskLevel]}</span>
+                <span>
+                  {tr("Risco") + " "}
+                  {riskLabels[selectedPlan.riskLevel]}
+                </span>
                 <CopyableHash
                   value={selectedPlan.baseDigest}
-                  label="Copiar identificador da base"
+                  label={tr("Copiar identificador da base")}
                 />
               </div>
               <div className="plan-visuals">
                 <GitTopology
-                  title="Origem e worktree"
-                  baseLabel={selectedPlan.base.branch ?? "Checkout base"}
-                  branchLabel={selectedPlan.targetBranch ?? "Worktree dedicada"}
+                  title={tr("Origem e worktree")}
+                  baseLabel={selectedPlan.base.branch ?? tr("Checkout base")}
+                  branchLabel={
+                    selectedPlan.targetBranch ?? tr("Worktree dedicada")
+                  }
                   binding={
                     !selectedPlan.conflicts.some(
                       (c) => c.kind === "drift_detected" && c.blocking,
@@ -719,8 +756,8 @@ export function PlannerSupervisionView({
                   steps={[
                     {
                       id: "preconditions",
-                      shortLabel: "Vínculo",
-                      name: "Precondições do plano",
+                      shortLabel: tr("Vínculo"),
+                      name: tr("Precondições do plano"),
                       selected: selectedPlan.preconditions.every(
                         (p) => p.satisfied,
                       ),
@@ -728,7 +765,7 @@ export function PlannerSupervisionView({
                     {
                       id: "preflight",
                       shortLabel: "Pre-Flight",
-                      name: "Comparação base ↔ disco",
+                      name: tr("Comparação base ↔ disco"),
                       selected:
                         preflight?.planId === selectedPlan.planId
                           ? preflight.executionAllowed
@@ -736,14 +773,14 @@ export function PlannerSupervisionView({
                     },
                     {
                       id: "review",
-                      shortLabel: "Revisão",
-                      name: "Revisão humana do diff",
+                      shortLabel: tr("Revisão"),
+                      name: tr("Revisão humana do diff"),
                       selected: Boolean(planReview),
                     },
                   ]}
                 />
                 <PreFlightAstrolabe
-                  title="Verificações de segurança"
+                  title={tr("Verificações de segurança")}
                   detail={
                     preflightLabels[
                       preflight?.planId === selectedPlan.planId
@@ -767,8 +804,9 @@ export function PlannerSupervisionView({
                   checked={grantConfirmed}
                   onChange={(e) => setGrantConfirmed(e.target.checked)}
                 />
-                Autorizo as operações deste plano apenas para a base Git
-                indicada acima.
+                {tr(
+                  "Autorizo as operações deste plano apenas para a base Git indicada acima.",
+                )}
               </label>
               <div className="work-actions">
                 <button
@@ -782,7 +820,7 @@ export function PlannerSupervisionView({
                   }
                 >
                   <VisualIcon name="refresh" />
-                  Verificar base Git
+                  {tr("Verificar base Git")}
                 </button>
                 <button
                   type="button"
@@ -795,13 +833,13 @@ export function PlannerSupervisionView({
                   }
                 >
                   <VisualIcon name="shield" />
-                  Emitir autorização
+                  {tr("Emitir autorização")}
                 </button>
               </div>
               {preflight?.planId === selectedPlan.planId &&
                 preflight.driftDetected && (
                   <p role="alert">
-                    <strong>Alterações na base Git</strong> ·{" "}
+                    <strong>{tr("Alterações na base Git")}</strong> ·{" "}
                     {preflight.driftReasons.join(", ")}
                   </p>
                 )}
@@ -815,12 +853,14 @@ export function PlannerSupervisionView({
           <section className="dashboard-panel">
             <BenchHeading
               icon="agent"
-              title="Agentes e worktrees"
-              detail="Inicie um plano autorizado ou acompanhe o que já foi executado."
+              title={tr("Agentes e worktrees")}
+              detail={tr(
+                "Inicie um plano autorizado ou acompanhe o que já foi executado.",
+              )}
             />
             {plans.length > 0 && (
               <label>
-                Plano selecionado
+                {tr("Plano selecionado")}
                 <select
                   value={selectedPlan?.planId ?? ""}
                   onChange={(e) => {
@@ -843,8 +883,8 @@ export function PlannerSupervisionView({
               <div className="bench-footer">
                 <p className="bench-hint">
                   {selectedPlan
-                    ? "Este plano ainda não tem uma autorização ativa."
-                    : "Crie um plano para iniciar uma execução."}
+                    ? tr("Este plano ainda não tem uma autorização ativa.")
+                    : tr("Crie um plano para iniciar uma execução.")}
                 </p>
                 <button
                   type="button"
@@ -852,7 +892,7 @@ export function PlannerSupervisionView({
                   onClick={() => setTab("plans")}
                 >
                   <VisualIcon name="git" />
-                  Abrir planejamento
+                  {tr("Abrir planejamento")}
                 </button>
               </div>
             )}
@@ -876,7 +916,8 @@ export function PlannerSupervisionView({
                         }
                       >
                         <VisualIcon name="play" />
-                        Executar com autorização {grant.grantId.slice(0, 8)}
+                        {tr("Executar com autorização") + " "}
+                        {grant.grantId.slice(0, 8)}
                       </button>
                       <button
                         type="button"
@@ -887,13 +928,13 @@ export function PlannerSupervisionView({
                             await client.grantRevoke({
                               ...activeScope,
                               grantId: grant.grantId,
-                              reason: "Revogado pelo operador na UI",
+                              reason: tr("Revogado pelo operador na UI"),
                             });
                             await refreshAll(activeScope, activeKey, gen);
                           })
                         }
                       >
-                        Revogar autorização
+                        {tr("Revogar autorização")}
                       </button>
                     </div>
                   ))}
@@ -909,7 +950,7 @@ export function PlannerSupervisionView({
                     <span>{executionLabels[exec.backendMode]}</span>
                     <span>{worktreeLabels[exec.worktreeStatus]}</span>
                     {exec.recoveredAfterRestart
-                      ? " (recuperado após reinício)"
+                      ? tr(" (recuperado após reinício)")
                       : ""}
                   </div>
                   <div className="work-actions">
@@ -928,7 +969,8 @@ export function PlannerSupervisionView({
                         })
                       }
                     >
-                      <VisualIcon name="activity" /> Eventos
+                      <VisualIcon name="activity" />
+                      {" " + tr("Eventos")}
                     </button>
                     {(exec.state === "running" ||
                       exec.state === "cancelling") && (
@@ -947,7 +989,7 @@ export function PlannerSupervisionView({
                               )
                             }
                           />
-                          Confirmo o cancelamento desta execução
+                          {tr("Confirmo o cancelamento desta execução")}
                         </label>
                         <button
                           type="button"
@@ -972,7 +1014,7 @@ export function PlannerSupervisionView({
                             })
                           }
                         >
-                          Cancelar execução
+                          {tr("Cancelar execução")}
                         </button>
                       </>
                     )}
@@ -997,7 +1039,7 @@ export function PlannerSupervisionView({
                         }
                       >
                         <VisualIcon name="compare" />
-                        Revisar alterações
+                        {tr("Revisar alterações")}
                       </button>
                     )}
                     {exec.worktreeStatus !== "cleaned" &&
@@ -1019,7 +1061,7 @@ export function PlannerSupervisionView({
                                 )
                               }
                             />
-                            Confirmo limpeza da worktree dedicada
+                            {tr("Confirmo limpeza da worktree dedicada")}
                           </label>
                           <button
                             type="button"
@@ -1044,7 +1086,7 @@ export function PlannerSupervisionView({
                               })
                             }
                           >
-                            Limpar worktree
+                            {tr("Limpar worktree")}
                           </button>
                         </>
                       )}
@@ -1055,8 +1097,14 @@ export function PlannerSupervisionView({
 
             {(eventsView || executions.length > 0) && (
               <AgentObservatory
-                title="Observatório da execução selecionada"
-                attemptLabel={`Execução ${(eventsView?.execution ?? executions[0])!.executionId.slice(0, 8)}`}
+                title={tr("Observatório da execução selecionada")}
+                attemptLabel={tr(
+                  "Execução {0}",
+                  (eventsView?.execution ?? executions[0])!.executionId.slice(
+                    0,
+                    8,
+                  ),
+                )}
                 stateLabel={
                   executionStateLabels[
                     (eventsView?.execution ?? executions[0])!.state
@@ -1086,7 +1134,8 @@ export function PlannerSupervisionView({
             {eventsView && (
               <div className="panel">
                 <strong>
-                  Eventos ({eventsView.execution.executionId.slice(0, 8)}):
+                  {tr("Eventos (")}
+                  {eventsView.execution.executionId.slice(0, 8)}):
                 </strong>
                 <ul>
                   {eventsView.events.map((ev) => (
@@ -1103,16 +1152,18 @@ export function PlannerSupervisionView({
             <section className="dashboard-panel">
               <BenchHeading
                 icon="compare"
-                title="Revisar alterações"
-                detail="A revisão e a aplicação no checkout exigem confirmações separadas."
+                title={tr("Revisar alterações")}
+                detail={tr(
+                  "A revisão e a aplicação no checkout exigem confirmações separadas.",
+                )}
               />
               <p>
                 <strong>SHA-256 Diff:</strong>{" "}
                 <CopyableHash
                   value={diffView.diffDigest}
-                  label="Copiar diffDigest"
+                  label={tr("Copiar diffDigest")}
                 />{" "}
-                · <strong>Revisão atual:</strong>{" "}
+                · <strong>{tr("Revisão atual:")}</strong>{" "}
                 {diffView.latestReview
                   ? `${diffView.latestReview.choice} (rev ${diffView.latestReview.revision})`
                   : "pendente"}
@@ -1124,7 +1175,10 @@ export function PlannerSupervisionView({
                     {f.afterBytes ?? 0} bytes, {f.afterCrlf ? "CRLF" : "LF"})
                     {(f.beforeText !== null || f.afterText !== null) && (
                       <details>
-                        <summary>Comparar texto ({f.path})</summary>
+                        <summary>
+                          {tr("Comparar texto (")}
+                          {f.path})
+                        </summary>
                         <TextComparison
                           before={f.beforeText}
                           after={f.afterText}
@@ -1136,14 +1190,14 @@ export function PlannerSupervisionView({
               </ul>
               <div className="field-group">
                 <label>
-                  Revisor
+                  {tr("Revisor")}
                   <input
                     value={reviewer}
                     onChange={(e) => setReviewer(e.target.value)}
                   />
                 </label>
                 <label>
-                  Nota de revisão
+                  {tr("Nota de revisão")}
                   <input
                     value={reviewNote}
                     onChange={(e) => setReviewNote(e.target.value)}
@@ -1156,7 +1210,7 @@ export function PlannerSupervisionView({
                   checked={diffReviewConfirmed}
                   onChange={(e) => setDiffReviewConfirmed(e.target.checked)}
                 />
-                Revisei as alterações deste diff.
+                {tr("Revisei as alterações deste diff.")}
               </label>
               <div className="work-actions">
                 <button
@@ -1168,7 +1222,7 @@ export function PlannerSupervisionView({
                   }
                 >
                   <VisualIcon name="check" />
-                  Aprovar sem aplicar
+                  {tr("Aprovar sem aplicar")}
                 </button>
                 <button
                   type="button"
@@ -1179,7 +1233,7 @@ export function PlannerSupervisionView({
                   }
                 >
                   <VisualIcon name="close" />
-                  Recusar alterações
+                  {tr("Recusar alterações")}
                 </button>
               </div>
               <div className="panel work-stack">
@@ -1189,8 +1243,9 @@ export function PlannerSupervisionView({
                     checked={applyConfirmed}
                     onChange={(e) => setApplyConfirmed(e.target.checked)}
                   />{" "}
-                  Autorizo salvar uma cópia preventiva e aplicar o diff aprovado
-                  na worktree de origem.
+                  {tr(
+                    "Autorizo salvar uma cópia preventiva e aplicar o diff aprovado na worktree de origem.",
+                  )}
                 </label>
                 <button
                   type="button"
@@ -1203,12 +1258,12 @@ export function PlannerSupervisionView({
                   onClick={() => void runScoped(handleApplyLocal)}
                 >
                   <VisualIcon name="git" />
-                  Aplicar na origem
+                  {tr("Aplicar na origem")}
                 </button>
                 {diffView.latestApply && (
                   <p className="muted">
-                    Última aplicação: <code>{diffView.latestApply.status}</code>{" "}
-                    · backup overlay{" "}
+                    {tr("Última aplicação:") + " "}
+                    <code>{diffView.latestApply.status}</code> · backup overlay{" "}
                     <code>{diffView.latestApply.backupOverlayId ?? "n/d"}</code>
                   </p>
                 )}
@@ -1221,12 +1276,14 @@ export function PlannerSupervisionView({
         <section className="dashboard-panel">
           <BenchHeading
             icon="terminal"
-            title="Verificadores"
-            detail="Defina o comando e seus limites. Cada versão precisa de aprovação antes de ser executada."
+            title={tr("Verificadores")}
+            detail={tr(
+              "Defina o comando e seus limites. Cada versão precisa de aprovação antes de ser executada.",
+            )}
           />
           <form
             className="work-stack"
-            aria-label="Configurar verificador"
+            aria-label={tr("Configurar verificador")}
             onSubmit={(e) => {
               e.preventDefault();
               void runScoped(handleDefineVerifier);
@@ -1234,42 +1291,42 @@ export function PlannerSupervisionView({
           >
             <div className="bench-fields verifier-fields">
               <label>
-                Identificador
+                {tr("Identificador")}
                 <input
                   value={verId}
                   onChange={(e) => setVerId(e.target.value)}
                 />
               </label>
               <label>
-                Nome do verificador
+                {tr("Nome do verificador")}
                 <input
                   value={verLabel}
                   onChange={(e) => setVerLabel(e.target.value)}
                 />
               </label>
               <label>
-                Comando e argumentos
+                {tr("Comando e argumentos")}
                 <input
                   value={verArgvText}
                   onChange={(e) => setVerArgvText(e.target.value)}
                 />
               </label>
               <label>
-                Diretório relativo
+                {tr("Diretório relativo")}
                 <input
                   value={verCwdRelative}
                   onChange={(e) => setVerCwdRelative(e.target.value)}
                 />
               </label>
               <label>
-                Variáveis de ambiente permitidas
+                {tr("Variáveis de ambiente permitidas")}
                 <input
                   value={verEnvWhitelist}
                   onChange={(e) => setVerEnvWhitelist(e.target.value)}
                 />
               </label>
               <label>
-                Tempo limite (ms)
+                {tr("Tempo limite (ms)")}
                 <input
                   type="number"
                   value={verTimeoutMs}
@@ -1277,40 +1334,43 @@ export function PlannerSupervisionView({
                 />
               </label>
               <label>
-                Permissões
+                {tr("Permissões")}
                 <select
                   value={verProfile}
                   onChange={(e) =>
                     setVerProfile(e.target.value as VerifierPrivilegeProfile)
                   }
                 >
-                  <option value="readonly_check">Somente leitura</option>
+                  <option value="readonly_check">
+                    {tr("Somente leitura")}
+                  </option>
                   <option value="workspace_build_test">
-                    Compilação e testes
+                    {tr("Compilação e testes")}
                   </option>
                   <option value="isolated_probe" disabled>
-                    Teste isolado · bloqueado
+                    {tr("Teste isolado · bloqueado")}
                   </option>
                 </select>
               </label>
             </div>
             <button type="submit" className="button primary" disabled={busy}>
               <VisualIcon name="check" />
-              Salvar verificador
+              {tr("Salvar verificador")}
             </button>
           </form>
 
           {executions.length > 0 && (
             <label className="cockpit-field">
-              Alvo de execução do verificador (opcional)
+              {tr("Alvo de execução do verificador (opcional)")}
               <select
                 value={targetExecutionId}
                 onChange={(e) => setTargetExecutionId(e.target.value)}
               >
-                <option value="">Checkout de origem (escopo)</option>
+                <option value="">{tr("Checkout de origem (escopo)")}</option>
                 {executions.map((exec) => (
                   <option key={exec.executionId} value={exec.executionId}>
-                    Worktree dedicada {exec.executionId.slice(0, 8)} (
+                    {tr("Worktree dedicada") + " "}
+                    {exec.executionId.slice(0, 8)} (
                     {executionStateLabels[exec.state]})
                   </option>
                 ))}
@@ -1331,7 +1391,7 @@ export function PlannerSupervisionView({
                       className={
                         v.approvalStatus === "approved"
                           ? "bench-status"
-                          : "bench-status warning"
+                          : tr("bench-status warning")
                       }
                     >
                       <VisualIcon
@@ -1343,7 +1403,7 @@ export function PlannerSupervisionView({
                     </span>
                     <CopyableHash
                       value={v.definitionDigest}
-                      label="Copiar hash da definição"
+                      label={tr("Copiar hash da definição")}
                     />
                   </div>
                   <div className="bench-verifier">
@@ -1351,7 +1411,9 @@ export function PlannerSupervisionView({
                       {v.argv.map((arg) => JSON.stringify(arg)).join(" ")}
                     </code>
                     <span>
-                      Pasta <code>{v.cwdRelative}</code> · Variáveis{" "}
+                      {tr("Pasta") + " "}
+                      <code>{v.cwdRelative}</code>
+                      {" " + tr("· Variáveis")}{" "}
                       <code>{v.envWhitelist.join(", ") || "nenhuma"}</code> ·{" "}
                       {v.timeoutMs} ms · <code>{v.privilegeProfile}</code>
                     </span>
@@ -1365,7 +1427,9 @@ export function PlannerSupervisionView({
                           setConfirmedVerifier(e.target.checked ? key : null)
                         }
                       />
-                      Conferi o comando, a pasta, as variáveis e as permissões
+                      {tr(
+                        "Conferi o comando, a pasta, as variáveis e as permissões",
+                      )}
                     </label>
                     <button
                       type="button"
@@ -1388,7 +1452,7 @@ export function PlannerSupervisionView({
                       }
                     >
                       <VisualIcon name="shield" />
-                      Aprovar esta versão
+                      {tr("Aprovar esta versão")}
                     </button>
                     <button
                       type="button"
@@ -1407,14 +1471,18 @@ export function PlannerSupervisionView({
                           });
                           if (!isCurrent(activeKey, gen)) return;
                           setNotice(
-                            `Verificador terminou: ${run.state} (exit=${run.exitCode ?? "null"}).`,
+                            tr(
+                              "Verificador terminou: {0} (exit={1}).",
+                              run.state,
+                              run.exitCode ?? "null",
+                            ),
                           );
                           await refreshAll(activeScope, activeKey, gen);
                         })
                       }
                     >
                       <VisualIcon name="play" />
-                      Executar verificador
+                      {tr("Executar verificador")}
                     </button>
                   </div>
                 </li>
@@ -1424,7 +1492,7 @@ export function PlannerSupervisionView({
 
           {verifierRuns.length > 0 && (
             <div className="panel">
-              <strong>Execuções recentes de verificadores:</strong>
+              <strong>{tr("Execuções recentes de verificadores:")}</strong>
               <ul>
                 {verifierRuns.map((r) => (
                   <li key={r.runId}>

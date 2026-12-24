@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import type {
   GitObservation,
   Health,
@@ -202,7 +203,7 @@ export function ProjectView({
           <div>
             <p className="eyebrow">
               <VisualIcon name={overview ? "folder" : destination.icon} />{" "}
-              {overview ? "Checkout local" : project.name}
+              {overview ? tr("Checkout local") : project.name}
             </p>
             <h1>{overview ? project.name : destination.label}</h1>
             <div className="checkout-chips">
@@ -215,15 +216,15 @@ export function ProjectView({
               {overview && observation && (
                 <span className="checkout-observed">
                   {resume?.observation.state === "fresh"
-                    ? "Leitura Git"
-                    : "Git em cache"}{" "}
+                    ? tr("Leitura Git")
+                    : tr("Git em cache")}{" "}
                   · <ObservationTime iso={observation.observedAt} />
                 </span>
               )}
               <details className="checkout-path">
                 <summary>
-                  <VisualIcon name="folder" /> Pasta do checkout{" "}
-                  <VisualIcon name="chevron" />
+                  <VisualIcon name="folder" />
+                  {" " + tr("Pasta do checkout")} <VisualIcon name="chevron" />
                 </summary>
                 <code>{project.root}</code>
               </details>
@@ -237,7 +238,7 @@ export function ProjectView({
                 onClick={() => onSection("studio")}
               >
                 <VisualIcon name="code" />
-                Abrir no Studio
+                {tr("Abrir no Studio")}
               </button>
             )}
             {(overview || status.state !== "ready") && (
@@ -247,7 +248,8 @@ export function ProjectView({
                 disabled={loading}
                 onClick={refresh}
               >
-                <VisualIcon name="refresh" /> Atualizar Git
+                <VisualIcon name="refresh" />
+                {" " + tr("Atualizar Git")}
               </button>
             )}
           </div>
@@ -258,7 +260,7 @@ export function ProjectView({
       </header>
       {loading && (
         <p className="work-message" role="status">
-          Consultando o checkout…
+          {tr("Consultando o checkout…")}
         </p>
       )}
       {status.state === "error" && (
@@ -266,7 +268,7 @@ export function ProjectView({
           <strong role="alert">{status.message}</strong>
           {status.canRelocate && (
             <button type="button" className="text-button" onClick={relocate}>
-              Relocalizar pasta
+              {tr("Relocalizar pasta")}
             </button>
           )}
         </div>
@@ -275,10 +277,10 @@ export function ProjectView({
         !loading && (
           <EmptyState
             icon="graph"
-            title="Relações indisponíveis neste checkout"
+            title={tr("Relações indisponíveis neste checkout")}
           >
             <button type="button" className="text-button" onClick={refresh}>
-              Atualizar leitura do checkout
+              {tr("Atualizar leitura do checkout")}
             </button>
           </EmptyState>
         )
@@ -330,13 +332,16 @@ export function ProjectView({
             />
           </div>
         ) : (
-          <EmptyState icon="git" title="Confirme o checkout antes de comparar">
+          <EmptyState
+            icon="git"
+            title={tr("Confirme o checkout antes de comparar")}
+          >
             <button
               className="text-button"
               type="button"
               onClick={() => onSection("overview")}
             >
-              Verificar identidade na Retomada
+              {tr("Verificar identidade na Retomada")}
             </button>
           </EmptyState>
         ))
@@ -417,12 +422,12 @@ export function ProjectView({
           />
           <aside
             className="cockpit-aside"
-            aria-label="Fontes, relações e tarefas"
+            aria-label={tr("Fontes, relações e tarefas")}
           >
             <section className="source-register">
               <header className="surface-heading">
                 <VisualIcon name="file" />
-                <h2>Fontes e evidências</h2>
+                <h2>{tr("Fontes e evidências")}</h2>
               </header>
               {source ? (
                 <button
@@ -437,8 +442,8 @@ export function ProjectView({
                     <strong>{source.label}</strong>
                     <small>
                       {source.target
-                        ? "Prova da decisão"
-                        : "Lacuna na última leitura"}
+                        ? tr("Prova da decisão")
+                        : tr("Lacuna na última leitura")}
                     </small>
                   </span>
                   <VisualIcon name="forward" />
@@ -446,8 +451,8 @@ export function ProjectView({
               ) : (
                 <p className="work-muted">
                   {loading
-                    ? "Lendo a revisão do checkout…"
-                    : "Nenhuma prova vinculada à decisão vigente."}
+                    ? tr("Lendo a revisão do checkout…")
+                    : tr("Nenhuma prova vinculada à decisão vigente.")}
                 </p>
               )}
               <button
@@ -455,13 +460,14 @@ export function ProjectView({
                 className="text-button"
                 onClick={() => onSection("context")}
               >
-                Abrir contexto e compilador <VisualIcon name="forward" />
+                {tr("Abrir contexto e compilador") + " "}
+                <VisualIcon name="forward" />
               </button>
             </section>
             <section className="source-register">
               <header className="surface-heading">
                 <VisualIcon name="layers" />
-                <h2>Bancadas operacionais</h2>
+                <h2>{tr("Bancadas operacionais")}</h2>
               </header>
               <button
                 type="button"
@@ -472,11 +478,15 @@ export function ProjectView({
                   <VisualIcon name="archive" />
                 </span>
                 <span>
-                  <strong>Memória e CAS</strong>
+                  <strong>{tr("Memória e CAS")}</strong>
                   <small>
                     {activeTimeline
-                      ? `${activeTimeline.claims.length} afirmações · ${activeTimeline.conflicts.length} conflitos`
-                      : "Linha do tempo bitemporal, Inbox e Overlays"}
+                      ? tr(
+                          "{0} afirmações · {1} conflitos",
+                          activeTimeline.claims.length,
+                          activeTimeline.conflicts.length,
+                        )
+                      : tr("Linha do tempo bitemporal, Inbox e Overlays")}
                   </small>
                 </span>
                 <VisualIcon name="forward" />
@@ -490,8 +500,10 @@ export function ProjectView({
                   <VisualIcon name="agent" />
                 </span>
                 <span>
-                  <strong>Supervisão e Agentes</strong>
-                  <small>Pre-Flight, worktrees dedicadas e verificadores</small>
+                  <strong>{tr("Supervisão e Agentes")}</strong>
+                  <small>
+                    {tr("Pre-Flight, worktrees dedicadas e verificadores")}
+                  </small>
                 </span>
                 <VisualIcon name="forward" />
               </button>
@@ -504,8 +516,8 @@ export function ProjectView({
                   <VisualIcon name="split" />
                 </span>
                 <span>
-                  <strong>Inteligência F5</strong>
-                  <small>Arena, Replay V/K, BKM e Proatividade</small>
+                  <strong>{tr("Inteligência F5")}</strong>
+                  <small>{tr("Arena, Replay V/K, BKM e Proatividade")}</small>
                 </span>
                 <VisualIcon name="forward" />
               </button>

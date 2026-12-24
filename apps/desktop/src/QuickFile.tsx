@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { useEffect, useRef, useState } from "react";
 import { isContextPath, type ContextBrowse } from "@laplace/contracts";
 import { errorMessage, type createDesktopClient } from "./ipc";
@@ -77,7 +78,7 @@ export function QuickFile({ context, projectId, current, open, close }: Props) {
   return (
     <dialog
       ref={dialog}
-      aria-label="Abrir arquivo no Studio"
+      aria-label={tr("Abrir arquivo no Studio")}
       className="studio-quick"
       onCancel={close}
     >
@@ -94,8 +95,8 @@ export function QuickFile({ context, projectId, current, open, close }: Props) {
             role="combobox"
             ref={input}
             value={value}
-            aria-label="Nome ou caminho relativo"
-            placeholder="Digite um nome ou caminho, como src/app.ts"
+            aria-label={tr("Nome ou caminho relativo")}
+            placeholder={tr("Digite um nome ou caminho, como src/app.ts")}
             aria-controls="studio-options"
             aria-expanded
             aria-activedescendant={
@@ -123,18 +124,20 @@ export function QuickFile({ context, projectId, current, open, close }: Props) {
           <button
             type="button"
             onClick={close}
-            aria-label="Fechar abertura rápida"
+            aria-label={tr("Fechar abertura rápida")}
           >
             <VisualIcon name="close" />
           </button>
         </div>
         <p>
-          Abas, alterações e itens da pasta. Use / para entrar em subpastas.
+          {tr(
+            "Abas, alterações e itens da pasta. Use / para entrar em subpastas.",
+          )}
         </p>
         <ul
           id="studio-options"
           role="listbox"
-          aria-label="Caminhos disponíveis"
+          aria-label={tr("Caminhos disponíveis")}
         >
           {options.map((path, i) => (
             <li
@@ -154,17 +157,17 @@ export function QuickFile({ context, projectId, current, open, close }: Props) {
         </ul>
         <p role="status">
           {!valid
-            ? "Informe um caminho relativo à worktree."
+            ? tr("Informe um caminho relativo à worktree.")
             : !view
-              ? "Consultando pasta…"
+              ? tr("Consultando pasta…")
               : (view.error ??
                 (view.data?.limited
-                  ? "Lista parcial. Refine o início do nome."
+                  ? tr("Lista parcial. Refine o início do nome.")
                   : selected
-                    ? "↑ ↓ Selecionar   ·   Enter Abrir   ·   Esc Fechar"
+                    ? tr("↑ ↓ Selecionar · Enter Abrir · Esc Fechar")
                     : isContextPath(query)
-                      ? "Enter para tentar abrir o caminho digitado."
-                      : "Nenhum item disponível."))}
+                      ? tr("Enter para tentar abrir o caminho digitado.")
+                      : tr("Nenhum item disponível.")))}
         </p>
       </form>
     </dialog>

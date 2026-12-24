@@ -1,10 +1,11 @@
+import { t as tr } from "./locale/index.ts";
 import { useEffect, useState } from "react";
 import { VisualIcon } from "./VisualIcon";
 
 export function CopyableHash({
   value,
   length = 12,
-  label = "Copiar hash",
+  label = tr("Copiar hash"),
 }: {
   value: string;
   length?: number;
@@ -36,11 +37,11 @@ export function CopyableHash({
         type="button"
         className="text-button copyable-hash-button"
         aria-label={`${label}: ${value}`}
-        title={copied ? "Copiado" : value}
+        title={copied ? tr("Copiado") : value}
         onClick={() => void copy()}
       >
         <VisualIcon name={copied ? "check" : "file"} />
-        <span>{copied ? "Copiado" : "Copiar"}</span>
+        <span>{copied ? tr("Copiado") : tr("Copiar")}</span>
       </button>
     </span>
   );

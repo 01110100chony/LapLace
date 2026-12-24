@@ -1,3 +1,4 @@
+import { t as tr } from "../locale/index.ts";
 import {
   memo,
   useCallback,
@@ -156,7 +157,12 @@ const GraphOverlay = memo(function GraphOverlay({
           </button>
         );
       })}
-      <svg className="graph-wires" width="1" height="1" aria-label="Relações">
+      <svg
+        className="graph-wires"
+        width="1"
+        height="1"
+        aria-label={tr("Relações")}
+      >
         <defs>
           <marker
             id="graph-arrow"
@@ -419,7 +425,7 @@ export function GraphCanvas({
         className="graph-stage"
         data-layout={rings ? "orbital" : "hierarchical"}
         role="region"
-        aria-label="Canvas do KGraph"
+        aria-label={tr("Canvas do KGraph")}
         aria-describedby="graph-keyboard"
         tabIndex={0}
         onPointerDown={startPan}
@@ -451,18 +457,19 @@ export function GraphCanvas({
         </div>
       </div>
       <span id="graph-keyboard" className="visually-hidden">
-        Use as setas no fundo para deslocar, mais e menos para zoom e zero para
-        enquadrar. Use Tab e as setas sobre os nós e relações para percorrê-los.
+        {tr(
+          "Use as setas no fundo para deslocar, mais e menos para zoom e zero para enquadrar. Use Tab e as setas sobre os nós e relações para percorrê-los.",
+        )}
       </span>
       <div
         className="graph-camera"
         role="group"
-        aria-label="Controles do canvas"
+        aria-label={tr("Controles do canvas")}
       >
         <button
           type="button"
-          aria-label="Reduzir zoom"
-          title="Reduzir zoom (−)"
+          aria-label={tr("Reduzir zoom")}
+          title={tr("Reduzir zoom (−)")}
           onClick={() => zoom(1 / 1.24)}
         >
           <VisualIcon name="minus" />
@@ -470,24 +477,24 @@ export function GraphCanvas({
         <button
           type="button"
           className="graph-zoom-value"
-          aria-label={`Zoom ${scale}%. Redefinir para 100%`}
-          title="Redefinir para 100%"
+          aria-label={tr("Zoom {0}%. Redefinir para 100%", scale)}
+          title={tr("Redefinir para 100%")}
           onClick={() => paint(fittedView(nodes, dimensions.current, true))}
         >
           {scale}%
         </button>
         <button
           type="button"
-          aria-label="Aumentar zoom"
-          title="Aumentar zoom (+)"
+          aria-label={tr("Aumentar zoom")}
+          title={tr("Aumentar zoom (+)")}
           onClick={() => zoom(1.24)}
         >
           <VisualIcon name="plus" />
         </button>
         <button
           type="button"
-          aria-label="Enquadrar grafo"
-          title="Enquadrar grafo (0)"
+          aria-label={tr("Enquadrar grafo")}
+          title={tr("Enquadrar grafo (0)")}
           onClick={() => paint(fittedView(nodes, dimensions.current))}
         >
           <VisualIcon name="fit" />

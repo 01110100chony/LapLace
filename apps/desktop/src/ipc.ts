@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import {
   isIdentityScope,
   isIpcError,
@@ -273,6 +274,14 @@ export function createDesktopClient(invoke: Invoke, deadlineMs = 20_000) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const command = commands[operation];
+      const localizedDialog =
+        activeLocale === "en" &&
+        (picker ||
+          command === "codex_request" ||
+          command === "memory_request" ||
+          command === "planner_request")
+          ? { locale: "en" }
+          : {};
       const call = invoke(
         command,
         command === "codex_request" ||
@@ -283,8 +292,8 @@ export function createDesktopClient(invoke: Invoke, deadlineMs = 20_000) {
           command === "memory_request" ||
           command === "planner_request" ||
           command === "intelligence_request"
-          ? { id, request: { operation, ...args } }
-          : { ...args, id },
+          ? { id, request: { operation, ...args }, ...localizedDialog }
+          : { ...args, id, ...localizedDialog },
       );
       // The native picker may stay open as long as the user needs.
       const response =
@@ -1000,184 +1009,278 @@ export function createDesktopClient(invoke: Invoke, deadlineMs = 20_000) {
 }
 
 const messages: Record<ErrorCode, string> = {
-  clone_unavailable:
+  clone_unavailable: tr(
     "O clone está indisponível. Tente iniciar uma nova operação.",
-  clone_busy: "Aguarde ou cancele o clone em andamento.",
-  clone_failed:
+  ),
+  clone_busy: tr("Aguarde ou cancele o clone em andamento."),
+  clone_failed: tr(
     "O Git não conseguiu clonar. Confira o endereço, a conexão e o acesso ao repositório.",
-  clone_timeout: "O clone excedeu o tempo limite.",
-  clone_destination_exists:
+  ),
+  clone_timeout: tr("O clone excedeu o tempo limite."),
+  clone_destination_exists: tr(
     "Já existe uma pasta ou arquivo nesse destino. Escolha outra pasta-pai.",
-  clone_destination_changed:
+  ),
+  clone_destination_changed: tr(
     "A pasta de destino mudou durante a operação. Selecione o destino novamente.",
-  clone_registration_failed:
+  ),
+  clone_registration_failed: tr(
     "O clone foi baixado. Adicione a pasta ao catálogo pelo fluxo de projeto local.",
-  clone_cleanup_pending: "A limpeza da pasta temporária ficou pendente.",
-  invalid_request: "A solicitação é inválida. Tente novamente.",
-  invalid_folder:
+  ),
+  clone_cleanup_pending: tr("A limpeza da pasta temporária ficou pendente."),
+  invalid_request: tr("A solicitação é inválida. Tente novamente."),
+  invalid_folder: tr(
     "A pasta não existe ou está inacessível. Escolha outra pasta.",
-  not_repository: "A pasta escolhida não pertence a um repositório Git.",
-  git_missing:
+  ),
+  not_repository: tr("A pasta escolhida não pertence a um repositório Git."),
+  git_missing: tr(
     "Git não foi encontrado. Instale o Git, adicione-o ao PATH e reabra o Laplace.",
-  permission_denied:
+  ),
+  permission_denied: tr(
     "O Git não tem acesso a esta pasta. Verifique suas permissões e propriedade.",
-  git_failed:
+  ),
+  git_failed: tr(
     "Não foi possível ler o estado do Git. Confira o repositório e tente novamente.",
-  git_timeout:
+  ),
+  git_timeout: tr(
     "O Git demorou para responder. Tente novamente em alguns instantes.",
-  project_unavailable:
+  ),
+  project_unavailable: tr(
     "A pasta Git cadastrada está indisponível. Relocalize a pasta ou restabeleça o acesso e clique em Atualizar.",
-  project_identity_mismatch:
+  ),
+  project_identity_mismatch: tr(
     "Esta pasta pertence a outro checkout Git. Selecione a pasta original do projeto.",
-  project_identity_unknown:
+  ),
+  project_identity_unknown: tr(
     "A identidade do checkout ainda não pôde ser confirmada. Restabeleça o acesso à pasta cadastrada e clique em Atualizar.",
-  project_already_registered:
+  ),
+  project_already_registered: tr(
     "Esse checkout já está cadastrado. Abra o projeto correspondente na barra lateral para consultar ou relocalizar sua pasta.",
-  project_identity_ambiguous:
+  ),
+  project_identity_ambiguous: tr(
     "A identidade do repositório apresentou múltiplos vínculos candidatos. Confirme explicitamente antes de retomar.",
-  catalog_unavailable:
+  ),
+  catalog_unavailable: tr(
     "O catálogo local está indisponível. Verifique o acesso aos dados do aplicativo e tente novamente.",
-  dialog_failed: "Não foi possível abrir o seletor de pastas. Tente novamente.",
-  service_unavailable: "O serviço local está indisponível. Tente reconectar.",
-  ipc_timeout: "O serviço local demorou para responder. Tente novamente.",
-  invalid_response:
+  ),
+  dialog_failed: tr(
+    "Não foi possível abrir o seletor de pastas. Tente novamente.",
+  ),
+  service_unavailable: tr(
+    "O serviço local está indisponível. Tente reconectar.",
+  ),
+  ipc_timeout: tr("O serviço local demorou para responder. Tente novamente."),
+  invalid_response: tr(
     "O serviço local retornou uma resposta inválida. Tente novamente.",
-  desktop_required: "Abra o aplicativo desktop para conectar ao serviço local.",
-  context_not_found: "A captura não foi encontrada neste projeto.",
-  context_path_unavailable: "A pasta está indisponível ou excluída da captura.",
-  context_timeout: "O tempo de leitura do contexto esgotou. Tente novamente.",
-  context_limit: "Os metadados excederam o limite do serviço local.",
-  context_not_eligible:
+  ),
+  desktop_required: tr(
+    "Abra o aplicativo desktop para conectar ao serviço local.",
+  ),
+  context_not_found: tr("A captura não foi encontrada neste projeto."),
+  context_path_unavailable: tr(
+    "A pasta está indisponível ou excluída da captura.",
+  ),
+  context_timeout: tr(
+    "O tempo de leitura do contexto esgotou. Tente novamente.",
+  ),
+  context_limit: tr("Os metadados excederam o limite do serviço local."),
+  context_not_eligible: tr(
     "Esta captura não tem fontes preservadas que possam ser indexadas.",
-  context_not_indexed:
+  ),
+  context_not_indexed: tr(
     "Esta captura ainda não tem índice. Indexe-a para pesquisar.",
-  context_index_failed:
+  ),
+  context_index_failed: tr(
     "Falha ao gravar o índice da captura. Tente indexar novamente.",
-  context_search_query:
+  ),
+  context_search_query: tr(
     "Informe entre 1 e 12 termos de busca com letras ou números.",
-  codex_selection_invalid:
+  ),
+  codex_selection_invalid: tr(
     "A seleção, o projeto ou a fonte mudou. Confira a comparação, refaça a captura se necessário e aprove uma nova prévia.",
-  codex_authorization_required:
+  ),
+  codex_authorization_required: tr(
     "Autorize o envio a partir de uma prévia válida.",
-  codex_unavailable:
+  ),
+  codex_unavailable: tr(
     "A consulta está indisponível. Verifique a instalação, a autenticação e o confinamento.",
-  codex_busy: "Aguarde ou cancele a consulta em andamento.",
-  codex_execution_unavailable:
+  ),
+  codex_busy: tr("Aguarde ou cancele a consulta em andamento."),
+  codex_execution_unavailable: tr(
     "A execução não está disponível no serviço atual. Prepare uma nova tentativa.",
-  task_unavailable: "A tarefa não está disponível neste projeto.",
-  task_conflict:
+  ),
+  task_unavailable: tr("A tarefa não está disponível neste projeto."),
+  task_conflict: tr(
     "A tarefa mudou ou já foi criada. Atualize a lista e reabra a tarefa.",
-  task_busy: "Há uma tarefa em andamento no Laplace.",
-  task_runner_unavailable:
+  ),
+  task_busy: tr("Há uma tarefa em andamento no Laplace."),
+  task_runner_unavailable: tr(
     "A execução de tarefas está indisponível neste modo.",
-  task_execution_unavailable:
+  ),
+  task_execution_unavailable: tr(
     "A tentativa não está disponível para esta tarefa.",
-  task_result_unavailable:
+  ),
+  task_result_unavailable: tr(
     "O diff não está disponível ou não passou na verificação de integridade.",
-  working_changed:
+  ),
+  working_changed: tr(
     "O estado Git mudou durante a captura. Atualize a lista e refaça a seleção.",
-  working_branch_dirty:
+  ),
+  working_branch_dirty: tr(
     "Salve uma revisão no Git ou limpe as alterações antes de trocar de branch.",
-  working_branch_unsupported:
+  ),
+  working_branch_unsupported: tr(
     "A troca exige revisão de filtros, configurações incluídas, submódulos ou operações Git em andamento.",
-  working_worktree_exists:
+  ),
+  working_worktree_exists: tr(
     "Já existe uma pasta ou arquivo com esse nome no destino escolhido.",
-  working_unavailable:
+  ),
+  working_unavailable: tr(
     "A captura Git está indisponível ou não passou na verificação de integridade.",
-  working_conflict:
+  ),
+  working_conflict: tr(
     "O caminho está em conflito. Consulte os estágios do índice na captura.",
-  result_review_conflict:
+  ),
+  result_review_conflict: tr(
     "A revisão ou a evidência mudou. Atualize a revisão antes de registrar outra decisão.",
-  decision_unavailable:
+  ),
+  decision_unavailable: tr(
     "A decisão solicitada não está disponível neste escopo.",
-  decision_conflict:
+  ),
+  decision_conflict: tr(
     "A decisão mudou desde a última leitura. Atualize o painel antes de salvar outra revisão.",
-  decision_authorization_required:
+  ),
+  decision_authorization_required: tr(
     "A gravação ou alteração de decisão exige confirmação humana explícita.",
-  decision_purge_pending:
+  ),
+  decision_purge_pending: tr(
     "A exclusão da decisão ficou pendente e precisa ser concluída antes de reabrir o conteúdo.",
-  resume_stale: "A leitura da retomada ficou obsoleta após a troca de projeto.",
-  compiler_invalid_input:
+  ),
+  resume_stale: tr(
+    "A leitura da retomada ficou obsoleta após a troca de projeto.",
+  ),
+  compiler_invalid_input: tr(
     "A compilação ou concessão F2 contém entrada inválida ou orçamento insuficiente para itens obrigatórios.",
-  destination_unknown:
+  ),
+  destination_unknown: tr(
     "Destino desconhecido; nenhuma concessão ou entrega de contexto pode ser autorizada.",
-  destination_denied:
+  ),
+  destination_denied: tr(
     "Este destino não está autorizado ou exige confinamento estrito ainda bloqueado.",
-  grant_invalid:
+  ),
+  grant_invalid: tr(
     "O SessionGrant informado não corresponde ao escopo, sessão, manifesto ou operação.",
-  grant_revoked:
+  ),
+  grant_revoked: tr(
     "O SessionGrant foi revogado e não autoriza mais nenhuma leitura.",
-  grant_expired: "O SessionGrant expirou; emita uma nova concessão explícita.",
-  handoff_invalid:
+  ),
+  grant_expired: tr(
+    "O SessionGrant expirou; emita uma nova concessão explícita.",
+  ),
+  handoff_invalid: tr(
     "O ContextPackage ou handoff falhou na validação de integridade ou escopo.",
-  audit_unavailable:
+  ),
+  audit_unavailable: tr(
     "O registro de auditoria solicitado não está disponível neste escopo.",
-  memory_invalid_input:
+  ),
+  memory_invalid_input: tr(
     "Os parâmetros da operação de memória F3 são inválidos ou exigem confirmação humana explícita.",
-  memory_not_found:
+  ),
+  memory_not_found: tr(
     "O registro de memória, pin, proposta ou overlay solicitado não foi encontrado neste escopo.",
-  memory_conflict:
+  ),
+  memory_conflict: tr(
     "Conflito bitemporal ou transição de estado inválida na caixa de memória.",
-  pin_quota_exceeded:
+  ),
+  pin_quota_exceeded: tr(
     "A cota máxima do armazenamento CAS foi excedida; nenhum manifesto parcial foi publicado.",
-  pin_protected:
+  ),
+  pin_protected: tr(
     "Este pin protege a última prova ativa vinculada e não pode ser liberado nem coletado.",
-  purge_in_progress:
+  ),
+  purge_in_progress: tr(
     "Existe um expurgo em etapas pendente que precisa ser retomado.",
-  export_denied:
+  ),
+  export_denied: tr(
     "Exportação bloqueada pela política de restrição mais forte (item db_only, destino não autorizado ou segredo detectado).",
-  export_exception_invalid:
+  ),
+  export_exception_invalid: tr(
     "A exceção de exportação é inexistente ou não corresponde ao digest e destino exatos do lote.",
-  overlay_race_detected:
+  ),
+  overlay_race_detected: tr(
     "O worktree ou índice Git mudou durante a captura do Dirty Overlay (aborto OCC).",
-  overlay_blob_missing:
+  ),
+  overlay_blob_missing: tr(
     "Um blob obrigatório do CAS para reconstruir o Dirty Overlay está ausente ou corrompido.",
-  overlay_unsafe_target:
+  ),
+  overlay_unsafe_target: tr(
     "O destino de reconstrução exige confirmação explícita e deve ficar fora de projetos e do catálogo.",
-  planner_invalid_input:
+  ),
+  planner_invalid_input: tr(
     "Os parâmetros de planejamento ou verificação F4 são inválidos.",
-  planner_not_found:
+  ),
+  planner_not_found: tr(
     "O plano, execução, diff ou verificador solicitado não foi encontrado neste escopo.",
-  planner_drift_detected:
+  ),
+  planner_drift_detected: tr(
     "A base Git ou o digest mudou desde o plano; refaça o Pre-Flight antes de executar.",
-  planner_worktree_unavailable:
+  ),
+  planner_worktree_unavailable: tr(
     "A worktree dedicada não está disponível ou a execução ainda está ativa.",
-  operation_grant_invalid:
+  ),
+  operation_grant_invalid: tr(
     "A concessão de operação é inválida, foi revogada ou não cobre este efeito.",
-  operation_grant_expired:
+  ),
+  operation_grant_expired: tr(
     "A concessão de operação expirou; emita uma nova concessão com confirmação humana.",
-  execution_backend_blocked:
+  ),
+  execution_backend_blocked: tr(
     "Este backend ou perfil de privilégio está bloqueado pela política de isolamento LPAC.",
-  execution_interrupted:
+  ),
+  execution_interrupted: tr(
     "A execução supervisionada foi interrompida e não será reexecutada automaticamente.",
-  apply_not_approved:
+  ),
+  apply_not_approved: tr(
     "A aplicação local exige revisão aprovada, concessão apply_local e confirmação humana explícita.",
-  apply_conflict_detected:
+  ),
+  apply_conflict_detected: tr(
     "Conflito ou falha parcial detectada na aplicação local (OCC); alterações do usuário foram preservadas.",
-  verifier_approval_invalid:
+  ),
+  verifier_approval_invalid: tr(
     "A aprovação do verificador é inexistente ou foi revogada automaticamente pela alteração do comando.",
-  context_source_unavailable:
+  ),
+  context_source_unavailable: tr(
     "A fonte preservada está indisponível ou não passou na verificação de integridade.",
-  intelligence_invalid_input:
+  ),
+  intelligence_invalid_input: tr(
     "Dados inválidos ou confirmação humana obrigatória ausente na operação F5.",
-  intelligence_not_found:
+  ),
+  intelligence_not_found: tr(
     "O registro solicitado da F5 (sessão, hipótese, avaliação ou agenda) não foi encontrado neste escopo.",
-  arena_base_divergence:
+  ),
+  arena_base_divergence: tr(
     "A base Git divergiu entre as worktrees da Arena; o ensaio comparativo foi invalidado.",
-  arena_review_incomplete:
+  ),
+  arena_review_incomplete: tr(
     "A revisão pareada exige avaliar e pontuar explicitamente todas as hipóteses da Arena.",
-  arena_session_invalidated:
+  ),
+  arena_session_invalidated: tr(
     "Esta sessão da Arena foi invalidada por divergência de base ou critérios e não pode ser concluída.",
-  replay_invalid_range:
+  ),
+  replay_invalid_range: tr(
     "Informe timestamps ISO válidos para validAt e knownAt ao consultar o Replay explicável.",
-  learning_hypothesis_conflict:
+  ),
+  learning_hypothesis_conflict: tr(
     "A transição solicitada para a hipótese simbólica conflita com o estado atual ou com o grupo concorrente.",
-  adaptive_gate_rejected:
+  ),
+  adaptive_gate_rejected: tr(
     "A estratégia adaptativa não atingiu o corte held-out sem vazamentos/regressões e o baseline FTS5 foi mantido.",
-  proactivity_opt_in_required:
+  ),
+  proactivity_opt_in_required: tr(
     "A ação proativa exige opt-in ativo, janela UTC permitida e modo app fechado desativado (disabled_deferred).",
-  proactivity_schedule_conflict:
+  ),
+  proactivity_schedule_conflict: tr(
     "Conflito de agenda ou execução duplicada na mesma janela proativa.",
+  ),
 };
 
 export function errorMessage(error: unknown): string {

@@ -1,3 +1,4 @@
+import { t as tr } from "../locale/index.ts";
 import { useState } from "react";
 import { memoryRecords, plannerSteps, proposals, sessions } from "./fixtures";
 import { AgentObservatory, GitTopology, Instrument } from "./Instruments";
@@ -11,24 +12,26 @@ import {
 import { VisualIcon } from "../VisualIcon";
 
 export function AgentCenter({ navigate }: { navigate: NavigatePreview }) {
-  const [filter, setFilter] = useState("Todas");
+  const [filter, setFilter] = useState("all");
   const [id, setId] = useState<string>(sessions[0].id);
   const [reviewed, setReviewed] = useState<string[]>([]);
   const visible = sessions.filter(
-    (item) => filter === "Todas" || item.state === filter,
+    (item) => filter === "all" || item.state === filter,
   );
   const active = visible.find((item) => item.id === id) ?? visible[0];
   return (
     <div className="preview-workbench">
-      <PreviewSection title="Sessões de exemplo" icon="agent">
+      <PreviewSection title={tr("Sessões de exemplo")} icon="agent">
         <label className="preview-input">
-          <span>Estado da sessão</span>
+          <span>{tr("Estado da sessão")}</span>
           <select
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
           >
-            {["Todas", "Em revisão", "Concluída", "Bloqueada"].map((value) => (
-              <option key={value}>{value}</option>
+            {["all", "Em revisão", "Concluída", "Bloqueada"].map((value) => (
+              <option key={value} value={value}>
+                {tr(value === "all" ? "Todas" : value)}
+              </option>
             ))}
           </select>
         </label>
@@ -39,8 +42,8 @@ export function AgentCenter({ navigate }: { navigate: NavigatePreview }) {
                 title={item.title}
                 detail={
                   (reviewed.includes(item.id)
-                    ? "Revisada na prévia"
-                    : item.state) +
+                    ? tr("Revisada na prévia")
+                    : tr(item.state)) +
                   " · " +
                   item.capability
                 }
@@ -51,7 +54,7 @@ export function AgentCenter({ navigate }: { navigate: NavigatePreview }) {
           ))}
         </ul>
       </PreviewSection>
-      <PreviewSection title="Tentativa e revisão" icon="activity">
+      <PreviewSection title={tr("Tentativa e revisão")} icon="activity">
         {active && (
           <>
             <p className="preview-detail-title">{active.title}</p>
@@ -65,12 +68,12 @@ export function AgentCenter({ navigate }: { navigate: NavigatePreview }) {
                 disabled={reviewed.includes(active.id)}
                 onClick={() => setReviewed((items) => [...items, active.id])}
               >
-                Marcar revisada · simulação
+                {tr("Marcar revisada · simulação")}
               </button>
             )}
             {reviewed.includes(active.id) && (
               <p className="preview-message" role="status">
-                Revisão registrada neste cenário.
+                {tr("Revisão registrada neste cenário.")}
               </p>
             )}
             <PreviewLinks ids={["preflight", "inbox"]} navigate={navigate} />
@@ -81,10 +84,16 @@ export function AgentCenter({ navigate }: { navigate: NavigatePreview }) {
   );
 }
 
-type Review = "Aceita" | "Rejeitada";
+type Review = "accepted" | "rejected";
+const reviewFilters = {
+  pending: tr("A revisar"),
+  accepted: tr("Aceita"),
+  rejected: tr("Rejeitada"),
+  all: tr("Todas"),
+};
 
 export function MemoryInbox({ navigate }: { navigate: NavigatePreview }) {
-  const [filter, setFilter] = useState("A revisar");
+  const [filter, setFilter] = useState<string>("pending");
   const [selected, setSelected] = useState<string>(proposals[1].id);
   const [reviews, setReviews] = useState<Record<string, Review | undefined>>(
     {},
@@ -92,7 +101,7 @@ export function MemoryInbox({ navigate }: { navigate: NavigatePreview }) {
   const [result, setResult] = useState("");
   const items = proposals.filter(
     (proposal) =>
-      filter === "Todas" || (reviews[proposal.id] ?? "A revisar") === filter,
+      filter === "all" || (reviews[proposal.id] ?? "pending") === filter,
   );
   const active = items.find((item) => item.id === selected) ?? items[0];
   const conflictingRecord =
@@ -103,22 +112,24 @@ export function MemoryInbox({ navigate }: { navigate: NavigatePreview }) {
   function review(id: string, decision: Review) {
     setReviews((current) => ({ ...current, [id]: decision }));
     setResult(
-      decision === "Aceita"
-        ? "Proposta aceita nesta simulação."
-        : "Proposta rejeitada nesta simulação.",
+      decision === "accepted"
+        ? tr("Proposta aceita nesta simulação.")
+        : tr("Proposta rejeitada nesta simulação."),
     );
   }
   return (
     <div className="preview-workbench">
-      <PreviewSection title="Propostas de memória">
+      <PreviewSection title={tr("Propostas de memória")}>
         <label className="preview-input">
-          <span>Estado da proposta</span>
+          <span>{tr("Estado da proposta")}</span>
           <select
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
           >
-            {["A revisar", "Aceita", "Rejeitada", "Todas"].map((value) => (
-              <option key={value}>{value}</option>
+            {Object.entries(reviewFilters).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
           </select>
         </label>
@@ -129,8 +140,11 @@ export function MemoryInbox({ navigate }: { navigate: NavigatePreview }) {
                 <PreviewRow
                   title={item.title}
                   detail={
-                    reviews[item.id] ??
-                    (item.conflict ? "Conflito a avaliar" : "A revisar")
+                    reviews[item.id]
+                      ? reviewFilters[reviews[item.id]!]
+                      : item.conflict
+                        ? tr("Conflito a avaliar")
+                        : reviewFilters.pending
                   }
                   active={active?.id === item.id}
                   onClick={() => setSelected(item.id)}
@@ -139,28 +153,30 @@ export function MemoryInbox({ navigate }: { navigate: NavigatePreview }) {
             ))}
           </ul>
         ) : (
-          <p className="preview-muted">Nenhuma proposta neste estado.</p>
+          <p className="preview-muted">
+            {tr("Nenhuma proposta neste estado.")}
+          </p>
         )}
       </PreviewSection>
-      <PreviewSection title="Revisão humana">
+      <PreviewSection title={tr("Revisão humana")}>
         {active && (
           <>
             <p className="preview-detail-title">{active.title}</p>
             {conflictingRecord ? (
               <Instrument
-                title="Comparação de conflito"
-                detail="Revisão humana"
+                title={tr("Comparação de conflito")}
+                detail={tr("Revisão humana")}
                 className="conflict-instrument"
               >
                 <div className="conflict-pair">
                   <div>
-                    <h3>Proposta</h3>
+                    <h3>{tr("Proposta")}</h3>
                     <p>{active.text}</p>
                     <Evidence id={active.source} />
                   </div>
                   <div>
                     <h3>
-                      Decisão vigente · v
+                      {tr("Decisão vigente · v")}
                       {conflictingRecord.revisions[0]?.version}
                     </h3>
                     <p>{conflictingRecord.revisions[0]?.content}</p>
@@ -169,7 +185,8 @@ export function MemoryInbox({ navigate }: { navigate: NavigatePreview }) {
                       className="text-button"
                       onClick={() => navigate("memory", conflictingRecord.id)}
                     >
-                      Abrir revisão <VisualIcon name="forward" />
+                      {tr("Abrir revisão") + " "}
+                      <VisualIcon name="forward" />
                     </button>
                   </div>
                 </div>
@@ -185,17 +202,17 @@ export function MemoryInbox({ navigate }: { navigate: NavigatePreview }) {
                 className="button primary"
                 type="button"
                 disabled={!!reviews[active.id]}
-                onClick={() => review(active.id, "Aceita")}
+                onClick={() => review(active.id, "accepted")}
               >
-                Aceitar · simulação
+                {tr("Aceitar · simulação")}
               </button>
               <button
                 className="button"
                 type="button"
                 disabled={!!reviews[active.id]}
-                onClick={() => review(active.id, "Rejeitada")}
+                onClick={() => review(active.id, "rejected")}
               >
-                Rejeitar · simulação
+                {tr("Rejeitar · simulação")}
               </button>
             </div>
           </>
@@ -216,12 +233,12 @@ export function GitPlanner({ navigate }: { navigate: NavigatePreview }) {
   const chosen = plannerSteps.filter((item) => steps.includes(item.id));
   return (
     <div className="preview-workbench">
-      <PreviewSection title="Etapas propostas">
+      <PreviewSection title={tr("Etapas propostas")}>
         <p className="preview-muted">
           <VisualIcon name="git" /> <code>fixture/retomada</code>
         </p>
         <fieldset className="preview-checks">
-          <legend>Incluir no plano</legend>
+          <legend>{tr("Incluir no plano")}</legend>
           {plannerSteps.map((item) => (
             <label key={item.id}>
               <input
@@ -245,7 +262,7 @@ export function GitPlanner({ navigate }: { navigate: NavigatePreview }) {
           ))}
         </fieldset>
       </PreviewSection>
-      <PreviewSection title="Precondições e revisão">
+      <PreviewSection title={tr("Precondições e revisão")}>
         <GitTopology selected={steps} binding={binding} reviewed={review} />
         <label className="preview-control">
           <input
@@ -256,24 +273,27 @@ export function GitPlanner({ navigate }: { navigate: NavigatePreview }) {
               setReview(false);
             }}
           />{" "}
-          Vínculo confirmado na fixture
+          {tr("Vínculo confirmado na fixture")}
         </label>
         {!binding && (
           <p className="preview-warning" role="status">
-            Plano bloqueado pela precondição de vínculo.
+            {tr("Plano bloqueado pela precondição de vínculo.")}
           </p>
         )}
-        <p className="preview-muted">{chosen.length} etapas selecionadas</p>
+        <p className="preview-muted">
+          {chosen.length}
+          {" " + tr("etapas selecionadas")}
+        </p>
         <button
           className="button primary"
           type="button"
           disabled={!binding || !chosen.length}
           onClick={() => setReview(true)}
         >
-          Revisar plano demonstrativo
+          {tr("Revisar plano demonstrativo")}
         </button>
         {review && (
-          <ol className="preview-events" aria-label="Etapas revisadas">
+          <ol className="preview-events" aria-label={tr("Etapas revisadas")}>
             {chosen.map((item) => (
               <li key={item.id}>
                 <strong>{item.name}</strong>
@@ -298,25 +318,31 @@ export function PreFlight({ navigate }: { navigate: NavigatePreview }) {
       label: "Checkout",
       value:
         checkout === "confirmed"
-          ? "Base da fixture confirmada"
-          : "Base mudou desde a seleção",
+          ? tr("Base da fixture confirmada")
+          : tr("Base mudou desde a seleção"),
       ok: checkout === "confirmed",
     },
-    { label: "Fontes", value: "Roteiro e decisão do acervo Atlas", ok: true },
-    { label: "Operação", value: "Leitura de evidências", ok: true },
     {
-      label: "Destino",
+      label: tr("Fontes"),
+      value: tr("Roteiro e decisão do acervo Atlas"),
+      ok: true,
+    },
+    { label: tr("Operação"), value: tr("Leitura de evidências"), ok: true },
+    {
+      label: tr("Destino"),
       value:
-        destination === "local" ? "Somente local" : "Externo sem autorização",
+        destination === "local"
+          ? tr("Somente local")
+          : tr("Externo sem autorização"),
       ok: destination === "local",
     },
   ];
   const blocked = conditions.filter((condition) => !condition.ok);
   return (
     <div className="preview-workbench">
-      <PreviewSection title="Escopo do cenário">
+      <PreviewSection title={tr("Escopo do cenário")}>
         <label className="preview-input">
-          <span>Estado do checkout</span>
+          <span>{tr("Estado do checkout")}</span>
           <select
             value={checkout}
             onChange={(event) =>
@@ -325,12 +351,12 @@ export function PreFlight({ navigate }: { navigate: NavigatePreview }) {
               )
             }
           >
-            <option value="confirmed">Base confirmada</option>
-            <option value="changed">Base alterada</option>
+            <option value="confirmed">{tr("Base confirmada")}</option>
+            <option value="changed">{tr("Base alterada")}</option>
           </select>
         </label>
         <label className="preview-input">
-          <span>Destino</span>
+          <span>{tr("Destino")}</span>
           <select
             value={destination}
             onChange={(event) =>
@@ -340,14 +366,14 @@ export function PreFlight({ navigate }: { navigate: NavigatePreview }) {
             }
           >
             <option value="local">Local</option>
-            <option value="external">Externo sem autorização</option>
+            <option value="external">{tr("Externo sem autorização")}</option>
           </select>
         </label>
         <Evidence id="s4" />
       </PreviewSection>
-      <PreviewSection title="Precondições avaliadas">
+      <PreviewSection title={tr("Precondições avaliadas")}>
         <Instrument
-          title="Astrolábio de prontidão"
+          title={tr("Astrolábio de prontidão")}
           className="preflight-instrument"
         >
           <svg viewBox="0 0 176 176" aria-hidden="true">
@@ -382,10 +408,11 @@ export function PreFlight({ navigate }: { navigate: NavigatePreview }) {
           className={blocked.length ? "preview-warning" : "preview-message"}
         >
           {blocked.length
-            ? "Revisão bloqueada por " +
+            ? tr("Revisão bloqueada por") +
+              " " +
               blocked.map(({ label }) => label.toLowerCase()).join(" e ") +
               "."
-            : "Cenário pronto para revisão humana."}
+            : tr("Cenário pronto para revisão humana.")}
         </p>
         <PreviewLinks ids={["compiler", "planner"]} navigate={navigate} />
       </PreviewSection>

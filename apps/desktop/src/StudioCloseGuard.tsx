@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef, useState } from "react";
@@ -27,7 +28,9 @@ export function StudioCloseGuard() {
     });
     void unsub.catch(() =>
       setError(
-        "Não foi possível ativar o aviso de rascunhos. Salve antes de fechar a janela.",
+        tr(
+          "Não foi possível ativar o aviso de rascunhos. Salve antes de fechar a janela.",
+        ),
       ),
     );
     return () => {
@@ -49,12 +52,12 @@ export function StudioCloseGuard() {
         className="studio-guard"
         aria-labelledby="studio-guard-heading"
       >
-        <h2 id="studio-guard-heading">Fechar o LapLace?</h2>
+        <h2 id="studio-guard-heading">{tr("Fechar o LapLace?")}</h2>
         <p>
           {count === 1
-            ? "Um arquivo tem alterações sem salvar."
-            : count + " arquivos têm alterações sem salvar."}{" "}
-          Os rascunhos desta janela serão perdidos.
+            ? tr("Um arquivo tem alterações sem salvar.")
+            : count + " " + tr("arquivos têm alterações sem salvar.")}{" "}
+          {tr("Os rascunhos desta janela serão perdidos.")}
         </p>
         <div className="studio-actions">
           <button
@@ -62,7 +65,7 @@ export function StudioCloseGuard() {
             className="button primary"
             onClick={() => dialog.current?.close()}
           >
-            Continuar trabalhando
+            {tr("Continuar trabalhando")}
           </button>
           <button
             type="button"
@@ -72,11 +75,11 @@ export function StudioCloseGuard() {
                 .destroy()
                 .catch(() => {
                   dialog.current?.close();
-                  setError("Não foi possível fechar a janela.");
+                  setError(tr("Não foi possível fechar a janela."));
                 })
             }
           >
-            Descartar e fechar
+            {tr("Descartar e fechar")}
           </button>
         </div>
       </dialog>

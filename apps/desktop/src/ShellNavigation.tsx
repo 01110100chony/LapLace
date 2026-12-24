@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import type { ProjectRecord } from "@laplace/contracts";
 import { useId, useRef, type RefObject } from "react";
 import type { Theme } from "./appearance";
@@ -51,10 +52,10 @@ export function ShellNavigation({
   const currentProject = route.kind === "project" ? active : undefined;
   const serviceLabel =
     service.state === "ready"
-      ? "Conectado"
+      ? tr("Conectado")
       : service.state === "loading"
-        ? "Conectando"
-        : "Indisponível";
+        ? tr("Conectando")
+        : tr("Indisponível");
   const projectList = projects.length ? (
     <ul aria-labelledby={projectsLabel}>
       {projects.map((project) => (
@@ -81,7 +82,7 @@ export function ShellNavigation({
       ))}
     </ul>
   ) : (
-    <p className="shell-no-projects">Nenhum projeto no catálogo</p>
+    <p className="shell-no-projects">{tr("Nenhum projeto no catálogo")}</p>
   );
 
   return (
@@ -89,26 +90,30 @@ export function ShellNavigation({
       id={id}
       className="shell-nav"
       data-compact={compact}
-      aria-label="Navegação principal"
+      aria-label={tr("Navegação principal")}
     >
       <div className="shell-nav-scroll">
         <div className="shell-nav-group">
           <NavButton
-            label="Área de trabalho"
+            label={tr("Área de trabalho")}
             icon="workspace"
             compact={compact}
             current={route.kind === "workspace"}
             onClick={onWorkspace}
           />
         </div>
-        <div className="shell-nav-group" role="group" aria-label="Catálogo">
+        <div
+          className="shell-nav-group"
+          role="group"
+          aria-label={tr("Catálogo")}
+        >
           {compact ? (
             <>
               <NavButton
                 label={
                   currentProject
-                    ? `Projetos locais · ${currentProject.name}`
-                    : "Projetos locais"
+                    ? tr("Projetos locais · {0}", currentProject.name)
+                    : tr("Projetos locais")
                 }
                 icon="folder"
                 compact
@@ -134,12 +139,12 @@ export function ShellNavigation({
               >
                 <div className="shell-picker-body">
                   <header>
-                    <h2 id={projectsLabel}>Projetos locais</h2>
+                    <h2 id={projectsLabel}>{tr("Projetos locais")}</h2>
                     <button
                       type="button"
                       autoFocus
                       className="shell-icon-button"
-                      aria-label="Fechar projetos"
+                      aria-label={tr("Fechar projetos")}
                       onClick={() => picker.current?.close()}
                     >
                       <VisualIcon name="close" />
@@ -152,7 +157,7 @@ export function ShellNavigation({
           ) : (
             <>
               <p id={projectsLabel} className="shell-group-title">
-                Projetos locais
+                {tr("Projetos locais")}
               </p>
               {projectList}
             </>
@@ -162,9 +167,11 @@ export function ShellNavigation({
           <div
             className="shell-nav-group shell-project-nav"
             role="group"
-            aria-label="Neste projeto"
+            aria-label={tr("Neste projeto")}
           >
-            {!compact && <p className="shell-group-title">Neste projeto</p>}
+            {!compact && (
+              <p className="shell-group-title">{tr("Neste projeto")}</p>
+            )}
             {projectDestinations.map(({ id, label, icon }) => (
               <NavButton
                 key={id}
@@ -180,22 +187,26 @@ export function ShellNavigation({
         <div
           className="shell-nav-group"
           role="group"
-          aria-label="Laboratório e prévias"
+          aria-label={tr("Laboratório e prévias")}
         >
-          {!compact && <p className="shell-group-title">Experiências</p>}
+          {!compact && (
+            <p className="shell-group-title">{tr("Experiências")}</p>
+          )}
           <NavButton
-            label="Laboratório"
+            label={tr("Laboratório")}
             icon="lab"
             compact={compact}
             current={route.kind === "lab" && !route.preview}
             onClick={() => onLab()}
           >
-            {!compact && <small className="shell-preview-tag">Prévia</small>}
+            {!compact && (
+              <small className="shell-preview-tag">{tr("Prévia")}</small>
+            )}
           </NavButton>
           {route.kind === "lab" && (
             <>
               <NavButton
-                label="Memória"
+                label={tr("Memória")}
                 icon="archive"
                 compact={compact}
                 current={route.preview === "memory"}
@@ -223,7 +234,7 @@ export function ShellNavigation({
           />
         </div>
         <NavButton
-          label="Preferências"
+          label={tr("Preferências")}
           icon="settings"
           compact={compact}
           current={route.kind === "settings"}
@@ -232,9 +243,9 @@ export function ShellNavigation({
         <div
           className="shell-system"
           role="status"
-          aria-label={`Serviço local · ${serviceLabel}`}
+          aria-label={tr("Serviço local · {0}", serviceLabel)}
           data-state={service.state}
-          title={`Serviço local · ${serviceLabel}`}
+          title={tr("Serviço local · {0}", serviceLabel)}
         >
           <span className="shell-service-symbol">
             <LambdaMark />
@@ -242,7 +253,7 @@ export function ShellNavigation({
           </span>
           {!compact && (
             <span className="shell-service-copy">
-              <strong>Serviço local</strong>
+              <strong>{tr("Serviço local")}</strong>
               <small>{serviceLabel}</small>
             </span>
           )}

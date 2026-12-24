@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "../locale/index.ts";
 import {
   useLayoutEffect,
   useMemo,
@@ -145,9 +146,9 @@ export function KGraph({
             (sort === "kind"
               ? nodeKinds[a.kind].label.localeCompare(
                   nodeKinds[b.kind].label,
-                  "pt-BR",
+                  activeLocale,
                 )
-              : 0) || a.label.localeCompare(b.label, "pt-BR"),
+              : 0) || a.label.localeCompare(b.label, activeLocale),
         )
       : [];
 
@@ -171,8 +172,8 @@ export function KGraph({
             <div className="graph-scope">
               <span className="badge">
                 {data.scope.kind === "project"
-                  ? "Relações registradas"
-                  : "Prévia · dados de exemplo"}
+                  ? tr("Relações registradas")
+                  : tr("Prévia · dados de exemplo")}
               </span>
               <span>{data.scope.label}</span>
             </div>
@@ -197,15 +198,15 @@ export function KGraph({
           <input
             ref={search}
             type="search"
-            aria-label="Buscar no grafo"
-            placeholder="Localizar um nó…"
+            aria-label={tr("Buscar no grafo")}
+            placeholder={tr("Localizar um nó…")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
           {term && (
             <div className="graph-search-results">
               {matches.length ? (
-                <ul aria-label="Resultados do grafo">
+                <ul aria-label={tr("Resultados do grafo")}>
                   {matches.slice(0, 5).map((node) => (
                     <li key={node.id}>
                       <button type="button" onClick={() => locate(node)}>
@@ -216,7 +217,7 @@ export function KGraph({
                   ))}
                 </ul>
               ) : (
-                <p role="status">Nenhum nó corresponde à busca.</p>
+                <p role="status">{tr("Nenhum nó corresponde à busca.")}</p>
               )}
             </div>
           )}
@@ -232,12 +233,13 @@ export function KGraph({
           }}
         >
           <summary>
-            <VisualIcon name="filter" /> Filtros
+            <VisualIcon name="filter" />
+            {" " + tr("Filtros")}
             {filters > 0 && <span className="badge">{filters}</span>}
           </summary>
           <div className="graph-filter-panel">
             <fieldset>
-              <legend>Nós</legend>
+              <legend>{tr("Nós")}</legend>
               {kinds.map((kind) => (
                 <label key={kind}>
                   <input
@@ -259,7 +261,7 @@ export function KGraph({
             </fieldset>
             {relationTypes.length > 0 && (
               <fieldset>
-                <legend>Relações</legend>
+                <legend>{tr("Relações")}</legend>
                 {relationTypes.map((type) => (
                   <label key={type}>
                     <input
@@ -285,18 +287,18 @@ export function KGraph({
               onClick={clearFilters}
               disabled={!filters}
             >
-              Restaurar filtros
+              {tr("Restaurar filtros")}
             </button>
           </div>
         </details>
         <div
           className="graph-modes"
           role="group"
-          aria-label="Modo de visualização"
+          aria-label={tr("Modo de visualização")}
         >
           {(
             [
-              ["hierarchical", "Hierárquico", "layers"],
+              ["hierarchical", tr("Hierárquico"), "layers"],
               ["orbital", "Orbital", "graph"],
             ] as const
           ).map(([mode, label, icon]) => (
@@ -321,7 +323,8 @@ export function KGraph({
               setFocusRequest(undefined);
             }}
           >
-            <VisualIcon name="list" /> Lista
+            <VisualIcon name="list" />
+            {" " + tr("Lista")}
           </button>
         </div>
       </div>
@@ -330,9 +333,9 @@ export function KGraph({
           {!nodes.length && (
             <div className="graph-empty">
               <VisualIcon name="filter" />
-              <h2>Nenhum nó visível</h2>
+              <h2>{tr("Nenhum nó visível")}</h2>
               <button type="button" className="button" onClick={clearFilters}>
-                Restaurar filtros
+                {tr("Restaurar filtros")}
               </button>
             </div>
           )}
@@ -350,17 +353,17 @@ export function KGraph({
           {view === "list" && nodes.length > 0 && (
             <div className="graph-list">
               <header>
-                <h2>Nós</h2>
+                <h2>{tr("Nós")}</h2>
                 <label>
-                  Ordenar por{" "}
+                  {tr("Ordenar por")}{" "}
                   <select
                     value={sort}
                     onChange={(event) =>
                       setSort(event.target.value === "name" ? "name" : "kind")
                     }
                   >
-                    <option value="kind">Tipo</option>
-                    <option value="name">Nome</option>
+                    <option value="kind">{tr("Tipo")}</option>
+                    <option value="name">{tr("Nome")}</option>
                   </select>
                 </label>
               </header>
@@ -386,7 +389,7 @@ export function KGraph({
                   </li>
                 ))}
               </ul>
-              <h2>Relações</h2>
+              <h2>{tr("Relações")}</h2>
               {edges.length ? (
                 <ul>
                   {edges.map((edge) => (
@@ -411,7 +414,7 @@ export function KGraph({
                   ))}
                 </ul>
               ) : (
-                <p className="work-muted">Nenhuma relação visível.</p>
+                <p className="work-muted">{tr("Nenhuma relação visível.")}</p>
               )}
             </div>
           )}
@@ -419,20 +422,20 @@ export function KGraph({
         {inspector && (
           <aside
             className="graph-inspector"
-            aria-label="Inspetor de evidências"
+            aria-label={tr("Inspetor de evidências")}
           >
             <header className="graph-inspector-heading">
               <span>
                 <VisualIcon
                   name={activeNode ? nodeKinds[activeNode.kind].icon : "graph"}
                 />{" "}
-                {activeNode ? nodeKinds[activeNode.kind].label : "Relação"}
+                {activeNode ? nodeKinds[activeNode.kind].label : tr("Relação")}
               </span>
               <button
                 type="button"
                 className="shell-icon-button"
-                aria-label="Fechar inspetor"
-                title="Fechar inspetor"
+                aria-label={tr("Fechar inspetor")}
+                title={tr("Fechar inspetor")}
                 onClick={closeInspector}
               >
                 <VisualIcon name="close" />
@@ -446,7 +449,7 @@ export function KGraph({
                 )}
                 <GraphFacts
                   facts={[
-                    { label: "Escopo", value: data.scope.label },
+                    { label: tr("Escopo"), value: data.scope.label },
                     ...(activeNode.facts ?? []),
                   ]}
                 />
@@ -458,13 +461,14 @@ export function KGraph({
                       className="button"
                       onClick={() => locate(activeNode)}
                     >
-                      <VisualIcon name="fit" /> Localizar no canvas
+                      <VisualIcon name="fit" />
+                      {" " + tr("Localizar no canvas")}
                     </button>
                   )}
                 </div>
                 {neighbors.length > 0 && (
                   <section className="graph-neighbors">
-                    <h3>Relações do nó</h3>
+                    <h3>{tr("Relações do nó")}</h3>
                     <ul>
                       {neighbors.map((edge) => {
                         const outgoing = edge.from === activeNode.id;
@@ -479,7 +483,7 @@ export function KGraph({
                                 <strong>{other.label}</strong>
                                 <small>
                                   {edge.label} ·{" "}
-                                  {outgoing ? "Saída" : "Entrada"}
+                                  {outgoing ? tr("Saída") : tr("Entrada")}
                                 </small>
                               </span>
                             </button>
@@ -496,8 +500,8 @@ export function KGraph({
                 <h2 className="relation-title">{activeEdge.label}</h2>
                 <GraphFacts
                   facts={[
-                    { label: "Escopo", value: data.scope.label },
-                    { label: "Origem", value: activeEdge.origin },
+                    { label: tr("Escopo"), value: data.scope.label },
+                    { label: tr("Origem"), value: activeEdge.origin },
                   ]}
                 />
                 <ol className="graph-edge-direction">
@@ -506,7 +510,7 @@ export function KGraph({
                       <button type="button" onClick={() => locate(node)}>
                         <VisualIcon name={nodeKinds[node.kind].icon} />
                         <span>
-                          <small>{index === 0 ? "De" : "Para"}</small>
+                          <small>{index === 0 ? "De" : tr("Para")}</small>
                           <strong>{node.label}</strong>
                         </span>
                         <VisualIcon name="forward" />
@@ -521,15 +525,15 @@ export function KGraph({
       </div>
       <footer className="graph-status">
         <span role="status">
-          {nodes.length} {nodes.length === 1 ? "nó" : "nós"} · {edges.length}{" "}
-          {edges.length === 1 ? "relação" : "relações"}
+          {nodes.length} {nodes.length === 1 ? tr("nó") : tr("nós")} ·{" "}
+          {edges.length} {edges.length === 1 ? tr("relação") : tr("relações")}
         </span>
         {data.nodes.length > 0 && data.edges.length === 0 && (
-          <span>Nenhuma relação registrada neste checkout.</span>
+          <span>{tr("Nenhuma relação registrada neste checkout.")}</span>
         )}
         {view === "canvas" && (
           <span className="graph-hint">
-            Arraste o fundo para mover · Role para ampliar
+            {tr("Arraste o fundo para mover · Role para ampliar")}
           </span>
         )}
       </footer>

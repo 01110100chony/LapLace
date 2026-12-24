@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import { useEffect, useId, useState } from "react";
 import type {
   GitPlanRecord,
@@ -49,28 +50,30 @@ function Paths({
                   className="text-button"
                   onClick={() => openFile(row.current!.path)}
                 >
-                  Abrir no editor
+                  {tr("Abrir no editor")}
                 </button>
               )}
-            {row.conflict && <strong>Conflito no índice Git</strong>}
-            {row.overlap && <span>Alterado nas duas worktrees</span>}
+            {row.conflict && <strong>{tr("Conflito no índice Git")}</strong>}
+            {row.overlap && <span>{tr("Alterado nas duas worktrees")}</span>}
             {row.planned && (
               <span>
                 {row.planOverlap
-                  ? "Plano sobre alteração local"
-                  : "Alvo do plano"}
+                  ? tr("Plano sobre alteração local")
+                  : tr("Alvo do plano")}
               </span>
             )}
-            {row.decision && <span>Fonte da decisão</span>}
+            {row.decision && <span>{tr("Fonte da decisão")}</span>}
           </div>
           {row.current && (
             <small>
-              Atual · <code>{changeText(row.current)}</code>
+              {tr("Atual ·") + " "}
+              <code>{changeText(row.current)}</code>
             </small>
           )}
           {row.peer && (
             <small>
-              Outra · <code>{changeText(row.peer)}</code>
+              {tr("Outra ·") + " "}
+              <code>{changeText(row.peer)}</code>
             </small>
           )}
         </li>
@@ -84,11 +87,16 @@ function Reading({ title, data }: { title: string; data: WorkingList }) {
     <div>
       <strong>{title}</strong> ·{" "}
       <code title={data.head ?? undefined}>
-        {data.head?.slice(0, 12) ?? "Sem HEAD"}
+        {data.head?.slice(0, 12) ?? tr("Sem HEAD")}
       </code>
       <p className="work-muted">
-        {data.changes.length} alterações visíveis ·{" "}
-        {new Date(data.observedAt).toLocaleString("pt-BR")}
+        {data.changes.length}{" "}
+        {tr(
+          data.changes.length === 1
+            ? "alteração visível ·"
+            : "alterações visíveis ·",
+        )}{" "}
+        {new Date(data.observedAt).toLocaleString(activeLocale)}
       </p>
     </div>
   );
@@ -179,11 +187,12 @@ export function StudioView({
         <WorkHeading
           id="impact-title"
           icon="git"
-          title="Impacto antes de executar"
+          title={tr("Impacto antes de executar")}
         />
         <p>
-          Compare alterações sem commit com outra worktree ou com um plano salvo
-          em Supervisão. A leitura é local e não aplica mudanças.
+          {tr(
+            "Compare alterações sem commit com outra worktree ou com um plano salvo em Supervisão. A leitura é local e não aplica mudanças.",
+          )}
         </p>
         <form
           aria-labelledby="impact-title"
@@ -194,7 +203,9 @@ export function StudioView({
         >
           {peers.length > 0 ? (
             <div className="work-field">
-              <label htmlFor={worktreeField}>Comparar a pasta atual com</label>
+              <label htmlFor={worktreeField}>
+                {tr("Comparar a pasta atual com")}
+              </label>
               <select
                 id={worktreeField}
                 name="worktree"
@@ -204,7 +215,9 @@ export function StudioView({
                   setPeerId(event.target.value);
                 }}
               >
-                <option value="">Apenas os planos desta worktree</option>
+                <option value="">
+                  {tr("Apenas os planos desta worktree")}
+                </option>
                 {peers.map((item) => (
                   <option key={item.worktreeId} value={item.worktreeId}>
                     {item.root}
@@ -214,43 +227,46 @@ export function StudioView({
             </div>
           ) : (
             <p className="work-muted">
-              Para comparar duas pastas, adicione outra worktree do mesmo
-              repositório pelo Workspace e reabra este projeto.
+              {tr(
+                "Para comparar duas pastas, adicione outra worktree do mesmo repositório pelo Workspace e reabra este projeto.",
+              )}
             </p>
           )}
           <button className="button primary" type="submit" disabled={busy}>
             {busy
-              ? "Lendo Git…"
+              ? tr("Lendo Git…")
               : scan
-                ? "Repetir análise"
-                : "Analisar alterações"}
+                ? tr("Repetir análise")
+                : tr("Analisar alterações")}
           </button>
         </form>
         {error && (
           <p role="alert" className="work-message">
-            {error} Confira as pastas e repita a análise.
+            {error}
+            {" " + tr("Confira as pastas e repita a análise.")}
           </p>
         )}
       </div>
       {scan && impact && (
         <div className="panel work-stack">
           <div className="impact-readings">
-            <Reading title="Atual" data={scan.current} />
-            {scan.peer && <Reading title="Outra" data={scan.peer} />}
+            <Reading title={tr("Atual")} data={scan.current} />
+            {scan.peer && <Reading title={tr("Outra")} data={scan.peer} />}
           </div>
           {scan.peer &&
             (!scan.current.head ||
               !scan.peer.head ||
               scan.peer.head !== scan.current.head) && (
               <p className="work-muted">
-                Base comum não comprovada. Diferenças entre commits ficam fora
-                da análise.
+                {tr(
+                  "Base comum não comprovada. Diferenças entre commits ficam fora da análise.",
+                )}
               </p>
             )}
           {scan.plans.length > 0 ? (
             <div className="work-field">
               <label htmlFor={planField}>
-                Sobrepor alvos de um plano da pasta atual
+                {tr("Sobrepor alvos de um plano da pasta atual")}
               </label>
               <select
                 name="plan"
@@ -258,7 +274,7 @@ export function StudioView({
                 value={plan?.planId ?? ""}
                 onChange={(event) => setPlanId(event.target.value)}
               >
-                <option value="">Sem plano</option>
+                <option value="">{tr("Sem plano")}</option>
                 {scan.plans.map((item) => (
                   <option key={item.planId} value={item.planId}>
                     {item.title} · {item.planId.slice(0, 8)}
@@ -267,27 +283,32 @@ export function StudioView({
               </select>
             </div>
           ) : (
-            <p className="work-muted">Nenhum plano salvo nesta worktree.</p>
+            <p className="work-muted">
+              {tr("Nenhum plano salvo nesta worktree.")}
+            </p>
           )}
           {plan && (
             <p>
               {plan.base.head !== scan.current.head &&
                 "HEAD diferente da base do plano. "}
-              Confira o Pre-Flight em Supervisão antes de executar.
+              {tr("Confira o Pre-Flight em Supervisão antes de executar.")}
             </p>
           )}
           {impact.limited && (
-            <strong>Lista parcial. O limite de caminhos foi atingido.</strong>
+            <strong>
+              {tr("Lista parcial. O limite de caminhos foi atingido.")}
+            </strong>
           )}
           <div>
             <h2 role="status">
               {impact.review.length
-                ? `Caminhos para revisar · ${impact.review.length}`
-                : "Nenhum alerta nos caminhos observados"}
+                ? tr("Caminhos para revisar · {0}", impact.review.length)
+                : tr("Nenhum alerta nos caminhos observados")}
             </h2>
             <p className="work-message">
-              A coincidência de nomes sugere revisão. Não prevê o resultado do
-              merge. Arquivos ignorados e caminhos excluídos podem faltar.
+              {tr(
+                "A coincidência de nomes sugere revisão. Não prevê o resultado do merge. Arquivos ignorados e caminhos excluídos podem faltar.",
+              )}
             </p>
             {impact.review.length > 0 && (
               <Paths openFile={openFile} rows={impact.review} />
@@ -295,7 +316,10 @@ export function StudioView({
           </div>
           {impact.other.length > 0 && (
             <details>
-              <summary>Outros caminhos · {impact.other.length}</summary>
+              <summary>
+                {tr("Outros caminhos ·") + " "}
+                {impact.other.length}
+              </summary>
               <Paths openFile={openFile} rows={impact.other} />
             </details>
           )}
@@ -307,14 +331,14 @@ export function StudioView({
           className="button"
           onClick={() => navigate("working")}
         >
-          Inspecionar alterações Git
+          {tr("Inspecionar alterações Git")}
         </button>
         <button
           type="button"
           className="button"
           onClick={() => navigate("planner")}
         >
-          Abrir Supervisão
+          {tr("Abrir Supervisão")}
         </button>
         {decisionPath && (
           <button
@@ -322,7 +346,7 @@ export function StudioView({
             className="button"
             onClick={() => navigate("overview")}
           >
-            Conferir fonte da decisão
+            {tr("Conferir fonte da decisão")}
           </button>
         )}
       </div>

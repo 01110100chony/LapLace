@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
@@ -80,7 +81,7 @@ function syntax(path: string): [string, () => Promise<Extension>] {
         async () => (await import("@codemirror/lang-rust")).rust(),
       ];
     default:
-      return ["Texto", async () => []];
+      return [tr("Texto"), async () => []];
   }
 }
 
@@ -178,24 +179,24 @@ const theme = EditorView.theme({
 });
 
 const phrases = EditorState.phrases.of({
-  Find: "Buscar",
-  Replace: "Substituir",
-  next: "próximo",
+  Find: tr("Buscar"),
+  Replace: tr("Substituir"),
+  next: tr("próximo"),
   previous: "anterior",
   all: "todos",
-  "match case": "Maiúsculas",
-  "by word": "Palavra inteira",
+  "match case": tr("Maiúsculas"),
+  "by word": tr("Palavra inteira"),
   regexp: "Regex",
   replace: "substituir",
-  "replace all": "substituir tudo",
-  close: "Fechar",
-  "Go to line": "Ir para linha",
+  "replace all": tr("substituir tudo"),
+  close: tr("Fechar"),
+  "Go to line": tr("Ir para linha"),
   go: "Ir",
-  "Fold line": "Recolher linha",
-  "Unfold line": "Expandir linha",
-  "current match": "resultado atual",
-  "on line": "na linha",
-  "Control character": "Caractere de controle",
+  "Fold line": tr("Recolher linha"),
+  "Unfold line": tr("Expandir linha"),
+  "current match": tr("resultado atual"),
+  "on line": tr("na linha"),
+  "Control character": tr("Caractere de controle"),
 });
 const permission = new Compartment();
 const language = new Compartment();
@@ -242,7 +243,7 @@ export default function CodeEditor(props: Props) {
       language.of([]),
       permission.of(EditorState.readOnly.of(readOnly)),
       EditorView.contentAttributes.of({
-        "aria-label": "Editor de " + path,
+        "aria-label": tr("Editor de") + " " + path,
         spellcheck: "false",
         autocorrect: "off",
         autocapitalize: "off",
@@ -337,19 +338,21 @@ export default function CodeEditor(props: Props) {
       <div className="code-status">
         <button
           type="button"
-          title="Ir para linha (Ctrl+G)"
+          title={tr("Ir para linha (Ctrl+G)")}
           onClick={() => editor.current && gotoLine(editor.current)}
         >
           Ln {position.line}, Col {position.column}
         </button>
         <span>UTF-8</span>
-        <span>{plain ? "Texto" : syntax(props.path)[0]}</span>
+        <span>{plain ? tr("Texto") : syntax(props.path)[0]}</span>
         <button
           type="button"
-          title="Buscar e substituir (Ctrl+F)"
+          title={tr("Buscar e substituir (Ctrl+F)")}
           onClick={() => editor.current && openSearchPanel(editor.current)}
         >
-          <VisualIcon name="search" /> Buscar <kbd>Ctrl F</kbd>
+          <VisualIcon name="search" />
+          {" " + tr("Buscar") + " "}
+          <kbd>Ctrl F</kbd>
         </button>
       </div>
     </div>

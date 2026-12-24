@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { useEffect, useState } from "react";
 import type { Task } from "@laplace/contracts";
 import { type createDesktopClient, errorMessage } from "./ipc";
@@ -42,14 +43,15 @@ export function ProjectTaskDigest({
     >
       <header className="dashboard-heading">
         <VisualIcon name="tasks" />
-        <h2 id="recent-task-heading">Tarefas recentes</h2>
+        <h2 id="recent-task-heading">{tr("Tarefas recentes")}</h2>
         <button type="button" className="text-button" onClick={openTasks}>
-          Abrir tarefas <VisualIcon name="forward" />
+          {tr("Abrir tarefas") + " "}
+          <VisualIcon name="forward" />
         </button>
       </header>
       {digest.state === "loading" && (
         <p className="work-message" role="status">
-          Carregando tarefas…
+          {tr("Carregando tarefas…")}
         </p>
       )}
       {digest.state === "error" && (
@@ -68,14 +70,18 @@ export function ProjectTaskDigest({
                 <div>
                   <strong>{task.title}</strong>
                   <small>
-                    {task.source ? "Vinculada a uma fonte" : "Tarefa direta"}
+                    {task.source
+                      ? tr("Vinculada a uma fonte")
+                      : tr("Tarefa direta")}
                   </small>
                 </div>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="work-muted">Nenhuma tarefa criada neste projeto.</p>
+          <p className="work-muted">
+            {tr("Nenhuma tarefa criada neste projeto.")}
+          </p>
         ))}
     </section>
   );

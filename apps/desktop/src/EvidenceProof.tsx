@@ -1,8 +1,9 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import type { ResolvedEvidence } from "@laplace/contracts";
 import { CopyableHash } from "./CopyableHash";
 import { VisualIcon } from "./VisualIcon";
 
-const dateTime = new Intl.DateTimeFormat("pt-BR", {
+const dateTime = new Intl.DateTimeFormat(activeLocale, {
   dateStyle: "short",
   timeStyle: "short",
 });
@@ -11,16 +12,16 @@ export function formatObservation(iso: string) {
 }
 
 export const proofCoverage = {
-  full: "Integral",
-  partial: "Parcial",
-  none: "Ausente",
+  full: tr("Integral"),
+  partial: tr("Parcial"),
+  none: tr("Ausente"),
 };
 const gapText = {
-  no_source_attached: "Nenhuma fonte vinculada",
-  source_unavailable: "Fonte indisponível",
-  source_digest_mismatch: "Digest divergente",
-  source_omitted: "Trecho omitido na captura",
-  source_cross_scope: "Fonte fora do vínculo atual",
+  no_source_attached: tr("Nenhuma fonte vinculada"),
+  source_unavailable: tr("Fonte indisponível"),
+  source_digest_mismatch: tr("Digest divergente"),
+  source_omitted: tr("Trecho omitido na captura"),
+  source_cross_scope: tr("Fonte fora do vínculo atual"),
 };
 
 export function EvidenceProof({ proof }: { proof: ResolvedEvidence }) {
@@ -34,7 +35,7 @@ export function EvidenceProof({ proof }: { proof: ResolvedEvidence }) {
         <div>
           <strong>
             {evidence.state === "verified"
-              ? "Prova histórica preservada"
+              ? tr("Prova histórica preservada")
               : gapText[evidence.gap]}
           </strong>
           {evidence.ref && <code>{evidence.ref.path}</code>}
@@ -43,17 +44,17 @@ export function EvidenceProof({ proof }: { proof: ResolvedEvidence }) {
       <dl className="evidence-facts">
         {evidence.sourceOrigin !== "none" && (
           <div>
-            <dt>Origem</dt>
+            <dt>{tr("Origem")}</dt>
             <dd>
               {evidence.sourceOrigin === "context_search"
-                ? "Índice C02"
-                : "Captura C01"}
+                ? tr("Índice C02")
+                : tr("Captura C01")}
             </dd>
           </div>
         )}
         {evidence.capturedAt && (
           <div>
-            <dt>Capturada em</dt>
+            <dt>{tr("Capturada em")}</dt>
             <dd>
               <time dateTime={evidence.capturedAt}>
                 {formatObservation(evidence.capturedAt)}
@@ -62,7 +63,7 @@ export function EvidenceProof({ proof }: { proof: ResolvedEvidence }) {
           </div>
         )}
         <div>
-          <dt>Cobertura</dt>
+          <dt>{tr("Cobertura")}</dt>
           <dd>{proofCoverage[evidence.coverage]}</dd>
         </div>
         {evidence.ref && (
@@ -71,14 +72,14 @@ export function EvidenceProof({ proof }: { proof: ResolvedEvidence }) {
             <dd>
               <CopyableHash
                 value={evidence.ref.sha256}
-                label="Copiar SHA-256"
+                label={tr("Copiar SHA-256")}
               />
             </dd>
           </div>
         )}
         {excerpt && (
           <div>
-            <dt>Linhas</dt>
+            <dt>{tr("Linhas")}</dt>
             <dd>
               {excerpt.firstLine}–{excerpt.lastLine}
             </dd>

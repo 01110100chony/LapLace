@@ -1,3 +1,4 @@
+import { t as tr } from "../locale/index.ts";
 import { useEffect, useState } from "react";
 import type { ResolvedEvidence, ResumeSummary } from "@laplace/contracts";
 import { EvidenceProof } from "../EvidenceProof";
@@ -55,20 +56,22 @@ function GraphSource({
         disabled={state.kind === "loading"}
       >
         <VisualIcon name="file" />{" "}
-        {state.kind === "loading" ? "Lendo a prova…" : "Abrir prova preservada"}
+        {state.kind === "loading"
+          ? tr("Lendo a prova…")
+          : tr("Abrir prova preservada")}
       </button>
     </>
   );
 }
 
 const routes = {
-  overview: "Abrir retomada",
-  working: "Ver alterações Git",
-  context: "Abrir contexto",
-  memory: "Abrir memória",
-  tasks: "Abrir tarefas",
-  planner: "Abrir supervisão",
-  intelligence: "Abrir inteligência",
+  overview: tr("Abrir retomada"),
+  working: tr("Ver alterações Git"),
+  context: tr("Abrir contexto"),
+  memory: tr("Abrir memória"),
+  tasks: tr("Abrir tarefas"),
+  planner: tr("Abrir supervisão"),
+  intelligence: tr("Abrir inteligência"),
 } as const;
 type GraphRoute = keyof typeof routes;
 
@@ -93,7 +96,8 @@ export function ProjectGraphView({
       initialNode={initialNode}
       tools={
         <button type="button" className="button" onClick={refresh}>
-          <VisualIcon name="refresh" /> Atualizar leitura
+          <VisualIcon name="refresh" />
+          {" " + tr("Atualizar leitura")}
         </button>
       }
       renderAction={(node) => {

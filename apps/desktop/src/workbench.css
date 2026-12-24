@@ -9,12 +9,14 @@
 .checkout-masthead.subview:has(~ .workbench) .checkout-masthead-body {
   padding-block: 4px 12px;
 }
-.checkout-masthead.subview:has(~ .workbench) .checkout-masthead-body > div {
+.checkout-masthead.subview:has(~ .workbench)
+  .checkout-masthead-body
+  > :first-child {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 16px;
-  inline-size: 100%;
+  flex: 1;
 }
 .checkout-masthead.subview:has(~ .workbench) .eyebrow {
   grid-column: 1 / -1;
@@ -564,7 +566,9 @@
   }
 }
 @container (max-width: 620px) {
-  .checkout-masthead.subview:has(~ .workbench) .checkout-masthead-body > div {
+  .checkout-masthead.subview:has(~ .workbench)
+    .checkout-masthead-body
+    > :first-child {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 8px;
   }

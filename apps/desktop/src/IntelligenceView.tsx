@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import {
   BenchHeading,
   ComparisonSide,
@@ -35,18 +36,18 @@ type IntelligenceClient = ReturnType<
 type IntelligenceTab = "arena" | "replay" | "learning" | "proactivity";
 
 const sessionLabels = {
-  created: "Criada",
-  running: "Em execução",
-  ready_for_review: "Aguardando revisão",
-  reviewed: "Revisada",
-  invalidated: "Invalidada",
+  created: tr("Criada"),
+  running: tr("Em execução"),
+  ready_for_review: tr("Aguardando revisão"),
+  reviewed: tr("Revisada"),
+  invalidated: tr("Invalidada"),
 };
 const hypothesisLabels = {
-  pending: "Pendente",
-  running: "Em execução",
-  completed: "Concluída",
-  failed: "Falhou",
-  invalidated: "Invalidada",
+  pending: tr("Pendente"),
+  running: tr("Em execução"),
+  completed: tr("Concluída"),
+  failed: tr("Falhou"),
+  invalidated: tr("Invalidada"),
 };
 
 function nextClientRequestId(prefix: string): string {
@@ -54,24 +55,24 @@ function nextClientRequestId(prefix: string): string {
 }
 
 const suggestionBandLabels: Record<string, string> = {
-  critical: "Crítica",
-  high: "Alta",
-  medium: "Média",
-  low: "Baixa",
+  critical: tr("Crítica"),
+  high: tr("Alta"),
+  medium: tr("Média"),
+  low: tr("Baixa"),
 };
 
 const suggestionStatusLabels: Record<string, string> = {
-  active: "Ativa",
-  snoozed: "Adiada",
-  dismissed: "Dispensada",
-  accepted: "Aceita",
+  active: tr("Ativa"),
+  snoozed: tr("Adiada"),
+  dismissed: tr("Dispensada"),
+  accepted: tr("Aceita"),
 };
 
 function defaultHeldOutJson(scope: IdentityScope, queryAt: string): string {
   const cases: HeldOutEvalCase[] = [
     {
       caseId: "case-heldout-1",
-      query: "token contrato",
+      query: tr("token contrato"),
       queryAt,
       topK: 1,
       candidates: [
@@ -79,8 +80,8 @@ function defaultHeldOutJson(scope: IdentityScope, queryAt: string): string {
           itemId: "cand-baseline",
           scope,
           path: "notes/legacy.md",
-          title: "Nota antiga fora do prefixo",
-          text: "token historico antigo",
+          title: tr("Nota antiga fora do prefixo"),
+          text: tr("token historico antigo"),
           recordedAt: "2026-01-01T00:00:00.000Z",
           validAt: "2026-01-01T00:00:00.000Z",
           isCurrent: false,
@@ -94,8 +95,8 @@ function defaultHeldOutJson(scope: IdentityScope, queryAt: string): string {
           itemId: "cand-canonical",
           scope,
           path: "docs/contrato.md",
-          title: "Contrato vigente token",
-          text: "token contrato canonico vigente",
+          title: tr("Contrato vigente token"),
+          text: tr("token contrato canonico vigente"),
           recordedAt: "2026-06-01T00:00:00.000Z",
           validAt: "2026-06-01T00:00:00.000Z",
           isCurrent: true,
@@ -142,18 +143,18 @@ export function IntelligenceView({
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     null,
   );
-  const [arenaTitle, setArenaTitle] = useState("Comparação de propostas");
+  const [arenaTitle, setArenaTitle] = useState(tr("Comparação de propostas"));
   const [arenaObjective, setArenaObjective] = useState(
-    "Comparar duas soluções para o mesmo problema",
+    tr("Comparar duas soluções para o mesmo problema"),
   );
   const [arenaBackend, setArenaBackend] =
     useState<PlannerBackendMode>("mock_supervised");
-  const [hypALabel, setHypALabel] = useState("Alternativa A");
+  const [hypALabel, setHypALabel] = useState(tr("Alternativa A"));
   const [hypAPath, setHypAPath] = useState("hyp-a.txt");
-  const [hypAContent, setHypAContent] = useState("Implementação A\n");
-  const [hypBLabel, setHypBLabel] = useState("Alternativa B");
+  const [hypAContent, setHypAContent] = useState(tr("Implementação A") + "\n");
+  const [hypBLabel, setHypBLabel] = useState(tr("Alternativa B"));
   const [hypBPath, setHypBPath] = useState("hyp-b.txt");
-  const [hypBContent, setHypBContent] = useState("Implementação B\n");
+  const [hypBContent, setHypBContent] = useState(tr("Implementação B") + "\n");
   const [arenaConfirmed, setArenaConfirmed] = useState(false);
   const [arenaRunConfirmed, setArenaRunConfirmed] = useState(false);
   const [revokeScheduleId, setRevokeScheduleId] = useState<string | null>(null);
@@ -190,9 +191,9 @@ export function IntelligenceView({
   const [bkmGroup, setBkmGroup] = useState("retrieval-policy");
   const [bkmCategory, setBkmCategory] =
     useState<BkmCategory>("retrieval_boost");
-  const [bkmTitle, setBkmTitle] = useState("Priorizar evidências recentes");
+  const [bkmTitle, setBkmTitle] = useState(tr("Priorizar evidências recentes"));
   const [bkmStatement, setBkmStatement] = useState(
-    "Priorizar itens canônicos e vigentes relacionados à consulta.",
+    tr("Priorizar itens canônicos e vigentes relacionados à consulta."),
   );
   const [bkmKeywords, setBkmKeywords] = useState("token, contrato");
   const [bkmPaths, setBkmPaths] = useState("docs/");
@@ -214,7 +215,7 @@ export function IntelligenceView({
     useState<ProactivitySuggestionListResult | null>(null);
   const [proactSchedules, setProactSchedules] =
     useState<ProactiveScheduleListResult | null>(null);
-  const [schedLabel, setSchedLabel] = useState("Horário de trabalho");
+  const [schedLabel, setSchedLabel] = useState(tr("Horário de trabalho"));
   const [schedStartUtc, setSchedStartUtc] = useState("08:00");
   const [schedEndUtc, setSchedEndUtc] = useState("20:00");
   const [schedIntervalMin, setSchedIntervalMin] = useState(30);
@@ -299,10 +300,14 @@ export function IntelligenceView({
   if (!scope || !scopeKey) {
     return (
       <div className="empty-state">
-        <div className="empty-state-title">Confirme o projeto</div>
+        <div className="empty-state-title">{tr("Confirme o projeto")}</div>
         <p className="empty-state-detail">
-          Confirme a identidade Git de {projectName} antes de usar Arena, Replay
-          bitemporal, BKM simbólico ou Proatividade graduada.
+          {tr("Confirme a identidade Git de") + " "}
+          {projectName}
+          {" " +
+            tr(
+              "antes de usar Arena, Replay bitemporal, BKM simbólico ou Proatividade graduada.",
+            )}
         </p>
       </div>
     );
@@ -337,7 +342,7 @@ export function IntelligenceView({
   return (
     <div className="workspace-flow workbench" aria-busy={busy || undefined}>
       <WorkbenchNav<IntelligenceTab>
-        label="Ferramentas de inteligência"
+        label={tr("Ferramentas de inteligência")}
         current={tab}
         select={(next) => {
           if (next === tab) return;
@@ -355,10 +360,10 @@ export function IntelligenceView({
           void runScoped((gen) => refreshAll(activeScope, activeKey, gen))
         }
         items={[
-          ["arena", "Arena", "lab"],
+          ["arena", tr("Arena"), "lab"],
           ["replay", "Replay", "replay"],
-          ["learning", "Aprendizado", "book"],
-          ["proactivity", "Proatividade", "bell"],
+          ["learning", tr("Aprendizado"), "book"],
+          ["proactivity", tr("Proatividade"), "bell"],
         ]}
       />
 
@@ -377,17 +382,19 @@ export function IntelligenceView({
         <section className="dashboard-panel">
           <BenchHeading
             icon="lab"
-            title="Arena de hipóteses"
-            detail="Compare duas propostas em worktrees separadas a partir da mesma base Git."
+            title={tr("Arena de hipóteses")}
+            detail={tr(
+              "Compare duas propostas em worktrees separadas a partir da mesma base Git.",
+            )}
           >
             <span className="bench-status warning">
               <VisualIcon name="lock" />
-              Codex isolado bloqueado
+              {tr("Codex isolado bloqueado")}
             </span>
           </BenchHeading>
 
           <form
-            aria-label="Criar sessão da Arena"
+            aria-label={tr("Criar sessão da Arena")}
             className="work-stack"
             onSubmit={(e) => {
               e.preventDefault();
@@ -404,7 +411,7 @@ export function IntelligenceView({
                     items: [
                       {
                         criterionId: "correctness",
-                        label: "Corretude & Evidência",
+                        label: tr("Corretude & Evidência"),
                         weight: 1,
                       },
                     ],
@@ -454,7 +461,11 @@ export function IntelligenceView({
                 setReviewRationale("");
                 setArenaConfirmed(false);
                 setNotice(
-                  `Sessão Arena ${created.sessionId.slice(0, 8)} criada sobre a base ${created.baseDigest.slice(0, 12)}.`,
+                  tr(
+                    "Sessão Arena {0} criada sobre a base {1}.",
+                    created.sessionId.slice(0, 8),
+                    created.baseDigest.slice(0, 12),
+                  ),
                 );
                 await refreshAll(activeScope, activeKey, gen);
               });
@@ -462,7 +473,7 @@ export function IntelligenceView({
           >
             <div className="bench-fields arena-setup">
               <label>
-                Nome da sessão
+                {tr("Nome da sessão")}
                 <input
                   name="arenaTitle"
                   value={arenaTitle}
@@ -471,7 +482,7 @@ export function IntelligenceView({
                 />
               </label>
               <label>
-                Objetivo comum
+                {tr("Objetivo comum")}
                 <input
                   name="arenaObjective"
                   value={arenaObjective}
@@ -480,7 +491,7 @@ export function IntelligenceView({
                 />
               </label>
               <label>
-                Modo de execução
+                {tr("Modo de execução")}
                 <select
                   name="arenaBackend"
                   value={arenaBackend}
@@ -495,7 +506,7 @@ export function IntelligenceView({
                     {executionLabels.local_process_job}
                   </option>
                   <option value="codex_cli_isolated" disabled>
-                    Codex isolado · bloqueado
+                    {tr("Codex isolado · bloqueado")}
                   </option>
                 </select>
               </label>
@@ -535,10 +546,10 @@ export function IntelligenceView({
                   <ComparisonSide
                     key={side}
                     side={side}
-                    title={"Hipótese " + side}
+                    title={tr("Hipótese") + " " + side}
                   >
                     <label>
-                      Nome
+                      {tr("Nome")}
                       <input
                         name={"label" + side}
                         value={label}
@@ -547,7 +558,7 @@ export function IntelligenceView({
                       />
                     </label>
                     <label>
-                      Arquivo a criar
+                      {tr("Arquivo a criar")}
                       <input
                         className="bench-code"
                         name={"path" + side}
@@ -558,7 +569,7 @@ export function IntelligenceView({
                       />
                     </label>
                     <label className="bench-full">
-                      Conteúdo proposto
+                      {tr("Conteúdo proposto")}
                       <textarea
                         className="bench-code"
                         rows={4}
@@ -581,12 +592,13 @@ export function IntelligenceView({
                   checked={arenaConfirmed}
                   onChange={(e) => setArenaConfirmed(e.target.checked)}
                 />
-                Autorizo criar as duas worktrees sem aplicar alterações no
-                checkout original.
+                {tr(
+                  "Autorizo criar as duas worktrees sem aplicar alterações no checkout original.",
+                )}
               </label>
               <button type="submit" className="button primary" disabled={busy}>
                 <VisualIcon name="plus" />
-                Criar sessão
+                {tr("Criar sessão")}
               </button>
             </footer>
           </form>
@@ -621,7 +633,7 @@ export function IntelligenceView({
                       {sessionLabels[selectedSession.status]} · base{" "}
                       <CopyableHash
                         value={selectedSession.baseDigest}
-                        label="Copiar baseDigest"
+                        label={tr("Copiar baseDigest")}
                       />
                       {selectedSession.invalidationReason && (
                         <span className="badge warning">
@@ -631,8 +643,8 @@ export function IntelligenceView({
                     </div>
                     <span className="badge">
                       {selectedSession.appliedToLocal
-                        ? "Aplicada localmente"
-                        : "Sem aplicação local"}
+                        ? tr("Aplicada localmente")
+                        : tr("Sem aplicação local")}
                     </span>
                   </div>
 
@@ -658,8 +670,9 @@ export function IntelligenceView({
                             setArenaRunConfirmed(e.target.checked)
                           }
                         />
-                        Confirmo execução paralela das hipóteses na mesma base
-                        Git
+                        {tr(
+                          "Confirmo execução paralela das hipóteses na mesma base Git",
+                        )}
                       </label>
                       <button
                         type="button"
@@ -680,7 +693,7 @@ export function IntelligenceView({
                         }
                       >
                         <VisualIcon name="play" />
-                        Executar hipóteses em paralelo
+                        {tr("Executar hipóteses em paralelo")}
                       </button>
                     </div>
                   )}
@@ -703,10 +716,10 @@ export function IntelligenceView({
                             <CopyableHash
                               value={h.diffDigest}
                               length={16}
-                              label="Copiar diffDigest"
+                              label={tr("Copiar diffDigest")}
                             />
                           ) : (
-                            <code>sem diff</code>
+                            <code>{tr("sem diff")}</code>
                           )}{" "}
                           ({h.diffFiles.length} arquivo(s))
                         </p>
@@ -722,7 +735,8 @@ export function IntelligenceView({
                           </details>
                         ))}
                         <p className="muted">
-                          Fontes independentes: {h.sourceRefs.length}
+                          {tr("Fontes independentes:") + " "}
+                          {h.sourceRefs.length}
                         </p>
                       </article>
                     ))}
@@ -775,7 +789,9 @@ export function IntelligenceView({
                           if (!isCurrent(activeKey, gen)) return;
                           setReviewConfirmed(false);
                           setNotice(
-                            "Revisão registrada. O checkout original permanece inalterado.",
+                            tr(
+                              "Revisão registrada. O checkout original permanece inalterado.",
+                            ),
                           );
                           await refreshAll(activeScope, activeKey, gen);
                         });
@@ -783,11 +799,11 @@ export function IntelligenceView({
                     >
                       <h4>
                         <VisualIcon name="compare" />
-                        Revisão das duas propostas
+                        {tr("Revisão das duas propostas")}
                       </h4>
                       <div className="work-grid">
                         <label>
-                          Resultado pareado
+                          {tr("Resultado pareado")}
                           <select
                             value={reviewOutcome}
                             onChange={(e) =>
@@ -797,17 +813,17 @@ export function IntelligenceView({
                             }
                           >
                             <option value="winner_selected">
-                              Vencedora selecionada
+                              {tr("Vencedora selecionada")}
                             </option>
-                            <option value="tie">Empate</option>
+                            <option value="tie">{tr("Empate")}</option>
                             <option value="both_discarded">
-                              Ambas descartadas
+                              {tr("Ambas descartadas")}
                             </option>
                           </select>
                         </label>
                         {reviewOutcome === "winner_selected" && (
                           <label>
-                            Hipótese vencedora
+                            {tr("Hipótese vencedora")}
                             <select
                               value={
                                 winnerId ||
@@ -830,7 +846,7 @@ export function IntelligenceView({
                       </div>
                       <div className="work-grid">
                         <label>
-                          Nota Hipótese A (0-10)
+                          {tr("Nota Hipótese A (0-10)")}
                           <input
                             type="number"
                             min={0}
@@ -840,7 +856,7 @@ export function IntelligenceView({
                           />
                         </label>
                         <label>
-                          Nota Hipótese B (0-10)
+                          {tr("Nota Hipótese B (0-10)")}
                           <input
                             type="number"
                             min={0}
@@ -851,7 +867,7 @@ export function IntelligenceView({
                         </label>
                       </div>
                       <label>
-                        Revisor
+                        {tr("Revisor")}
                         <input
                           value={reviewerName}
                           onChange={(e) => setReviewerName(e.target.value)}
@@ -859,7 +875,7 @@ export function IntelligenceView({
                         />
                       </label>
                       <label>
-                        Justificativa comparativa
+                        {tr("Justificativa comparativa")}
                         <input
                           value={reviewRationale}
                           onChange={(e) => setReviewRationale(e.target.value)}
@@ -876,8 +892,9 @@ export function IntelligenceView({
                               setReviewConfirmed(e.target.checked)
                             }
                           />{" "}
-                          Revisei as duas propostas. Registrar a decisão não
-                          aplica código.
+                          {tr(
+                            "Revisei as duas propostas. Registrar a decisão não aplica código.",
+                          )}
                         </label>
                         <button
                           type="submit"
@@ -885,7 +902,7 @@ export function IntelligenceView({
                           disabled={busy}
                         >
                           <VisualIcon name="check" />
-                          Registrar revisão
+                          {tr("Registrar revisão")}
                         </button>
                       </footer>
                     </form>
@@ -893,13 +910,13 @@ export function IntelligenceView({
 
                   {selectedSession.pairedReview && (
                     <div className="panel">
-                      <strong>Revisão registrada:</strong>{" "}
+                      <strong>{tr("Revisão registrada:")}</strong>{" "}
                       {selectedSession.pairedReview.outcome === "tie"
-                        ? "Empate"
+                        ? tr("Empate")
                         : selectedSession.pairedReview.outcome ===
                             "both_discarded"
-                          ? "Ambas descartadas"
-                          : "Vencedora selecionada"}{" "}
+                          ? tr("Ambas descartadas")
+                          : tr("Vencedora selecionada")}{" "}
                       {selectedSession.pairedReview.winnerHypothesisId
                         ? `(vencedora: ${selectedSession.pairedReview.winnerHypothesisId})`
                         : ""}
@@ -918,12 +935,14 @@ export function IntelligenceView({
         <section className="dashboard-panel work-stack">
           <BenchHeading
             icon="replay"
-            title="Replay do projeto"
-            detail="Consulte o que era válido em uma data ou compare dois momentos do histórico."
+            title={tr("Replay do projeto")}
+            detail={tr(
+              "Consulte o que era válido em uma data ou compare dois momentos do histórico.",
+            )}
           >
             <span className="bench-status">
               <VisualIcon name="lock" />
-              Somente leitura
+              {tr("Somente leitura")}
             </span>
           </BenchHeading>
           <div className="bench-pair">
@@ -943,11 +962,13 @@ export function IntelligenceView({
                 key={side}
                 side={side}
                 title={
-                  side === "A" ? "Ponto de partida" : "Ponto de comparação"
+                  side === "A"
+                    ? tr("Ponto de partida")
+                    : tr("Ponto de comparação")
                 }
               >
                 <label className="bench-full">
-                  Válido em (UTC)
+                  {tr("Válido em (UTC)")}
                   <input
                     className="bench-code"
                     name={"valid" + side}
@@ -957,7 +978,7 @@ export function IntelligenceView({
                   />
                 </label>
                 <label className="bench-full">
-                  Conhecido em (UTC)
+                  {tr("Conhecido em (UTC)")}
                   <input
                     className="bench-code"
                     name={"known" + side}
@@ -970,8 +991,9 @@ export function IntelligenceView({
             ))}
           </div>
           <p className="bench-hint">
-            “Válido em” indica quando a regra se aplicava. “Conhecido em” limita
-            a consulta ao que já estava registrado naquela data.
+            {tr(
+              "“Válido em” indica quando a regra se aplicava. “Conhecido em” limita a consulta ao que já estava registrado naquela data.",
+            )}
           </p>
           <div className="work-actions">
             <button
@@ -989,13 +1011,17 @@ export function IntelligenceView({
                   setReplayResult(res);
                   setDeliveryDetail(null);
                   setNotice(
-                    `Replay reconstruído em V=${res.validAt} / K=${res.knownAt}.`,
+                    tr(
+                      "Replay reconstruído em V={0} / K={1}.",
+                      res.validAt,
+                      res.knownAt,
+                    ),
                   );
                 })
               }
             >
               <VisualIcon name="search" />
-              Consultar ponto A
+              {tr("Consultar ponto A")}
             </button>
             <button
               type="button"
@@ -1020,7 +1046,7 @@ export function IntelligenceView({
               }
             >
               <VisualIcon name="compare" />
-              Comparar A e B
+              {tr("Comparar A e B")}
             </button>
           </div>
 
@@ -1033,7 +1059,7 @@ export function IntelligenceView({
                   revision: pt.kind.replace(/_/g, " "),
                   effectiveAt: pt.at,
                   recordedAt: pt.at,
-                  effectiveLabel: new Date(pt.at).toLocaleString("pt-BR"),
+                  effectiveLabel: new Date(pt.at).toLocaleString(activeLocale),
                   recordedLabel: pt.subjectId.slice(0, 8),
                 }))}
                 baseId={
@@ -1052,13 +1078,18 @@ export function IntelligenceView({
                   const pt = replayResult.versionTimeline[idx];
                   if (pt) {
                     setPointBKnownAt(pt.at);
-                    setNotice(`Ponto B alinhado com ${pt.label} (${pt.at}).`);
+                    setNotice(
+                      tr("Ponto B alinhado com {0} ({1}).", pt.label, pt.at),
+                    );
                   }
                 }}
               />
               <div className="work-grid">
                 <div className="panel">
-                  <h4>Afirmações ({replayResult.claims.length})</h4>
+                  <h4>
+                    {tr("Afirmações (")}
+                    {replayResult.claims.length})
+                  </h4>
                   <ul>
                     {replayResult.claims.map((c) => (
                       <li key={c.revision.revisionId}>
@@ -1070,7 +1101,10 @@ export function IntelligenceView({
                   </ul>
                 </div>
                 <div className="panel">
-                  <h4>Decisões ({replayResult.decisions.length})</h4>
+                  <h4>
+                    {tr("Decisões (")}
+                    {replayResult.decisions.length})
+                  </h4>
                   <ul>
                     {replayResult.decisions.map((d) => (
                       <li key={d.revisionId}>
@@ -1086,7 +1120,10 @@ export function IntelligenceView({
                 replayResult.conflicts.length > 0) && (
                 <div className="work-grid">
                   <div className="panel">
-                    <h4>Relações KGRAPH ({replayResult.relations.length})</h4>
+                    <h4>
+                      {tr("Relações KGRAPH (")}
+                      {replayResult.relations.length})
+                    </h4>
                     <ul>
                       {replayResult.relations.map((rel) => (
                         <li key={rel.relationId}>
@@ -1098,7 +1135,8 @@ export function IntelligenceView({
                   </div>
                   <div className="panel">
                     <h4>
-                      Conflitos bitemporais ({replayResult.conflicts.length})
+                      {tr("Conflitos bitemporais (")}
+                      {replayResult.conflicts.length})
                     </h4>
                     <ul>
                       {replayResult.conflicts.map((conf, idx) => (
@@ -1113,11 +1151,12 @@ export function IntelligenceView({
 
               <div className="panel">
                 <h4>
-                  Lacunas Declaradas &amp; Expurgos ({replayResult.gaps.length})
+                  {tr("Lacunas Declaradas &amp; Expurgos (")}
+                  {replayResult.gaps.length})
                 </h4>
                 {replayResult.gaps.length === 0 ? (
                   <p className="muted">
-                    Nenhuma lacuna registrada neste ponto.
+                    {tr("Nenhuma lacuna registrada neste ponto.")}
                   </p>
                 ) : (
                   <ul>
@@ -1133,7 +1172,7 @@ export function IntelligenceView({
 
               <div className="panel">
                 <h4>
-                  Entregas conhecidas nessa data (
+                  {tr("Entregas conhecidas nessa data (")}
                   {replayResult.deliveries.length})
                 </h4>
                 <ul>
@@ -1141,11 +1180,14 @@ export function IntelligenceView({
                     <li key={d.manifestDigest}>
                       <CopyableHash
                         value={d.manifestDigest}
-                        label="Copiar manifestDigest"
+                        label={tr("Copiar manifestDigest")}
                       />{" "}
-                      · destino <code>{d.destinationId}</code> · política{" "}
-                      <code>{d.policyVersion}</code> ({d.includedCount}{" "}
-                      incluídos, {d.omittedCount} omissões){" "}
+                      {tr("· destino") + " "}
+                      <code>{d.destinationId}</code>
+                      {" " + tr("· política")} <code>{d.policyVersion}</code> (
+                      {d.includedCount} {tr("incluídos,") + " "}
+                      {d.omittedCount}
+                      {" " + tr("omissões)")}{" "}
                       <button
                         type="button"
                         className="button"
@@ -1162,7 +1204,7 @@ export function IntelligenceView({
                           })
                         }
                       >
-                        Inspecionar entrega
+                        {tr("Inspecionar entrega")}
                       </button>
                     </li>
                   ))}
@@ -1174,14 +1216,17 @@ export function IntelligenceView({
           {deliveryDetail && (
             <div className="panel">
               <h4>
-                Detalhe da Entrega{" "}
+                {tr("Detalhe da Entrega")}{" "}
                 <code>{deliveryDetail.manifestDigest.slice(0, 16)}</code>
               </h4>
               <p className="muted">
-                Política: <code>{deliveryDetail.policyVersion}</code> ·
-                Estratégia: <code>{deliveryDetail.strategyVersion}</code> ·
-                Grants: {deliveryDetail.grants.length} · Audits:{" "}
-                {deliveryDetail.audits.length} · Leituras MCP:{" "}
+                {tr("Política:") + " "}
+                <code>{deliveryDetail.policyVersion}</code>
+                {" " + tr("· Estratégia:") + " "}
+                <code>{deliveryDetail.strategyVersion}</code> · Grants:{" "}
+                {deliveryDetail.grants.length} · Audits:{" "}
+                {deliveryDetail.audits.length}
+                {" " + tr("· Leituras MCP:")}{" "}
                 {deliveryDetail.observedReads.length}
               </p>
               <ul>
@@ -1197,20 +1242,22 @@ export function IntelligenceView({
 
           {replayDiff && (
             <div className="panel work-stack">
-              <h4>Diff Temporal (Ponto A ↔ Ponto B)</h4>
+              <h4>{tr("Diff Temporal (Ponto A ↔ Ponto B)")}</h4>
               <p className="muted">
                 Claims: +{replayDiff.addedClaims.length} / -
                 {replayDiff.removedClaims.length} / ~
-                {replayDiff.changedClaims.length} · Decisões: +
+                {replayDiff.changedClaims.length}
+                {" " + tr("· Decisões: +")}
                 {replayDiff.addedDecisions.length} / -
                 {replayDiff.removedDecisions.length} / ~
-                {replayDiff.changedDecisions.length} · Novas lacunas:{" "}
-                {replayDiff.newGaps.length} · Novas entregas:{" "}
+                {replayDiff.changedDecisions.length}
+                {" " + tr("· Novas lacunas:")} {replayDiff.newGaps.length}
+                {" " + tr("· Novas entregas:")}{" "}
                 {replayDiff.newDeliveries.length}
               </p>
               {replayDiff.addedClaims.length > 0 && (
                 <div>
-                  <strong>Afirmações adicionadas</strong>
+                  <strong>{tr("Afirmações adicionadas")}</strong>
                   <ul>
                     {replayDiff.addedClaims.map((c) => (
                       <li key={c.revision.revisionId}>
@@ -1222,7 +1269,7 @@ export function IntelligenceView({
               )}
               {replayDiff.removedClaims.length > 0 && (
                 <div>
-                  <strong>Afirmações removidas</strong>
+                  <strong>{tr("Afirmações removidas")}</strong>
                   <ul>
                     {replayDiff.removedClaims.map((c) => (
                       <li key={c.revision.revisionId}>
@@ -1234,7 +1281,7 @@ export function IntelligenceView({
               )}
               {replayDiff.changedClaims.length > 0 && (
                 <div>
-                  <strong>Afirmações alteradas</strong>
+                  <strong>{tr("Afirmações alteradas")}</strong>
                   <ul>
                     {replayDiff.changedClaims.map((c) => (
                       <li key={c.claimId}>
@@ -1247,7 +1294,7 @@ export function IntelligenceView({
               )}
               {replayDiff.newGaps.length > 0 && (
                 <div>
-                  <strong>Novas lacunas</strong>
+                  <strong>{tr("Novas lacunas")}</strong>
                   <ul>
                     {replayDiff.newGaps.map((g) => (
                       <li key={g.gapId}>
@@ -1266,8 +1313,10 @@ export function IntelligenceView({
         <section className="dashboard-panel work-stack">
           <BenchHeading
             icon="book"
-            title="Regras de aprendizado"
-            detail="Registre uma hipótese de busca e avalie o efeito dela antes de ativá-la."
+            title={tr("Regras de aprendizado")}
+            detail={tr(
+              "Registre uma hipótese de busca e avalie o efeito dela antes de ativá-la.",
+            )}
           >
             {strategyStatus && (
               <span
@@ -1276,13 +1325,13 @@ export function IntelligenceView({
               >
                 <VisualIcon name="activity" />
                 {strategyStatus.activeMode === "baseline_fts5"
-                  ? "Busca padrão · FTS5"
-                  : "Busca adaptativa"}
+                  ? tr("Busca padrão · FTS5")
+                  : tr("Busca adaptativa")}
               </span>
             )}
           </BenchHeading>
           <form
-            aria-label="Registrar hipótese de busca"
+            aria-label={tr("Registrar hipótese de busca")}
             className="work-stack"
             onSubmit={(e) => {
               e.preventDefault();
@@ -1318,14 +1367,14 @@ export function IntelligenceView({
                   ],
                 });
                 if (!isCurrent(activeKey, gen)) return;
-                setNotice("Hipótese BKM salva no grupo concorrente.");
+                setNotice(tr("Hipótese BKM salva no grupo concorrente."));
                 await refreshAll(activeScope, activeKey, gen);
               });
             }}
           >
             <div className="work-grid">
               <label>
-                Grupo de comparação
+                {tr("Grupo de comparação")}
                 <input
                   value={bkmGroup}
                   onChange={(e) => setBkmGroup(e.target.value)}
@@ -1333,25 +1382,29 @@ export function IntelligenceView({
                 />
               </label>
               <label>
-                Categoria
+                {tr("Categoria")}
                 <select
                   value={bkmCategory}
                   onChange={(e) =>
                     setBkmCategory(e.target.value as BkmCategory)
                   }
                 >
-                  <option value="retrieval_boost">Relevância na busca</option>
-                  <option value="temporal_recency">Atualidade</option>
-                  <option value="canonical_priority">
-                    Prioridade de decisões canônicas
+                  <option value="retrieval_boost">
+                    {tr("Relevância na busca")}
                   </option>
-                  <option value="path_affinity">Afinidade de caminho</option>
+                  <option value="temporal_recency">{tr("Atualidade")}</option>
+                  <option value="canonical_priority">
+                    {tr("Prioridade de decisões canônicas")}
+                  </option>
+                  <option value="path_affinity">
+                    {tr("Afinidade de caminho")}
+                  </option>
                 </select>
               </label>
             </div>
             <div className="work-grid">
               <label>
-                Nome da hipótese
+                {tr("Nome da hipótese")}
                 <input
                   value={bkmTitle}
                   onChange={(e) => setBkmTitle(e.target.value)}
@@ -1359,7 +1412,7 @@ export function IntelligenceView({
                 />
               </label>
               <label>
-                Regra de busca
+                {tr("Regra de busca")}
                 <input
                   value={bkmStatement}
                   onChange={(e) => setBkmStatement(e.target.value)}
@@ -1369,14 +1422,14 @@ export function IntelligenceView({
             </div>
             <div className="work-grid">
               <label>
-                Palavras-chave separadas por vírgula
+                {tr("Palavras-chave separadas por vírgula")}
                 <input
                   value={bkmKeywords}
                   onChange={(e) => setBkmKeywords(e.target.value)}
                 />
               </label>
               <label>
-                Prefixos de caminho separados por vírgula
+                {tr("Prefixos de caminho separados por vírgula")}
                 <input
                   value={bkmPaths}
                   onChange={(e) => setBkmPaths(e.target.value)}
@@ -1385,7 +1438,7 @@ export function IntelligenceView({
             </div>
             <div className="work-grid">
               <label>
-                Identificador da origem
+                {tr("Identificador da origem")}
                 <input
                   value={bkmOriginKey}
                   onChange={(e) => setBkmOriginKey(e.target.value)}
@@ -1393,9 +1446,11 @@ export function IntelligenceView({
                 />
               </label>
               <label>
-                Evidência de apoio
+                {tr("Evidência de apoio")}
                 <input
-                  placeholder="Descreva o resultado que sustenta a hipótese"
+                  placeholder={tr(
+                    "Descreva o resultado que sustenta a hipótese",
+                  )}
                   value={bkmNote}
                   onChange={(e) => setBkmNote(e.target.value)}
                   required
@@ -1404,7 +1459,7 @@ export function IntelligenceView({
             </div>
             <button type="submit" className="button primary" disabled={busy}>
               <VisualIcon name="plus" />
-              Registrar hipótese
+              {tr("Registrar hipótese")}
             </button>
           </form>
 
@@ -1412,23 +1467,29 @@ export function IntelligenceView({
             <div className="work-heading">
               <h3>
                 <VisualIcon name="layers" />
-                Hipóteses registradas · {bkmList.length}
+                {tr("Hipóteses registradas ·") + " "}
+                {bkmList.length}
               </h3>
             </div>
             {bkmList.length === 0 && (
               <p className="bench-hint">
-                Quando você registrar uma hipótese, as evidências a favor e
-                contra aparecerão aqui.
+                {tr(
+                  "Quando você registrar uma hipótese, as evidências a favor e contra aparecerão aqui.",
+                )}
               </p>
             )}
             {bkmList.map((h) => (
               <div key={h.hypothesisId} className="panel">
-                <strong>{h.title}</strong> · <code>{h.state}</code> · grupo{" "}
-                <code>{h.competingGroupKey}</code>
+                <strong>{h.title}</strong> · <code>{h.state}</code>
+                {" " + tr("· grupo")} <code>{h.competingGroupKey}</code>
                 <p className="muted">
-                  Origens suporte: {h.independentSupportOrigins} (eventos
-                  brutos: {h.rawSupportEvents}) · Origens contrárias:{" "}
-                  {h.independentOpposeOrigins} · Saldo: {h.netScore}
+                  {tr("Origens suporte:") + " "}
+                  {h.independentSupportOrigins}
+                  {" " + tr("(eventos brutos:") + " "}
+                  {h.rawSupportEvents}
+                  {tr(") · Origens contrárias:")} {h.independentOpposeOrigins}
+                  {" " + tr("· Saldo:") + " "}
+                  {h.netScore}
                 </p>
                 <div className="work-actions">
                   <label>
@@ -1441,7 +1502,7 @@ export function IntelligenceView({
                         )
                       }
                     />
-                    Confirmo a mudança desta hipótese
+                    {tr("Confirmo a mudança desta hipótese")}
                   </label>
                   {(
                     ["active", "reverted", "superseded"] as BkmHypothesisState[]
@@ -1461,7 +1522,10 @@ export function IntelligenceView({
                             ...activeScope,
                             hypothesisId: h.hypothesisId,
                             toState: targetState,
-                            reason: `Transição manual UI para ${targetState}`,
+                            reason: tr(
+                              "Transição manual UI para {0}",
+                              targetState,
+                            ),
                             reviewer: "operador",
                             supersedeCompetitors: targetState === "active",
                             humanConfirmed: transitionId === h.hypothesisId,
@@ -1473,10 +1537,10 @@ export function IntelligenceView({
                       }
                     >
                       {targetState === "active"
-                        ? "Ativar"
+                        ? tr("Ativar")
                         : targetState === "reverted"
-                          ? "Reverter"
-                          : "Marcar como substituída"}
+                          ? tr("Reverter")
+                          : tr("Marcar como substituída")}
                     </button>
                   ))}
                 </div>
@@ -1488,21 +1552,22 @@ export function IntelligenceView({
             <details className="bench-details panel">
               <summary>
                 <VisualIcon name="lab" />
-                Avaliar casos de teste e reverter estratégia
+                {tr("Avaliar casos de teste e reverter estratégia")}
                 <VisualIcon name="chevron" />
               </summary>
               <div className="work-stack">
                 <div className="work-stack">
                   <label>
-                    Data de corte (UTC)
+                    {tr("Data de corte (UTC)")}
                     <input
                       value={evalSplitAt}
                       onChange={(e) => setEvalSplitAt(e.target.value)}
                     />
                   </label>
                   <label>
-                    Casos de teste em JSON · use consultas a partir da data de
-                    corte
+                    {tr(
+                      "Casos de teste em JSON · use consultas a partir da data de corte",
+                    )}
                     <textarea
                       rows={10}
                       className="bench-code"
@@ -1524,7 +1589,10 @@ export function IntelligenceView({
                           ) as HeldOutEvalCase[];
                         } catch (err) {
                           setError(
-                            `JSON inválido em heldOutCases: ${err instanceof Error ? err.message : String(err)}`,
+                            tr(
+                              "JSON inválido em heldOutCases: {0}",
+                              err instanceof Error ? err.message : String(err),
+                            ),
                           );
                           return;
                         }
@@ -1538,14 +1606,18 @@ export function IntelligenceView({
                             });
                           if (!isCurrent(activeKey, gen)) return;
                           setNotice(
-                            `Avaliação held-out concluída: ${evalRun.decision} (recallGain=${evalRun.recallGain.toFixed(4)}).`,
+                            tr(
+                              "Avaliação held-out concluída: {0} (recallGain={1}).",
+                              evalRun.decision,
+                              evalRun.recallGain.toFixed(4),
+                            ),
                           );
                           await refreshAll(activeScope, activeKey, gen);
                         });
                       }}
                     >
                       <VisualIcon name="play" />
-                      Executar avaliação
+                      {tr("Executar avaliação")}
                     </button>
                   </div>
                 </div>
@@ -1556,7 +1628,7 @@ export function IntelligenceView({
                       checked={adaptiveConfirmed}
                       onChange={(e) => setAdaptiveConfirmed(e.target.checked)}
                     />{" "}
-                    Confirmo a troca de estratégia
+                    {tr("Confirmo a troca de estratégia")}
                   </label>
                   {strategyStatus.latestEvaluation && (
                     <button
@@ -1571,7 +1643,7 @@ export function IntelligenceView({
                             evaluationId:
                               strategyStatus.latestEvaluation!.evaluationId,
                             reviewer: "operador",
-                            reason: "Ativação via painel F5",
+                            reason: tr("Ativação via painel F5"),
                             humanConfirmed: adaptiveConfirmed,
                           });
                           if (!isCurrent(activeKey, gen)) return;
@@ -1580,7 +1652,7 @@ export function IntelligenceView({
                         })
                       }
                     >
-                      Ativar estratégia adaptativa
+                      {tr("Ativar estratégia adaptativa")}
                     </button>
                   )}
                   <button
@@ -1593,7 +1665,7 @@ export function IntelligenceView({
                           ...activeScope,
                           mode: "rollback_to_baseline",
                           reviewer: "operador",
-                          reason: "Rollback explícito para FTS5",
+                          reason: tr("Rollback explícito para FTS5"),
                           humanConfirmed: adaptiveConfirmed,
                         });
                         if (!isCurrent(activeKey, gen)) return;
@@ -1602,17 +1674,17 @@ export function IntelligenceView({
                       })
                     }
                   >
-                    Restaurar busca padrão
+                    {tr("Restaurar busca padrão")}
                   </button>
                 </div>
                 {strategyStatus.latestEvaluation && (
                   <div className="work-stack">
                     <p className="muted">
-                      Última avaliação:{" "}
-                      <code>{strategyStatus.latestEvaluation.decision}</code> ·
-                      Ganho recall:{" "}
-                      {strategyStatus.latestEvaluation.recallGain.toFixed(4)} ·
-                      Falhas:{" "}
+                      {tr("Última avaliação:")}{" "}
+                      <code>{strategyStatus.latestEvaluation.decision}</code>
+                      {" " + tr("· Ganho recall:")}{" "}
+                      {strategyStatus.latestEvaluation.recallGain.toFixed(4)}
+                      {" " + tr("· Falhas:")}{" "}
                       {strategyStatus.latestEvaluation.failedGates.join(", ") ||
                         "nenhuma"}
                     </p>
@@ -1624,7 +1696,8 @@ export function IntelligenceView({
                             <li key={`${ex.caseId}-${ex.itemId}`}>
                               <code>{ex.caseId}</code> /{" "}
                               <code>{ex.itemId}</code>: base{" "}
-                              {ex.baselineScore.toFixed(2)} → adaptativo{" "}
+                              {ex.baselineScore.toFixed(2)}
+                              {" " + tr("→ adaptativo")}{" "}
                               {ex.adaptiveScore.toFixed(2)} (
                               {ex.reasons.join(", ")})
                             </li>
@@ -1644,12 +1717,14 @@ export function IntelligenceView({
         <section className="dashboard-panel work-stack">
           <BenchHeading
             icon="bell"
-            title="Sugestões locais"
-            detail="Revise sinais do projeto ou defina horários para procurar novas sugestões."
+            title={tr("Sugestões locais")}
+            detail={tr(
+              "Revise sinais do projeto ou defina horários para procurar novas sugestões.",
+            )}
           >
             <span className="bench-status">
               <VisualIcon name="clock" />
-              Só com o aplicativo aberto
+              {tr("Só com o aplicativo aberto")}
             </span>
           </BenchHeading>
           <div className="work-actions">
@@ -1667,13 +1742,16 @@ export function IntelligenceView({
                     telemetry: res.telemetry,
                   });
                   setNotice(
-                    `Avaliação passiva concluída: ${res.suggestions.length} sugestão(ões), zero mutação no Git.`,
+                    tr(
+                      "Avaliação passiva concluída: {0} sugestão(ões), zero mutação no Git.",
+                      res.suggestions.length,
+                    ),
                   );
                 })
               }
             >
               <VisualIcon name="activity" />
-              Avaliar sinais agora
+              {tr("Avaliar sinais agora")}
             </button>
           </div>
 
@@ -1682,19 +1760,20 @@ export function IntelligenceView({
               {proactSuggestions.suggestions.length === 0 ? (
                 <p className="bench-hint">
                   <VisualIcon name="check" />
-                  Nenhuma sugestão pendente neste projeto.
+                  {tr("Nenhuma sugestão pendente neste projeto.")}
                 </p>
               ) : (
                 <div className="work-heading">
                   <h3>
                     <VisualIcon name="bell" />
-                    Sugestões · {proactSuggestions.suggestions.length}
+                    {tr("Sugestões ·") + " "}
+                    {proactSuggestions.suggestions.length}
                   </h3>
                   <p className="bench-hint">
-                    Economia estimada de{" "}
+                    {tr("Economia estimada de")}{" "}
                     {proactSuggestions.telemetry.estimatedSavedSeconds}s ·{" "}
                     {(proactSuggestions.telemetry.utilityRate * 100).toFixed(0)}
-                    % de utilidade
+                    {tr("% de utilidade")}
                   </p>
                 </div>
               )}
@@ -1705,10 +1784,13 @@ export function IntelligenceView({
                     {s.priorityScore}] {s.title}
                   </strong>{" "}
                   · <code>{suggestionStatusLabels[s.status] ?? s.status}</code>{" "}
-                  · <span className="badge">Execução manual assistida</span>
+                  ·{" "}
+                  <span className="badge">
+                    {tr("Execução manual assistida")}
+                  </span>
                   <p className="muted">{s.rationale}</p>
                   <p className="muted">
-                    Fontes:{" "}
+                    {tr("Fontes:")}{" "}
                     {s.sourceRefs.map((r) => `${r.kind}:${r.id}`).join(", ")}
                   </p>
                   <div className="work-actions">
@@ -1727,11 +1809,11 @@ export function IntelligenceView({
                       [
                         [
                           "accept_proposal",
-                          "Aceitar sugestão (não auto-executa)",
+                          tr("Aceitar sugestão (não auto-executa)"),
                         ],
-                        ["snooze", "Adiar"],
-                        ["dismiss", "Dispensar"],
-                        ["restore", "Restaurar"],
+                        ["snooze", tr("Adiar")],
+                        ["dismiss", tr("Dispensar")],
+                        ["restore", tr("Restaurar")],
                       ] as const
                     ).map(([action, label]) => (
                       <button
@@ -1768,7 +1850,7 @@ export function IntelligenceView({
 
           <form
             className="panel work-stack"
-            aria-label="Agendar avaliação local"
+            aria-label={tr("Agendar avaliação local")}
             onSubmit={(e) => {
               e.preventDefault();
               void runScoped(async (gen) => {
@@ -1785,18 +1867,18 @@ export function IntelligenceView({
                 });
                 if (!isCurrent(activeKey, gen)) return;
                 setSchedOptIn(false);
-                setNotice("Janela opt-in configurada.");
+                setNotice(tr("Janela opt-in configurada."));
                 await refreshAll(activeScope, activeKey, gen);
               });
             }}
           >
             <h4>
               <VisualIcon name="clock" />
-              Agendar avaliação local
+              {tr("Agendar avaliação local")}
             </h4>
             <div className="work-grid">
               <label>
-                Nome do horário
+                {tr("Nome do horário")}
                 <input
                   value={schedLabel}
                   onChange={(e) => setSchedLabel(e.target.value)}
@@ -1804,7 +1886,7 @@ export function IntelligenceView({
                 />
               </label>
               <label>
-                Intervalo mínimo (min)
+                {tr("Intervalo mínimo (min)")}
                 <input
                   type="number"
                   min={1}
@@ -1816,7 +1898,7 @@ export function IntelligenceView({
             </div>
             <div className="work-grid">
               <label>
-                Início (UTC)
+                {tr("Início (UTC)")}
                 <input
                   type="time"
                   required
@@ -1825,7 +1907,7 @@ export function IntelligenceView({
                 />
               </label>
               <label>
-                Fim (UTC)
+                {tr("Fim (UTC)")}
                 <input
                   type="time"
                   required
@@ -1841,18 +1923,19 @@ export function IntelligenceView({
                 checked={schedOptIn}
                 onChange={(e) => setSchedOptIn(e.target.checked)}
               />{" "}
-              Autorizo avaliar os sinais neste horário enquanto o aplicativo
-              estiver aberto.
+              {tr(
+                "Autorizo avaliar os sinais neste horário enquanto o aplicativo estiver aberto.",
+              )}
             </label>
             <button type="submit" className="button primary" disabled={busy}>
               <VisualIcon name="plus" />
-              Salvar horário
+              {tr("Salvar horário")}
             </button>
           </form>
 
           {proactSchedules && proactSchedules.schedules.length > 0 && (
             <div className="panel work-stack">
-              <h4>Horários e histórico de execução</h4>
+              <h4>{tr("Horários e histórico de execução")}</h4>
               {proactSchedules.schedules.map((sc) => (
                 <div key={sc.scheduleId} className="panel">
                   <strong>{sc.label}</strong> · <code>{sc.status}</code> · UTC{" "}
@@ -1876,7 +1959,7 @@ export function IntelligenceView({
                         })
                       }
                     >
-                      Executar janela agora
+                      {tr("Executar janela agora")}
                     </button>
                     <label className="cockpit-checkbox">
                       <input
@@ -1888,7 +1971,7 @@ export function IntelligenceView({
                           )
                         }
                       />
-                      Confirmo a revogação deste horário
+                      {tr("Confirmo a revogação deste horário")}
                     </label>
                     <button
                       type="button"
@@ -1904,7 +1987,7 @@ export function IntelligenceView({
                             ...activeScope,
                             scheduleId: sc.scheduleId,
                             action: "revoke",
-                            reason: "Revogado pelo usuário",
+                            reason: tr("Revogado pelo usuário"),
                             humanConfirmed: revokeScheduleId === sc.scheduleId,
                           });
                           if (!isCurrent(activeKey, gen)) return;
@@ -1913,7 +1996,7 @@ export function IntelligenceView({
                         })
                       }
                     >
-                      Revogar horário
+                      {tr("Revogar horário")}
                     </button>
                   </div>
                 </div>
@@ -1922,8 +2005,12 @@ export function IntelligenceView({
                 <ul>
                   {proactSchedules.runs.map((r) => (
                     <li key={r.runId}>
-                      <code>{r.state}</code> · janela {r.windowKey} · duplicata
-                      suprimida={String(r.duplicateSuppressed)} · recuperado=
+                      <code>{r.state}</code>
+                      {" " + tr("· janela") + " "}
+                      {r.windowKey}
+                      {" " + tr("· duplicata suprimida=")}
+                      {String(r.duplicateSuppressed)}
+                      {" " + tr("· recuperado=")}
                       {String(r.recoveredAfterRestart)} — {r.detail}
                     </li>
                   ))}

@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import {
   contextSearchPageSize,
   isContextSearchQuery,
@@ -15,7 +16,7 @@ import { createLatestRequest } from "./workspace";
 import { VisualIcon } from "./VisualIcon";
 
 type Client = ReturnType<typeof createDesktopClient>["context"];
-const dateFormat = new Intl.DateTimeFormat("pt-BR", {
+const dateFormat = new Intl.DateTimeFormat(activeLocale, {
   dateStyle: "short",
   timeStyle: "medium",
 });
@@ -62,13 +63,14 @@ function SourcePreview({
     >
       <header className="section-heading">
         <h4 id="context-preview-heading" ref={heading} tabIndex={-1}>
-          <VisualIcon name="file" /> Fonte preservada
+          <VisualIcon name="file" />
+          {" " + tr("Fonte preservada")}
         </h4>
         <button className="button" onClick={offer}>
-          Disponibilizar trecho para consulta
+          {tr("Disponibilizar trecho para consulta")}
         </button>
         <button className="button" onClick={close}>
-          Fechar fonte
+          {tr("Fechar fonte")}
         </button>
       </header>
       <p>
@@ -80,19 +82,19 @@ function SourcePreview({
       </pre>
       <dl className="repo-info context-metadata">
         <div>
-          <dt>Captura</dt>
+          <dt>{tr("Captura")}</dt>
           <dd>
             <code>{data.contextId}</code>
           </dd>
         </div>
         <div>
-          <dt>HEAD observado</dt>
+          <dt>{tr("HEAD observado")}</dt>
           <dd>
-            <code>{snapshot.head ?? "Sem commits"}</code>
+            <code>{snapshot.head ?? tr("Sem commits")}</code>
           </dd>
         </div>
         <div>
-          <dt>SHA-256 da fonte</dt>
+          <dt>{tr("SHA-256 da fonte")}</dt>
           <dd>
             <code>{data.sha256}</code>
           </dd>
@@ -257,19 +259,23 @@ export function ContextSearchView({
     else groups.set(key, [hit]);
   }
   const indexLabel = indexTarget
-    ? "Captura selecionada"
-    : "Captura mais recente elegível";
+    ? tr("Captura selecionada")
+    : tr("Captura mais recente elegível");
   const indexMessage = indexing
-    ? "Indexação em andamento…"
+    ? tr("Indexação em andamento…")
     : index === undefined
-      ? "Consultando índice…"
+      ? tr("Consultando índice…")
       : !index
-        ? "Nenhuma captura elegível."
+        ? tr("Nenhuma captura elegível.")
         : !index.eligible
-          ? "Captura sem fontes elegíveis."
+          ? tr("Captura sem fontes elegíveis.")
           : index.indexedAt
-            ? `Índice atualizado · ${index.files} fontes · ${index.chunks} trechos`
-            : "Índice inexistente.";
+            ? tr(
+                "Índice atualizado · {0} fontes · {1} trechos",
+                index.files,
+                index.chunks,
+              )
+            : tr("Índice inexistente.");
   const canSearch =
     isContextSearchQuery(query) &&
     !indexing &&
@@ -282,7 +288,7 @@ export function ContextSearchView({
       aria-labelledby="context-search-heading"
     >
       <header className="work-panel-heading">
-        <h3 id="context-search-heading">Busca nas capturas</h3>
+        <h3 id="context-search-heading">{tr("Busca nas capturas")}</h3>
       </header>
       <search aria-labelledby="context-search-heading">
         <form
@@ -301,7 +307,7 @@ export function ContextSearchView({
           aria-labelledby="context-search-heading"
         >
           <label className="work-field">
-            <span>Termos de busca</span>
+            <span>{tr("Termos de busca")}</span>
             <input
               id="context-query"
               type="search"
@@ -316,7 +322,7 @@ export function ContextSearchView({
             />
           </label>
           <label className="work-field">
-            <span>Escopo</span>
+            <span>{tr("Escopo")}</span>
             <select
               id="context-scope"
               value={scope}
@@ -325,15 +331,16 @@ export function ContextSearchView({
                 chooseScope(event.target.value as ContextSearchInput["scope"])
               }
             >
-              <option value="latest">Captura mais recente</option>
+              <option value="latest">{tr("Captura mais recente")}</option>
               <option value="snapshot" disabled={!selected}>
-                Captura selecionada
+                {tr("Captura selecionada")}
               </option>
-              <option value="history">Histórico do projeto</option>
+              <option value="history">{tr("Histórico do projeto")}</option>
             </select>
           </label>
           <button className="button primary" disabled={!canSearch}>
-            <VisualIcon name="search" /> Pesquisar
+            <VisualIcon name="search" />
+            {" " + tr("Pesquisar")}
           </button>
         </form>
       </search>
@@ -358,12 +365,12 @@ export function ContextSearchView({
             disabled={indexing || searching || previewing}
             onClick={runIndex}
           >
-            {index.indexedAt ? "Reindexar captura" : "Indexar captura"}
+            {index.indexedAt ? tr("Reindexar captura") : tr("Indexar captura")}
           </button>
         )}
         {indexError && !index && (
           <button className="text-button" onClick={readIndex}>
-            Consultar índice novamente
+            {tr("Consultar índice novamente")}
           </button>
         )}
       </div>
@@ -377,15 +384,19 @@ export function ContextSearchView({
         {search && (
           <>
             {search.page.items.length
-              ? `${search.page.items.length} trechos nesta página`
-              : "Nenhum trecho encontrado"}
+              ? tr("{0} trechos nesta página", search.page.items.length)
+              : tr("Nenhum trecho encontrado")}
             {" · “"}
             {search.input.query}
             {"” · "}
             {search.page.snapshot ? (
               <CaptureLabel snapshot={search.page.snapshot} />
             ) : (
-              `${search.page.indexed} de ${search.page.eligible} capturas elegíveis indexadas`
+              tr(
+                "{0} de {1} capturas elegíveis indexadas",
+                search.page.indexed,
+                search.page.eligible,
+              )
             )}
           </>
         )}
@@ -406,8 +417,8 @@ export function ContextSearchView({
                 </h4>
                 <p className="observed">
                   {first.origin === "latest"
-                    ? "Captura mais recente"
-                    : "Captura histórica"}{" "}
+                    ? tr("Captura mais recente")
+                    : tr("Captura histórica")}{" "}
                   · <CaptureLabel snapshot={first.snapshot} />
                 </p>
                 <ul className="context-list">
@@ -418,7 +429,12 @@ export function ContextSearchView({
                         onClick={(event) =>
                           openSource(hit, event.currentTarget)
                         }
-                        aria-label={`Abrir fonte preservada de ${hit.path}, ${lines(hit)}${hit.splitLine ? " · linha parcial" : ""}`}
+                        aria-label={tr(
+                          "Abrir fonte preservada de {0}, {1}{2}",
+                          hit.path,
+                          lines(hit),
+                          hit.splitLine ? " · linha parcial" : "",
+                        )}
                       >
                         {lines(hit)}
                         {hit.splitLine && " · linha parcial"}
@@ -436,7 +452,7 @@ export function ContextSearchView({
       )}
       {previewing && (
         <p role="status" className="observed">
-          Verificando fonte preservada…
+          {tr("Verificando fonte preservada…")}
         </p>
       )}
       {previewError && (
@@ -466,7 +482,7 @@ export function ContextSearchView({
                 })
               }
             >
-              Página anterior
+              {tr("Página anterior")}
             </button>
           )}
           {search.page.nextOffset !== null && (
@@ -476,7 +492,7 @@ export function ContextSearchView({
                 runSearch({ ...search.input, offset: search.page.nextOffset! })
               }
             >
-              Próxima página
+              {tr("Próxima página")}
             </button>
           )}
         </div>

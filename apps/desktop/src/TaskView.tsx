@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import {
   isTaskObjective,
   isTaskTitle,
@@ -26,7 +27,7 @@ export type TaskProposal = { source: TaskSource; objective: string };
 type Editor =
   { task: Task; proposal?: never } | { task?: never; proposal?: TaskProposal };
 
-const taskDate = new Intl.DateTimeFormat("pt-BR", {
+const taskDate = new Intl.DateTimeFormat(activeLocale, {
   dateStyle: "short",
   timeStyle: "short",
 });
@@ -60,7 +61,7 @@ function TaskEditor({
   const objectiveInput = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const source = task ? task.source : (proposal?.source ?? null);
-  const heading = task ? "Editar tarefa" : "Nova tarefa";
+  const heading = task ? tr("Editar tarefa") : tr("Nova tarefa");
 
   useEffect(() => () => request.invalidate(), [request]);
   useEffect(() => {
@@ -72,7 +73,9 @@ function TaskEditor({
     if (saving) return;
     if (!isTaskTitle(title)) {
       setField("title");
-      setProblem(`Informe um título com até ${taskTitleBytes} bytes em UTF-8.`);
+      setProblem(
+        tr("Informe um título com até {0} bytes em UTF-8.", taskTitleBytes),
+      );
       titleInput.current?.focus();
       return;
     }
@@ -80,7 +83,10 @@ function TaskEditor({
     if (!isTaskObjective(effectiveObjective)) {
       setField("objective");
       setProblem(
-        `Informe um objetivo com até ${taskObjectiveBytes} bytes em UTF-8.`,
+        tr(
+          "Informe um objetivo com até {0} bytes em UTF-8.",
+          taskObjectiveBytes,
+        ),
       );
       objectiveInput.current?.focus();
       return;
@@ -126,26 +132,28 @@ function TaskEditor({
           className="icon-button"
           disabled={saving}
           onClick={() => dialog.current?.close()}
-          aria-label="Fechar"
+          aria-label={tr("Fechar")}
         >
           <VisualIcon name="close" />
         </button>
       </header>
       <form className="task-form" onSubmit={submit}>
         <fieldset className="task-fields" disabled={saving}>
-          <legend className="visually-hidden">Dados da tarefa</legend>
+          <legend className="visually-hidden">{tr("Dados da tarefa")}</legend>
           {source && (
             <details>
-              <summary>Consulta vinculada</summary>
+              <summary>{tr("Consulta vinculada")}</summary>
               <p>
-                Execução <code>{source.executionId}</code>
+                {tr("Execução") + " "}
+                <code>{source.executionId}</code>
               </p>
               <p>
-                Captura <code>{source.contextId}</code>
+                {tr("Captura") + " "}
+                <code>{source.contextId}</code>
               </p>
             </details>
           )}
-          <label htmlFor={`${labelId}-title`}>Título</label>
+          <label htmlFor={`${labelId}-title`}>{tr("Título")}</label>
           <input
             id={`${labelId}-title`}
             ref={(input) => {
@@ -167,7 +175,9 @@ function TaskEditor({
               }
             }}
           />
-          <label htmlFor={`${labelId}-objective`}>Objetivo (opcional)</label>
+          <label htmlFor={`${labelId}-objective`}>
+            {tr("Objetivo (opcional)")}
+          </label>
           <textarea
             id={`${labelId}-objective`}
             ref={objectiveInput}
@@ -192,10 +202,10 @@ function TaskEditor({
               type="button"
               onClick={() => dialog.current?.close()}
             >
-              Cancelar
+              {tr("Cancelar")}
             </button>
             <button className="button primary" type="submit">
-              {saving ? "Salvando…" : "Salvar tarefa"}
+              {saving ? tr("Salvando…") : tr("Salvar tarefa")}
             </button>
           </div>
         </fieldset>
@@ -269,7 +279,7 @@ export function TaskView({
     return () => requests.invalidate();
   }, [load, requests]);
 
-  const needle = query.trim().toLocaleLowerCase("pt-BR");
+  const needle = query.trim().toLocaleLowerCase(activeLocale);
   const visible =
     page?.items.filter(
       (task) =>
@@ -278,7 +288,7 @@ export function TaskView({
             ? task.source !== null
             : task.source === null)) &&
         (task.title + " " + task.objective)
-          .toLocaleLowerCase("pt-BR")
+          .toLocaleLowerCase(activeLocale)
           .includes(needle),
     ) ?? [];
 
@@ -291,12 +301,13 @@ export function TaskView({
     <section className="tasks-surface" aria-labelledby="task-heading">
       <WorkHeading
         id="task-heading"
-        title="Fila do projeto"
+        title={tr("Fila do projeto")}
         icon="tasks"
         actions={
           <>
             <button type="button" className="button" onClick={openAgents}>
-              <VisualIcon name="agent" /> Agentes · prévia
+              <VisualIcon name="agent" />
+              {" " + tr("Agentes · prévia")}
             </button>
             <button
               ref={newTask}
@@ -304,7 +315,8 @@ export function TaskView({
               type="button"
               onClick={() => setEditor({})}
             >
-              <VisualIcon name="plus" /> Nova tarefa
+              <VisualIcon name="plus" />
+              {" " + tr("Nova tarefa")}
             </button>
           </>
         }
@@ -315,19 +327,19 @@ export function TaskView({
       <div className={selected ? "work-grid task-layout" : "work-stack"}>
         <section className="panel" aria-labelledby="task-list-heading">
           <header className="work-panel-heading">
-            <h3 id="task-list-heading">Tarefas do projeto</h3>
+            <h3 id="task-list-heading">{tr("Tarefas do projeto")}</h3>
             <button
               className="text-button"
               type="button"
               disabled={loading}
               onClick={() => load()}
             >
-              Atualizar tarefas
+              {tr("Atualizar tarefas")}
             </button>
           </header>
           {loading && (
             <p className="work-message" role="status">
-              Carregando tarefas…
+              {tr("Carregando tarefas…")}
             </p>
           )}
           {problem && (
@@ -336,15 +348,15 @@ export function TaskView({
             </p>
           )}
           {!loading && !problem && !page?.items.length && (
-            <EmptyState icon="tasks" title="Nenhuma tarefa neste projeto">
-              Use Nova tarefa para registrar o próximo passo.
+            <EmptyState icon="tasks" title={tr("Nenhuma tarefa neste projeto")}>
+              {tr("Use Nova tarefa para registrar o próximo passo.")}
             </EmptyState>
           )}
           {!!page?.items.length && (
             <>
               <div className="task-filters">
                 <label className="work-field">
-                  <span>Filtrar tarefas carregadas</span>
+                  <span>{tr("Filtrar tarefas carregadas")}</span>
                   <input
                     type="search"
                     value={query}
@@ -352,20 +364,20 @@ export function TaskView({
                   />
                 </label>
                 <label className="work-field">
-                  <span>Origem</span>
+                  <span>{tr("Origem")}</span>
                   <select
                     value={sourceFilter}
                     onChange={(event) => setSourceFilter(event.target.value)}
                   >
-                    <option value="all">Todas</option>
-                    <option value="direct">Diretas</option>
-                    <option value="linked">Consulta vinculada</option>
+                    <option value="all">{tr("Todas")}</option>
+                    <option value="direct">{tr("Diretas")}</option>
+                    <option value="linked">{tr("Consulta vinculada")}</option>
                   </select>
                 </label>
               </div>
               {!visible.length && (
                 <p className="work-muted" role="status">
-                  Nenhuma tarefa carregada corresponde ao filtro.
+                  {tr("Nenhuma tarefa carregada corresponde ao filtro.")}
                 </p>
               )}
               <ul className="work-list">
@@ -386,7 +398,9 @@ export function TaskView({
                       <span className="work-row-copy">
                         <strong>{task.title}</strong>
                         <small>
-                          {task.source ? "Consulta vinculada" : "Tarefa direta"}{" "}
+                          {task.source
+                            ? tr("Consulta vinculada")
+                            : tr("Tarefa direta")}{" "}
                           ·{" "}
                           <time dateTime={task.updatedAt}>
                             {taskDate.format(new Date(task.updatedAt))}
@@ -407,7 +421,7 @@ export function TaskView({
               disabled={loading}
               onClick={() => load(page.nextBefore)}
             >
-              Ver tarefas anteriores
+              {tr("Ver tarefas anteriores")}
             </button>
           )}
         </section>
@@ -424,18 +438,20 @@ export function TaskView({
                 type="button"
                 onClick={() => setEditor({ task: selected })}
               >
-                Editar tarefa
+                {tr("Editar tarefa")}
               </button>
             </header>
             <p className="task-objective">{selected.objective}</p>
             {selected.source && (
               <details className="task-details">
-                <summary>Consulta vinculada</summary>
+                <summary>{tr("Consulta vinculada")}</summary>
                 <p>
-                  Execução <code>{selected.source.executionId}</code>
+                  {tr("Execução") + " "}
+                  <code>{selected.source.executionId}</code>
                 </p>
                 <p>
-                  Captura <code>{selected.source.contextId}</code>
+                  {tr("Captura") + " "}
+                  <code>{selected.source.contextId}</code>
                 </p>
               </details>
             )}
@@ -465,7 +481,7 @@ export function TaskView({
             setEditor(undefined);
             setQuery("");
             setSourceFilter("all");
-            setFeedback("Tarefa salva no projeto.");
+            setFeedback(tr("Tarefa salva no projeto."));
             load();
           }}
         />

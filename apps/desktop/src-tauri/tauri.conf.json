@@ -29,6 +29,8 @@
   },
   "bundle": {
     "active": false,
+    "shortDescription": "Local-first Git workspace with a code editor, verified project memory, and supervised coding agents",
+    "longDescription": "Edit Git projects in Studio, review decisions against captured source files, compare worktree changes, and supervise coding agents with scoped context and human approval.",
     "icon": ["icons/icon.ico"],
     "externalBin": [
       "generated/laplace-node",

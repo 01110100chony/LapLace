@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { VisualIcon, type IconName } from "./VisualIcon";
 
@@ -13,7 +14,7 @@ function normalize(value: string) {
   return value
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase("pt-BR");
+    .toLocaleLowerCase(activeLocale);
 }
 
 export function CommandPalette({
@@ -84,7 +85,7 @@ export function CommandPalette({
         <div className="palette-search">
           <VisualIcon name="search" />
           <label id={titleId} htmlFor={inputId} className="visually-hidden">
-            Navegação rápida
+            {tr("Navegação rápida")}
           </label>
           <input
             id={inputId}
@@ -93,7 +94,7 @@ export function CommandPalette({
               if (node) node.autofocus = true;
             }}
             value={query}
-            placeholder="Projeto, ferramenta ou ação…"
+            placeholder={tr("Projeto, ferramenta ou ação…")}
             onChange={(event) => {
               setQuery(event.target.value);
               setCursor(0);
@@ -126,13 +127,15 @@ export function CommandPalette({
             className="icon-button"
             type="button"
             onClick={() => dialog.current?.close()}
-            aria-label="Fechar navegação rápida"
+            aria-label={tr("Fechar navegação rápida")}
           >
             <VisualIcon name="close" />
           </button>
         </div>
         <p className="visually-hidden" role="status">
-          {matches.length} comandos. {matches[selected]?.label}
+          {matches.length}
+          {" " + tr("comandos.") + " "}
+          {matches[selected]?.label}
         </p>
         {matches.length ? (
           <ul className="palette-results">
@@ -146,18 +149,23 @@ export function CommandPalette({
                 >
                   <VisualIcon name={command.icon} />
                   <span>{command.label}</span>
-                  <small>{command.scope}</small>
+                  <small>{tr(command.scope)}</small>
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="palette-empty">Nenhum resultado para esta busca.</p>
+          <p className="palette-empty">
+            {tr("Nenhum resultado para esta busca.")}
+          </p>
         )}
       </form>
       <p className="palette-keys">
         <kbd>↑</kbd>
-        <kbd>↓</kbd> Navegar <kbd>Enter</kbd> Abrir
+        <kbd>↓</kbd>
+        {" " + tr("Navegar") + " "}
+        <kbd>Enter</kbd>
+        {" " + tr("Abrir")}
       </p>
     </dialog>
   );

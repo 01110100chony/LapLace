@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import {
   lazy,
   Suspense,
@@ -140,7 +141,10 @@ function DocumentEditor({
         if (!current) return;
         setError(
           reason instanceof DesktopError && reason.code === "context_limit"
-            ? `O Studio abre arquivos de texto de até ${studioMaxTextBytes / 1024} KiB.`
+            ? tr(
+                "O Studio abre arquivos de texto de até {0} KiB.",
+                studioMaxTextBytes / 1024,
+              )
             : errorMessage(reason),
         );
         setLoading(false);
@@ -182,7 +186,10 @@ function DocumentEditor({
     } catch (reason) {
       if (alive.current)
         setError(
-          `${errorMessage(reason)} Confira o disco ou copie o rascunho antes de recarregar.`,
+          tr(
+            "{0} Confira o disco ou copie o rascunho antes de recarregar.",
+            errorMessage(reason),
+          ),
         );
     } finally {
       if (alive.current) setSaving(false);
@@ -211,7 +218,7 @@ function DocumentEditor({
             onClick={() => setCompare(!compare)}
           >
             <VisualIcon name="compare" />
-            {compare ? "Editar" : "Comparar"}
+            {compare ? tr("Editar") : tr("Comparar")}
           </button>
         )}
         <button
@@ -228,7 +235,8 @@ function DocumentEditor({
           onClick={() => void save()}
           aria-keyshortcuts="Control+S"
         >
-          <VisualIcon name="save" /> Salvar
+          <VisualIcon name="save" />
+          {" " + tr("Salvar")}
         </button>
         <button
           className="button"
@@ -236,16 +244,17 @@ function DocumentEditor({
           disabled={loading || saving}
           onClick={() => (dirty ? setDiscard(true) : reload())}
         >
-          <VisualIcon name="refresh" /> Reler
+          <VisualIcon name="refresh" />
+          {" " + tr("Reler")}
         </button>
         <button
           className="button"
           type="button"
-          aria-label="Fechar arquivo"
+          aria-label={tr("Fechar arquivo")}
           title={
             dirty
-              ? "Salve ou descarte o rascunho antes de fechar"
-              : "Fechar arquivo"
+              ? tr("Salve ou descarte o rascunho antes de fechar")
+              : tr("Fechar arquivo")
           }
           disabled={dirty || saving}
           onClick={close}
@@ -258,23 +267,23 @@ function DocumentEditor({
         <div
           className="studio-editor-bar"
           role="group"
-          aria-label="Descartar rascunho"
+          aria-label={tr("Descartar rascunho")}
         >
-          <span>Substituir o rascunho pela versão em disco?</span>
+          <span>{tr("Substituir o rascunho pela versão em disco?")}</span>
           <button
             className="button"
             type="button"
             disabled={loading}
             onClick={reload}
           >
-            Descartar e reler
+            {tr("Descartar e reler")}
           </button>
           <button
             className="button"
             type="button"
             onClick={() => setDiscard(false)}
           >
-            Manter rascunho
+            {tr("Manter rascunho")}
           </button>
         </div>
       )}
@@ -288,7 +297,9 @@ function DocumentEditor({
           className="studio-edit-area"
           hidden={compare && dirty && !tooLarge}
         >
-          <Suspense fallback={<p className="work-message">Abrindo editor…</p>}>
+          <Suspense
+            fallback={<p className="work-message">{tr("Abrindo editor…")}</p>}
+          >
             <CodeEditor
               key={version}
               path={path}
@@ -317,19 +328,21 @@ function DocumentEditor({
       )}
       <p className="studio-editor-state" role="status">
         {saving
-          ? "Salvando…"
+          ? tr("Salvando…")
           : loading
-            ? "Lendo arquivo…"
+            ? tr("Lendo arquivo…")
             : tooLarge
-              ? `O rascunho excede ${studioMaxTextBytes / 1024} KiB.`
+              ? tr("O rascunho excede {0} KiB.", studioMaxTextBytes / 1024)
               : dirty
-                ? "Rascunho nesta janela · salve antes de fechar"
+                ? tr("Rascunho nesta janela · salve antes de fechar")
                 : saved
-                  ? "Salvo na worktree"
+                  ? tr("Salvo na worktree")
                   : draft?.document.editable === false
-                    ? "Somente leitura · finais de linha mistos ou não suportados"
+                    ? tr(
+                        "Somente leitura · finais de linha mistos ou não suportados",
+                      )
                     : draft
-                      ? "Ctrl+S para salvar"
+                      ? tr("Ctrl+S para salvar")
                       : ""}
       </p>
     </div>
@@ -415,7 +428,7 @@ export function StudioEditor({
           setGit(
             data.projectId === legacyProjectId
               ? { data }
-              : { error: "Checkout divergente." },
+              : { error: tr("Checkout divergente.") },
           );
       },
       (reason: unknown) => {
@@ -462,7 +475,7 @@ export function StudioEditor({
   const view = listing?.query === query ? listing : undefined;
   const [tabError, setTabError] = useState(
     isContextPath(initialPath) && tabs.active !== initialPath
-      ? "Feche uma aba para abrir " + initialPath
+      ? tr("Feche uma aba para abrir") + " " + initialPath
       : "",
   );
   const [newBranch, setNewBranch] = useState("");
@@ -518,7 +531,7 @@ export function StudioEditor({
     if (tabs.paths.includes(path)) updateTabs({ ...tabs, active: path });
     else if (tabs.paths.length < tabLimit)
       updateTabs({ paths: [...tabs.paths, path], active: path });
-    else setTabError("Feche um arquivo para abrir outra aba.");
+    else setTabError(tr("Feche um arquivo para abrir outra aba."));
   }
 
   function browse(folder: string, prefix = "") {
@@ -533,8 +546,9 @@ export function StudioEditor({
       [...drafts.keys()].some((id) => id.startsWith(key + ":"))
     ) {
       setBranchFeedback({
-        message:
+        message: tr(
           "Salve ou descarte os rascunhos desta worktree antes de trocar de branch.",
+        ),
         error: true,
       });
       return;
@@ -553,7 +567,10 @@ export function StudioEditor({
         if (result.project) onWorktreeCreated(result.project);
         else
           setBranchFeedback({
-            message: `Worktree criada em ${result.root}. Adicione essa pasta pelo Workspace para abri-la.`,
+            message: tr(
+              "Worktree criada em {0}. Adicione essa pasta pelo Workspace para abri-la.",
+              result.root,
+            ),
             error: true,
           });
         return;
@@ -576,7 +593,11 @@ export function StudioEditor({
       if (branchAction === "switch") refresh();
       else
         setBranchFeedback({
-          message: `Branch ${branch.name} criada em ${branch.head.slice(0, 12)}.`,
+          message: tr(
+            "Branch {0} criada em {1}.",
+            branch.name,
+            branch.head.slice(0, 12),
+          ),
           error: false,
         });
     } catch (reason) {
@@ -587,13 +608,13 @@ export function StudioEditor({
   }
 
   return (
-    <section className="studio-editor" aria-label="Bancada do Studio">
+    <section className="studio-editor" aria-label={tr("Bancada do Studio")}>
       <header className="studio-editor-bar studio-editor-header">
         <button
           className="button"
           type="button"
-          aria-label="Explorador de arquivos"
-          title="Alternar explorador"
+          aria-label={tr("Explorador de arquivos")}
+          title={tr("Alternar explorador")}
           aria-expanded={explorer}
           aria-controls={controls + "-files"}
           onClick={() => {
@@ -609,20 +630,22 @@ export function StudioEditor({
           className="button branch-toggle"
           aria-expanded={branchOpen}
           aria-label={
-            "Branches e worktrees · " + (currentBranch ?? "HEAD destacado")
+            tr("Branches e worktrees ·") +
+            " " +
+            (currentBranch ?? tr("HEAD destacado"))
           }
-          title="Branches e worktrees"
+          title={tr("Branches e worktrees")}
           onClick={() => setBranchOpen(!branchOpen)}
         >
           <VisualIcon name="git" />
           <span>
-            {currentBranch ?? currentHead?.slice(0, 8) ?? "Sem branch"}
+            {currentBranch ?? currentHead?.slice(0, 8) ?? tr("Sem branch")}
           </span>
           <VisualIcon name="chevron" />
         </button>
         <select
           className="studio-worktree"
-          aria-label="Worktree ativa"
+          aria-label={tr("Worktree ativa")}
           title={root}
           value={legacyProjectId}
           onChange={(e) => openWorktree(e.target.value)}
@@ -640,9 +663,11 @@ export function StudioEditor({
           aria-keyshortcuts="Control+P"
           onClick={() => setQuick(true)}
         >
-          <VisualIcon name="search" /> Abrir <kbd>Ctrl P</kbd>
+          <VisualIcon name="search" />
+          {" " + tr("Abrir") + " "}
+          <kbd>Ctrl P</kbd>
         </button>
-        <nav className="studio-switch" aria-label="Vistas do Studio">
+        <nav className="studio-switch" aria-label={tr("Vistas do Studio")}>
           <button
             type="button"
             aria-current={mode === "edit" ? "page" : undefined}
@@ -655,14 +680,17 @@ export function StudioEditor({
             aria-current={mode === "impact" ? "page" : undefined}
             onClick={() => setMode("impact")}
           >
-            <VisualIcon name="activity" /> Impacto
+            <VisualIcon name="activity" />
+            {" " + tr("Impacto")}
           </button>
         </nav>
         <button className="button" type="button" onClick={showGit}>
-          <VisualIcon name="compare" /> Git e diff
+          <VisualIcon name="compare" />
+          {" " + tr("Git e diff")}
         </button>
         <button className="button" type="button" onClick={showContext}>
-          <VisualIcon name="agent" /> Contexto Codex
+          <VisualIcon name="agent" />
+          {" " + tr("Contexto Codex")}
         </button>
       </header>
       {quick && (
@@ -681,7 +709,7 @@ export function StudioEditor({
       {branchOpen && (
         <div className="studio-branch">
           <div className="studio-editor-bar">
-            <strong>Branches e worktrees</strong>
+            <strong>{tr("Branches e worktrees")}</strong>
             <code title={root}>{root}</code>
             <code>{currentHead?.slice(0, 12)}</code>
           </div>
@@ -694,7 +722,9 @@ export function StudioEditor({
               }}
             >
               <div>
-                <label htmlFor={controls + "-branch-action"}>Operação</label>
+                <label htmlFor={controls + "-branch-action"}>
+                  {tr("Operação")}
+                </label>
                 <select
                   id={controls + "-branch-action"}
                   value={branchAction}
@@ -710,15 +740,19 @@ export function StudioEditor({
                       setBranchAction(action);
                   }}
                 >
-                  <option value="create">Criar branch no HEAD</option>
-                  <option value="switch">Trocar para branch existente</option>
+                  <option value="create">{tr("Criar branch no HEAD")}</option>
+                  <option value="switch">
+                    {tr("Trocar para branch existente")}
+                  </option>
                   <option value="worktree">
-                    Criar worktree de uma branch existente
+                    {tr("Criar worktree de uma branch existente")}
                   </option>
                 </select>
               </div>
               <div>
-                <label htmlFor={controls + "-branch"}>Nome da branch</label>
+                <label htmlFor={controls + "-branch"}>
+                  {tr("Nome da branch")}
+                </label>
                 <input
                   id={controls + "-branch"}
                   value={newBranch}
@@ -732,7 +766,7 @@ export function StudioEditor({
               {branchAction === "worktree" && (
                 <div>
                   <label htmlFor={controls + "-new-folder"}>
-                    Nome da nova pasta
+                    {tr("Nome da nova pasta")}
                   </label>
                   <input
                     id={controls + "-new-folder"}
@@ -754,17 +788,17 @@ export function StudioEditor({
                 }
               >
                 {branchBusy
-                  ? "Aguardando operação…"
+                  ? tr("Aguardando operação…")
                   : branchAction === "worktree"
-                    ? "Escolher pasta-pai…"
+                    ? tr("Escolher pasta-pai…")
                     : branchAction === "create"
-                      ? "Criar branch"
-                      : "Confirmar troca"}
+                      ? tr("Criar branch")
+                      : tr("Confirmar troca")}
               </button>
             </form>
           ) : (
             <p className="work-message">
-              Abra uma worktree com um commit no HEAD.
+              {tr("Abra uma worktree com um commit no HEAD.")}
             </p>
           )}
           {branchFeedback && (
@@ -785,7 +819,7 @@ export function StudioEditor({
           hidden={!explorer}
           id={controls + "-files"}
           className="studio-files"
-          aria-label="Explorador de arquivos"
+          aria-label={tr("Explorador de arquivos")}
           style={{ width }}
         >
           <div className="studio-switch">
@@ -794,14 +828,14 @@ export function StudioEditor({
               aria-pressed={!changesOnly}
               onClick={() => setChangesOnly(false)}
             >
-              Arquivos
+              {tr("Arquivos")}
             </button>
             <button
               type="button"
               aria-pressed={changesOnly}
               onClick={() => setChangesOnly(true)}
             >
-              Alterações{" "}
+              {tr("Alterações")}{" "}
               {git?.data && (
                 <small>
                   {changed.length}
@@ -811,8 +845,8 @@ export function StudioEditor({
             </button>
             <button
               type="button"
-              aria-label="Atualizar arquivos e Git"
-              title="Atualizar arquivos e Git"
+              aria-label={tr("Atualizar arquivos e Git")}
+              title={tr("Atualizar arquivos e Git")}
               onClick={refreshFiles}
             >
               <VisualIcon name="refresh" />
@@ -821,11 +855,11 @@ export function StudioEditor({
           {changesOnly ? (
             <>
               {!git ? (
-                <p>Lendo Git…</p>
+                <p>{tr("Lendo Git…")}</p>
               ) : git.error ? (
                 <p role="alert">{git.error}</p>
               ) : changed.length === 0 ? (
-                <p>Nenhuma alteração visível.</p>
+                <p>{tr("Nenhuma alteração visível.")}</p>
               ) : (
                 <ul className="studio-file-list">
                   {changed.map((item) => (
@@ -844,9 +878,12 @@ export function StudioEditor({
                   ))}
                 </ul>
               )}
-              {git?.data?.limited && <p>Lista parcial de alterações.</p>}
+              {git?.data?.limited && (
+                <p>{tr("Lista parcial de alterações.")}</p>
+              )}
               <button className="button" type="button" onClick={showGit}>
-                <VisualIcon name="compare" /> Revisar no Git
+                <VisualIcon name="compare" />
+                {" " + tr("Revisar no Git")}
               </button>
             </>
           ) : (
@@ -860,8 +897,8 @@ export function StudioEditor({
               >
                 <input
                   type="search"
-                  placeholder="Início do nome…"
-                  aria-label="Filtrar por início do nome"
+                  placeholder={tr("Início do nome…")}
+                  aria-label={tr("Filtrar por início do nome")}
                   value={filter}
                   onChange={(e) => {
                     setFilter(e.target.value);
@@ -869,7 +906,7 @@ export function StudioEditor({
                   }}
                   maxLength={128}
                 />
-                <button type="submit" aria-label="Filtrar arquivos">
+                <button type="submit" aria-label={tr("Filtrar arquivos")}>
                   <VisualIcon name="filter" />
                 </button>
               </form>
@@ -877,8 +914,8 @@ export function StudioEditor({
                 <button
                   type="button"
                   disabled={!query.folder}
-                  aria-label="Subir uma pasta"
-                  title="Subir uma pasta"
+                  aria-label={tr("Subir uma pasta")}
+                  title={tr("Subir uma pasta")}
                   onClick={() =>
                     browse(query.folder.split("/").slice(0, -1).join("/"))
                   }
@@ -887,15 +924,15 @@ export function StudioEditor({
                 </button>
                 <button
                   type="button"
-                  title="Voltar à raiz"
+                  title={tr("Voltar à raiz")}
                   onClick={() => browse("")}
                 >
                   <VisualIcon name="folder" />
-                  {query.folder || "Raiz"}
+                  {query.folder || tr("Raiz")}
                 </button>
               </div>
               {!view ? (
-                <p className="work-muted">Lendo pasta…</p>
+                <p className="work-muted">{tr("Lendo pasta…")}</p>
               ) : view.error ? (
                 <div>
                   <p role="alert">{view.error}</p>
@@ -904,7 +941,7 @@ export function StudioEditor({
                     className="button"
                     onClick={() => browse(query.folder, query.prefix)}
                   >
-                    Repetir leitura
+                    {tr("Repetir leitura")}
                   </button>
                 </div>
               ) : (
@@ -918,8 +955,8 @@ export function StudioEditor({
                             title={path}
                             aria-label={
                               (kind === "folder"
-                                ? "Abrir pasta "
-                                : "Abrir arquivo ") + path
+                                ? tr("Abrir pasta") + " "
+                                : tr("Abrir arquivo") + " ") + path
                             }
                             aria-current={
                               path === tabs.active ? "true" : undefined
@@ -936,17 +973,23 @@ export function StudioEditor({
                             />{" "}
                             <span>{name(path)}</span>
                             {statuses.has(path) && (
-                              <i title="Índice e disco">{statuses.get(path)}</i>
+                              <i title={tr("Índice e disco")}>
+                                {statuses.get(path)}
+                              </i>
                             )}
                           </button>
                         </li>
                       ))}
                     </ul>
                     {view.data.items.length === 0 && (
-                      <p className="work-muted">Nenhum item disponível.</p>
+                      <p className="work-muted">
+                        {tr("Nenhum item disponível.")}
+                      </p>
                     )}
                     {view.data.limited && (
-                      <p className="work-muted">Lista parcial. Use o filtro.</p>
+                      <p className="work-muted">
+                        {tr("Lista parcial. Use o filtro.")}
+                      </p>
                     )}
                   </>
                 )
@@ -957,7 +1000,7 @@ export function StudioEditor({
             <VisualIcon name="split" />
             <input
               type="range"
-              aria-label="Largura do explorador"
+              aria-label={tr("Largura do explorador")}
               min="180"
               max="360"
               step="10"
@@ -971,7 +1014,7 @@ export function StudioEditor({
             <nav
               ref={tabBar}
               className="studio-editor-tabs"
-              aria-label="Arquivos abertos"
+              aria-label={tr("Arquivos abertos")}
             >
               {tabs.paths.map((path) => (
                 <button
@@ -1033,10 +1076,11 @@ export function StudioEditor({
                 <span className="studio-emblem">
                   <VisualIcon name="code" />
                 </span>
-                <h2>Por onde continuar?</h2>
+                <h2>{tr("Por onde continuar?")}</h2>
                 <p>
-                  Abra um arquivo desta worktree ou revise o impacto antes de
-                  editar.
+                  {tr(
+                    "Abra um arquivo desta worktree ou revise o impacto antes de editar.",
+                  )}
                 </p>
                 <div className="studio-editor-bar">
                   <button
@@ -1044,40 +1088,46 @@ export function StudioEditor({
                     className="button primary"
                     onClick={() => setQuick(true)}
                   >
-                    <VisualIcon name="search" /> Abrir arquivo <kbd>Ctrl P</kbd>
+                    <VisualIcon name="search" />
+                    {" " + tr("Abrir arquivo") + " "}
+                    <kbd>Ctrl P</kbd>
                   </button>
                   <button
                     type="button"
                     className="button"
                     onClick={() => setBranchOpen(true)}
                   >
-                    <VisualIcon name="git" /> Branches e worktrees
+                    <VisualIcon name="git" />
+                    {" " + tr("Branches e worktrees")}
                   </button>
                 </div>
                 {decision && (
                   <div className="studio-decision">
                     <h3>
-                      <VisualIcon name="decision" /> Decisão do projeto
+                      <VisualIcon name="decision" />
+                      {" " + tr("Decisão do projeto")}
                     </h3>
                     <p>{decision.content}</p>
                     {source && (
                       <button type="button" onClick={() => open(source)}>
-                        <VisualIcon name="file" /> Abrir {source}{" "}
-                        <VisualIcon name="forward" />
+                        <VisualIcon name="file" />
+                        {" " + tr("Abrir") + " "}
+                        {source} <VisualIcon name="forward" />
                       </button>
                     )}
                   </div>
                 )}
                 <div className="studio-picks">
                   <h3>
-                    <VisualIcon name="activity" /> Alterações locais
+                    <VisualIcon name="activity" />
+                    {" " + tr("Alterações locais")}
                   </h3>
                   {!git ? (
-                    <p>Consultando Git…</p>
+                    <p>{tr("Consultando Git…")}</p>
                   ) : git.error ? (
                     <p role="alert">{git.error}</p>
                   ) : changed.length === 0 ? (
-                    <p>Nenhuma alteração visível nesta worktree.</p>
+                    <p>{tr("Nenhuma alteração visível nesta worktree.")}</p>
                   ) : (
                     changed.slice(0, 5).map((item) => (
                       <button

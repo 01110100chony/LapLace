@@ -1,3 +1,4 @@
+import { t as tr } from "../locale/index.ts";
 import type { ProjectRecord } from "@laplace/contracts";
 import { useEffect, useState, type RefObject } from "react";
 import type { Theme } from "../appearance";
@@ -25,34 +26,43 @@ import type { NavigatePreview } from "./Shared";
 
 const experiences = {
   memory: {
-    description: "Decisões, revisões e fontes",
+    description: tr("Decisões, revisões e fontes"),
     Screen: MemoryExplorer,
   },
-  graph: { description: "Relações do acervo de exemplo", Screen: PreviewGraph },
+  graph: {
+    description: tr("Relações do acervo de exemplo"),
+    Screen: PreviewGraph,
+  },
   compiler: {
-    description: "Manifesto, fontes e orçamento",
+    description: tr("Manifesto, fontes e orçamento"),
     Screen: ContextCompiler,
   },
-  inbox: { description: "Propostas e conflitos", Screen: MemoryInbox },
+  inbox: { description: tr("Propostas e conflitos"), Screen: MemoryInbox },
   agents: {
-    description: "Sessões e revisão de resultados",
+    description: tr("Sessões e revisão de resultados"),
     Screen: AgentCenter,
   },
-  planner: { description: "Etapas, precondições e risco", Screen: GitPlanner },
-  preflight: { description: "Escopo, fontes e destino", Screen: PreFlight },
-  arena: { description: "Comparação de hipóteses", Screen: HypothesisArena },
+  planner: {
+    description: tr("Etapas, precondições e risco"),
+    Screen: GitPlanner,
+  },
+  preflight: { description: tr("Escopo, fontes e destino"), Screen: PreFlight },
+  arena: {
+    description: tr("Comparação de hipóteses"),
+    Screen: HypothesisArena,
+  },
   replay: {
-    description: "Vigência e registro das revisões",
+    description: tr("Vigência e registro das revisões"),
     Screen: TemporalReplay,
   },
 };
 
 const scenarios: Record<Scenario, string> = {
-  ready: "Dados de exemplo",
-  medium: "Grafo médio",
-  empty: "Sem registros",
-  error: "Falha de leitura",
-  unavailable: "Indisponível",
+  ready: tr("Dados de exemplo"),
+  medium: tr("Grafo médio"),
+  empty: tr("Sem registros"),
+  error: tr("Falha de leitura"),
+  unavailable: tr("Indisponível"),
 };
 const groups = [...new Set(previewDestinations.map((item) => item.group))];
 
@@ -123,7 +133,7 @@ function Experiment({
 
   const scenarioControl = (
     <label className="preview-input scenario-control">
-      <span>Cenário de prévia</span>
+      <span>{tr("Cenário de prévia")}</span>
       <select
         value={request.scenario}
         onChange={(event) => chooseScenario(event.target.value as Scenario)}
@@ -155,7 +165,9 @@ function Experiment({
       <header className="surface-intro preview-heading">
         <div>
           <p className="eyebrow">
-            <VisualIcon name={entry.icon} /> Prévia · {fixtureName}
+            <VisualIcon name={entry.icon} />
+            {" " + tr("Prévia ·") + " "}
+            {fixtureName}
           </p>
           <h1>{entry.label}</h1>
         </div>
@@ -175,8 +187,10 @@ function Experiment({
                 onOpenOperational(target.section, target.focus);
               }}
             >
-              <VisualIcon name="forward" /> Abrir em {activeProject.name} (dados
-              reais)
+              <VisualIcon name="forward" />
+              {" " + tr("Abrir em") + " "}
+              {activeProject.name}
+              {" " + tr("(dados reais)")}
             </button>
           )}
           {scenarioControl}
@@ -185,14 +199,16 @@ function Experiment({
       <div className="preview-content" aria-busy={state.kind === "loading"}>
         {state.kind === "loading" && (
           <p className="work-message" role="status">
-            Carregando o cenário…
+            {tr("Carregando o cenário…")}
           </p>
         )}
         {state.kind === "empty" && (
           <EmptyState
             icon={entry.icon}
             title={
-              graph ? "Nenhum nó no cenário" : "Nenhum registro no cenário"
+              graph
+                ? tr("Nenhum nó no cenário")
+                : tr("Nenhum registro no cenário")
             }
           >
             <button
@@ -200,7 +216,7 @@ function Experiment({
               className="text-button"
               onClick={() => chooseScenario("ready")}
             >
-              Abrir dados de exemplo
+              {tr("Abrir dados de exemplo")}
             </button>
           </EmptyState>
         )}
@@ -212,12 +228,12 @@ function Experiment({
               className="text-button"
               onClick={() => chooseScenario("ready")}
             >
-              Reabrir o exemplo
+              {tr("Reabrir o exemplo")}
             </button>
           </div>
         )}
         {state.kind === "unavailable" && (
-          <EmptyState icon={entry.icon} title="Capacidade indisponível">
+          <EmptyState icon={entry.icon} title={tr("Capacidade indisponível")}>
             {state.message}
           </EmptyState>
         )}
@@ -266,7 +282,8 @@ export default function PreviewLab({
         <>
           <div className="lab-fixture-band">
             <span>
-              <VisualIcon name="lab" /> Prévia · dados de exemplo
+              <VisualIcon name="lab" />
+              {" " + tr("Prévia · dados de exemplo")}
             </span>
             <small>{fixtureName}</small>
             {activeProject && onOpenOperational && (
@@ -275,17 +292,19 @@ export default function PreviewLab({
                 className="text-button"
                 onClick={() => onOpenOperational("overview")}
               >
-                Abrir em {activeProject.name} (dados reais){" "}
-                <VisualIcon name="forward" />
+                {tr("Abrir em") + " "}
+                {activeProject.name}
+                {" " + tr("(dados reais)")} <VisualIcon name="forward" />
               </button>
             )}
           </div>
           <header className="lab-masthead">
             <div>
-              <h1>Laboratório</h1>
+              <h1>{tr("Laboratório")}</h1>
               <p>
-                Explore as experiências em um acervo demonstrativo, isolado dos
-                projetos locais.
+                {tr(
+                  "Explore as experiências em um acervo demonstrativo, isolado dos projetos locais.",
+                )}
               </p>
             </div>
             <SpectralField

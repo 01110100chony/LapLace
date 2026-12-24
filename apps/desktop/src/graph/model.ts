@@ -1,13 +1,14 @@
+import { activeLocale, t as tr } from "../locale/index.ts";
 export const nodeKinds = {
-  project: { label: "Projeto", plural: "Projetos", icon: "folder" },
+  project: { label: tr("Projeto"), plural: tr("Projetos"), icon: "folder" },
   git: { label: "Git", plural: "Git", icon: "git" },
-  decision: { label: "Decisão", plural: "Decisões", icon: "decision" },
-  claim: { label: "Afirmação", plural: "Afirmações", icon: "decision" },
-  source: { label: "Fonte", plural: "Fontes", icon: "file" },
-  capture: { label: "Captura", plural: "Capturas", icon: "archive" },
-  pin: { label: "Pin CAS", plural: "Pins CAS", icon: "archive" },
-  hypothesis: { label: "Hipótese", plural: "Hipóteses", icon: "split" },
-  task: { label: "Tarefa", plural: "Tarefas", icon: "tasks" },
+  decision: { label: tr("Decisão"), plural: tr("Decisões"), icon: "decision" },
+  claim: { label: tr("Afirmação"), plural: tr("Afirmações"), icon: "decision" },
+  source: { label: tr("Fonte"), plural: tr("Fontes"), icon: "file" },
+  capture: { label: tr("Captura"), plural: tr("Capturas"), icon: "archive" },
+  pin: { label: tr("Pin CAS"), plural: tr("Pins CAS"), icon: "archive" },
+  hypothesis: { label: tr("Hipótese"), plural: tr("Hipóteses"), icon: "split" },
+  task: { label: tr("Tarefa"), plural: tr("Tarefas"), icon: "tasks" },
 } as const;
 
 export type NodeKind = keyof typeof nodeKinds;
@@ -125,7 +126,7 @@ export function searchKey(text: string) {
   return text
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase("pt-BR");
+    .toLocaleLowerCase(activeLocale);
 }
 
 export type OrbitRing = { rx: number; ry: number };

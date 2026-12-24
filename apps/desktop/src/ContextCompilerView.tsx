@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   compilerDefaultBudgetBytes,
@@ -28,25 +29,25 @@ function nextSessionId() {
 type CompilerClient = ReturnType<typeof createDesktopClient>["compiler"];
 
 const tierLabels: Record<PrecedenceTier, string> = {
-  invariant_canonical: "Invariante canônico",
-  project_preference: "Preferência do projeto",
-  personal_profile: "Perfil pessoal",
+  invariant_canonical: tr("Invariante canônico"),
+  project_preference: tr("Preferência do projeto"),
+  personal_profile: tr("Perfil pessoal"),
 };
 
 const statusLabels: Record<
   CompiledContextPreview["publicManifest"]["status"],
   string
 > = {
-  ready: "Pronto para concessão",
-  mandatory_context_exceeded: "Obrigatório excede o orçamento",
-  conflict_suspended: "Suspenso por conflito material",
-  destination_blocked: "Destino desconhecido / bloqueado",
+  ready: tr("Pronto para concessão"),
+  mandatory_context_exceeded: tr("Obrigatório excede o orçamento"),
+  conflict_suspended: tr("Suspenso por conflito material"),
+  destination_blocked: tr("Destino desconhecido / bloqueado"),
 };
 
 const modeLabels: Record<AuditedQueryRecord["mode"], string> = {
-  mock_development: "Mock local (desenvolvimento)",
-  unconfined_workspace_development: "Workspace Dev (não isolado)",
-  verified_isolated: "Isolado verificado (bloqueado até F4-M02)",
+  mock_development: tr("Mock local (desenvolvimento)"),
+  unconfined_workspace_development: tr("Workspace Dev (não isolado)"),
+  verified_isolated: tr("Isolado verificado (bloqueado até F4-M02)"),
 };
 
 export function ContextCompilerView({
@@ -61,7 +62,7 @@ export function ContextCompilerView({
   client: CompilerClient;
 }) {
   const [objective, setObjective] = useState(
-    "Qual é a decisão vigente e quais fontes sustentam a retomada?",
+    tr("Qual é a decisão vigente e quais fontes sustentam a retomada?"),
   );
   const [destinationChoice, setDestinationChoice] = useState("codex_mock");
   const [customDestination, setCustomDestination] = useState(
@@ -78,7 +79,7 @@ export function ContextCompilerView({
   const [humanConfirmed, setHumanConfirmed] = useState(false);
   const [unconfinedConfirmed, setUnconfinedConfirmed] = useState(false);
   const [handoffConfirmed, setHandoffConfirmed] = useState(false);
-  const [mcpQuery, setMcpQuery] = useState("decisão");
+  const [mcpQuery, setMcpQuery] = useState(tr("decisão"));
   const [mcpOpaqueRef, setMcpOpaqueRef] = useState("");
   const [handoffJson, setHandoffJson] = useState("");
 
@@ -206,7 +207,7 @@ export function ContextCompilerView({
               projectPreferences: [
                 {
                   key: projectPrefKey.trim(),
-                  title: `Preferência ${projectPrefKey.trim()}`,
+                  title: tr("Preferência {0}", projectPrefKey.trim()),
                   content: projectPrefContent.trim(),
                 },
               ],
@@ -282,7 +283,7 @@ export function ContextCompilerView({
       await client.grantRevoke({
         ...scope,
         grantId,
-        reason: "Revogação explícita no cockpit F2",
+        reason: tr("Revogação explícita no cockpit F2"),
       });
       if (!isCurrentRequest(capturedScopeKey, capturedGen)) return;
       await refreshGrantsAndAudits(scope, capturedScopeKey, capturedGen);
@@ -305,7 +306,7 @@ export function ContextCompilerView({
   async function handleMcpCall(method: "summary" | "search" | "read") {
     if (!scope || !activeGrant || busy) return;
     if (method === "read" && !mcpOpaqueRef.trim()) {
-      setProblem("Informe ou selecione um opaqueRef para leitura via MCP.");
+      setProblem(tr("Informe ou selecione um opaqueRef para leitura via MCP."));
       return;
     }
     const capturedScopeKey = scopeKey;
@@ -384,7 +385,10 @@ export function ContextCompilerView({
         parsed = JSON.parse(handoffJson) as typeof parsed;
       } catch (parseErr) {
         setProblem(
-          `JSON inválido no payload de handoff: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`,
+          tr(
+            "JSON inválido no payload de handoff: {0}",
+            parseErr instanceof Error ? parseErr.message : String(parseErr),
+          ),
         );
         return;
       }
@@ -397,13 +401,17 @@ export function ContextCompilerView({
     }
     if (!parsed || (!parsed.contextPackage && !parsed.handoff)) {
       setProblem(
-        "Exporte um pacote ou cole um JSON válido contendo contextPackage e/ou handoff.",
+        tr(
+          "Exporte um pacote ou cole um JSON válido contendo contextPackage e/ou handoff.",
+        ),
       );
       return;
     }
     if (!handoffConfirmed) {
       setProblem(
-        "Confirme explicitamente a reavaliação de Handoff no escopo antes de prosseguir.",
+        tr(
+          "Confirme explicitamente a reavaliação de Handoff no escopo antes de prosseguir.",
+        ),
       );
       return;
     }
@@ -472,12 +480,14 @@ export function ContextCompilerView({
     const capturedGen = generationRef.current;
     const draft = reviewDrafts[auditId] ?? {
       status: "approved" as const,
-      reviewer: "Autor Local",
-      note: "Citações verificadas no cockpit.",
+      reviewer: tr("Autor Local"),
+      note: tr("Citações verificadas no cockpit."),
       confirmed: false,
     };
     if (!draft.confirmed) {
-      setProblem("Confirme explicitamente a revisão humana antes de salvar.");
+      setProblem(
+        tr("Confirme explicitamente a revisão humana antes de salvar."),
+      );
       return;
     }
     setBusy(true);
@@ -504,10 +514,11 @@ export function ContextCompilerView({
   if (!scope) {
     return (
       <section className="panel" aria-labelledby="f2-compiler-heading">
-        <h3 id="f2-compiler-heading">Compilador de Contexto (F2)</h3>
+        <h3 id="f2-compiler-heading">{tr("Compilador de Contexto (F2)")}</h3>
         <p className="empty">
-          Confirme o vínculo do checkout na Visão geral para compilar e
-          autorizar contexto com escopo verificado.
+          {tr(
+            "Confirme o vínculo do checkout na Visão geral para compilar e autorizar contexto com escopo verificado.",
+          )}
         </p>
       </section>
     );
@@ -521,11 +532,12 @@ export function ContextCompilerView({
       <header className="section-heading">
         <div>
           <h3 id="f2-compiler-heading">
-            Compilador de Contexto, MCP & Handoff (F2)
+            {tr("Compilador de Contexto, MCP & Handoff (F2)")}
           </h3>
           <p className="context-muted">
-            Projeto <strong>{projectName}</strong> · sessão{" "}
-            <code>{sessionId}</code>
+            {tr("Projeto") + " "}
+            <strong>{projectName}</strong>
+            {" " + tr("· sessão")} <code>{sessionId}</code>
           </p>
         </div>
       </header>
@@ -543,7 +555,7 @@ export function ContextCompilerView({
       >
         <fieldset disabled={busy} className="cockpit-form">
           <div className="cockpit-field">
-            <label htmlFor="f2-objective">Objetivo / pergunta</label>
+            <label htmlFor="f2-objective">{tr("Objetivo / pergunta")}</label>
             <textarea
               id="f2-objective"
               rows={2}
@@ -555,30 +567,34 @@ export function ContextCompilerView({
 
           <div className="cockpit-header-meta">
             <div className="cockpit-field">
-              <label htmlFor="f2-destination">Destino</label>
+              <label htmlFor="f2-destination">{tr("Destino")}</label>
               <select
                 id="f2-destination"
                 value={destinationChoice}
                 onChange={(e) => setDestinationChoice(e.target.value)}
               >
                 <option value="local_preview">
-                  Preview local offline (sem envio externo)
+                  {tr("Preview local offline (sem envio externo)")}
                 </option>
-                <option value="codex_mock">Codex Mock (desenvolvimento)</option>
+                <option value="codex_mock">
+                  {tr("Codex Mock (desenvolvimento)")}
+                </option>
                 <option value="codex_cli_workspace">
-                  Codex CLI · Workspace Dev (não isolado)
+                  {tr("Codex CLI · Workspace Dev (não isolado)")}
                 </option>
                 <option value="codex_cli_isolated">
-                  Codex CLI · Isolado verificado (bloqueado até F4-M02)
+                  {tr("Codex CLI · Isolado verificado (bloqueado até F4-M02)")}
                 </option>
-                <option value="custom">Outro destino (testar bloqueio)</option>
+                <option value="custom">
+                  {tr("Outro destino (testar bloqueio)")}
+                </option>
               </select>
             </div>
 
             {destinationChoice === "custom" && (
               <div className="cockpit-field">
                 <label htmlFor="f2-custom-dest">
-                  ID do destino desconhecido
+                  {tr("ID do destino desconhecido")}
                 </label>
                 <input
                   id="f2-custom-dest"
@@ -589,7 +605,7 @@ export function ContextCompilerView({
             )}
 
             <div className="cockpit-field">
-              <label htmlFor="f2-budget">Orçamento (bytes)</label>
+              <label htmlFor="f2-budget">{tr("Orçamento (bytes)")}</label>
               <input
                 id="f2-budget"
                 type="number"
@@ -635,26 +651,31 @@ export function ContextCompilerView({
                   checked={includeSnapshot}
                   onChange={(e) => setIncludeSnapshot(e.target.checked)}
                 />
-                Incluir captura ativa ({snapshot.contextId.slice(0, 8)})
+                {tr("Incluir captura ativa (")}
+                {snapshot.contextId.slice(0, 8)})
               </label>
             )}
           </div>
 
           <details>
-            <summary>Preferências opcionais (projeto / perfil pessoal)</summary>
+            <summary>
+              {tr("Preferências opcionais (projeto / perfil pessoal)")}
+            </summary>
             <div className="cockpit-form">
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
-                  <label htmlFor="f2-proj-key">Chave preferência projeto</label>
+                  <label htmlFor="f2-proj-key">
+                    {tr("Chave preferência projeto")}
+                  </label>
                   <input
                     id="f2-proj-key"
-                    placeholder="ex.: style-guide"
+                    placeholder={tr("ex.: style-guide")}
                     value={projectPrefKey}
                     onChange={(e) => setProjectPrefKey(e.target.value)}
                   />
                 </div>
                 <div className="cockpit-field">
-                  <label htmlFor="f2-proj-val">Conteúdo projeto</label>
+                  <label htmlFor="f2-proj-val">{tr("Conteúdo projeto")}</label>
                   <input
                     id="f2-proj-val"
                     value={projectPrefContent}
@@ -664,16 +685,18 @@ export function ContextCompilerView({
               </div>
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
-                  <label htmlFor="f2-prof-key">Chave perfil pessoal</label>
+                  <label htmlFor="f2-prof-key">
+                    {tr("Chave perfil pessoal")}
+                  </label>
                   <input
                     id="f2-prof-key"
-                    placeholder="ex.: response-lang"
+                    placeholder={tr("ex.: response-lang")}
                     value={personalPrefKey}
                     onChange={(e) => setPersonalPrefKey(e.target.value)}
                   />
                 </div>
                 <div className="cockpit-field">
-                  <label htmlFor="f2-prof-val">Conteúdo perfil</label>
+                  <label htmlFor="f2-prof-val">{tr("Conteúdo perfil")}</label>
                   <input
                     id="f2-prof-val"
                     value={personalPrefContent}
@@ -686,7 +709,7 @@ export function ContextCompilerView({
 
           <div className="cockpit-actions">
             <button type="submit" className="button primary" disabled={busy}>
-              Compilar prévia local
+              {tr("Compilar prévia local")}
             </button>
           </div>
         </fieldset>
@@ -712,23 +735,26 @@ export function ContextCompilerView({
               {preview.destination.label}
             </span>
             <span className="badge">
-              Política <code>{preview.publicManifest.policyVersion}</code>
+              {tr("Política") + " "}
+              <code>{preview.publicManifest.policyVersion}</code>
             </span>
             <span className="badge">
-              Estratégia <code>{preview.publicManifest.strategyVersion}</code>
+              {tr("Estratégia") + " "}
+              <code>{preview.publicManifest.strategyVersion}</code>
             </span>
           </div>
 
           <p className="observed">
-            Manifesto SHA-256{" "}
+            {tr("Manifesto SHA-256")}{" "}
             <CopyableHash
               value={preview.manifestDigest}
-              label="Copiar digest do manifesto"
+              label={tr("Copiar digest do manifesto")}
             />{" "}
             · {preview.publicManifest.budget.selectedBytes} /{" "}
             {preview.publicManifest.budget.limitBytes} B (~
-            {preview.publicManifest.budget.estimatedTokens} tokens) ·
-            Obrigatório: {preview.publicManifest.budget.mandatoryBytes} B
+            {preview.publicManifest.budget.estimatedTokens}
+            {" " + tr("tokens) · Obrigatório:") + " "}
+            {preview.publicManifest.budget.mandatoryBytes} B
             {preview.publicManifest.budget.exceededByBytes > 0 &&
               ` · Excesso: ${preview.publicManifest.budget.exceededByBytes} B`}
           </p>
@@ -753,10 +779,10 @@ export function ContextCompilerView({
                 key: item.opaqueRef,
                 kind:
                   item.tier === "invariant_canonical"
-                    ? "Decisão"
+                    ? tr("Decisão")
                     : item.tier === "project_preference"
-                      ? "Código"
-                      : "Documento",
+                      ? tr("Código")
+                      : tr("Documento"),
                 tokens: Math.max(1, Math.ceil(item.bytes / 4)),
                 included: true,
               })),
@@ -764,10 +790,10 @@ export function ContextCompilerView({
                 key: `omit-${o.candidateId}-${idx}`,
                 kind:
                   o.tier === "invariant_canonical"
-                    ? "Decisão"
+                    ? tr("Decisão")
                     : o.tier === "project_preference"
-                      ? "Código"
-                      : "Documento",
+                      ? tr("Código")
+                      : tr("Documento"),
                 tokens: Math.max(1, Math.ceil(o.bytes / 4)),
                 included: false,
               })),
@@ -775,31 +801,37 @@ export function ContextCompilerView({
           />
 
           <PreFlightAstrolabe
-            title="Prontidão de entrega F2"
+            title={tr("Prontidão de entrega F2")}
             detail={statusLabels[preview.publicManifest.status]}
             conditions={[
               {
-                label: "Escopo",
+                label: tr("Escopo"),
                 value: `${scope.projectId.slice(0, 8)} · worktree verificada`,
                 ok: true,
               },
               {
-                label: "Destino",
+                label: tr("Destino"),
                 value: preview.destination.deliveryAllowed
                   ? preview.destination.label
                   : `${preview.destination.label} (${preview.destination.blockReason ?? "bloqueado"})`,
                 ok: preview.destination.deliveryAllowed,
               },
               {
-                label: "Obrigatório",
+                label: tr("Obrigatório"),
                 value:
                   preview.publicManifest.budget.exceededByBytes === 0
-                    ? `${preview.publicManifest.budget.mandatoryBytes} B dentro do limite`
-                    : `Excesso de ${preview.publicManifest.budget.exceededByBytes} B`,
+                    ? tr(
+                        "{0} B dentro do limite",
+                        preview.publicManifest.budget.mandatoryBytes,
+                      )
+                    : tr(
+                        "Excesso de {0} B",
+                        preview.publicManifest.budget.exceededByBytes,
+                      ),
                 ok: preview.publicManifest.budget.exceededByBytes === 0,
               },
               {
-                label: "Conflitos",
+                label: tr("Conflitos"),
                 value: preview.publicManifest.recommendationSuspended
                   ? `${preview.publicManifest.conflicts.filter((c) => c.blocking).length} bloqueante(s)`
                   : `${preview.publicManifest.conflicts.length} registrado(s)`,
@@ -810,9 +842,9 @@ export function ContextCompilerView({
 
           {preview.destination.blockReason && (
             <p className="service-error">
-              Bloqueio de destino:{" "}
-              <code>{preview.destination.blockReason}</code>. Preview local
-              disponível; envio/grant bloqueados.
+              {tr("Bloqueio de destino:")}{" "}
+              <code>{preview.destination.blockReason}</code>
+              {tr(". Preview local disponível; envio/grant bloqueados.")}
             </p>
           )}
 
@@ -831,12 +863,12 @@ export function ContextCompilerView({
 
           {preview.mandatoryOverflowItems.length > 0 && (
             <div>
-              <strong>Itens obrigatórios acima do orçamento</strong>
+              <strong>{tr("Itens obrigatórios acima do orçamento")}</strong>
               <ul className="context-list">
                 {preview.mandatoryOverflowItems.map((item) => (
                   <li key={item.candidateId}>
-                    <code>{item.title}</code> · {item.bytes} B · versão{" "}
-                    <code>{item.version}</code>
+                    <code>{item.title}</code> · {item.bytes}
+                    {" " + tr("B · versão")} <code>{item.version}</code>
                   </li>
                 ))}
               </ul>
@@ -844,16 +876,21 @@ export function ContextCompilerView({
           )}
 
           <div>
-            <strong>Itens selecionados ({preview.localItems.length})</strong>
+            <strong>
+              {tr("Itens selecionados (")}
+              {preview.localItems.length})
+            </strong>
             {preview.localItems.length === 0 ? (
-              <p className="empty">Nenhum item entregável no manifesto.</p>
+              <p className="empty">
+                {tr("Nenhum item entregável no manifesto.")}
+              </p>
             ) : (
               <ul className="context-list">
                 {preview.localItems.map((item) => (
                   <li key={item.opaqueRef}>
                     <code>{item.opaqueRef}</code> ·{" "}
                     <span className="badge">{tierLabels[item.tier]}</span> ·{" "}
-                    {item.mandatory ? "obrigatório" : "opcional"} ·{" "}
+                    {item.mandatory ? tr("obrigatório") : "opcional"} ·{" "}
                     <strong>{item.title}</strong> ({item.bytes} B ·{" "}
                     <code>{item.version}</code>)
                   </li>
@@ -865,8 +902,9 @@ export function ContextCompilerView({
           {preview.localOmissions.length > 0 && (
             <details>
               <summary>
-                Omissões locais ({preview.localOmissions.length}) · divulgáveis
-                no manifesto público:{" "}
+                {tr("Omissões locais (")}
+                {preview.localOmissions.length}
+                {tr(") · divulgáveis no manifesto público:")}{" "}
                 {preview.publicManifest.omissions
                   .filter((o) => o.disclosable)
                   .reduce((s, o) => s + o.count, 0)}
@@ -875,8 +913,10 @@ export function ContextCompilerView({
                 {preview.localOmissions.map((omission, idx) => (
                   <li key={`${omission.candidateId}-${idx}`}>
                     <code>{omission.reason}</code> ·{" "}
-                    {omission.disclosable ? "divulgável" : "privado/omitido"} ·{" "}
-                    {omission.title}: {omission.detail}
+                    {omission.disclosable
+                      ? tr("divulgável")
+                      : "privado/omitido"}{" "}
+                    · {omission.title}: {omission.detail}
                   </li>
                 ))}
               </ul>
@@ -886,15 +926,16 @@ export function ContextCompilerView({
           {preview.publicManifest.status === "ready" &&
             preview.destination.deliveryAllowed && (
               <div className="cockpit-form">
-                <strong>Autorização por sessão (SessionGrant)</strong>
+                <strong>{tr("Autorização por sessão (SessionGrant)")}</strong>
                 <label className="cockpit-check">
                   <input
                     type="checkbox"
                     checked={humanConfirmed}
                     onChange={(e) => setHumanConfirmed(e.target.checked)}
                   />
-                  Confirmo emissão de SessionGrant restrito a este manifesto e
-                  destino
+                  {tr(
+                    "Confirmo emissão de SessionGrant restrito a este manifesto e destino",
+                  )}
                 </label>
                 {preview.destination.id === "codex_cli_workspace" && (
                   <label className="cockpit-check">
@@ -903,8 +944,9 @@ export function ContextCompilerView({
                       checked={unconfinedConfirmed}
                       onChange={(e) => setUnconfinedConfirmed(e.target.checked)}
                     />
-                    Modo Workspace Dev (não isolado): autorizo leitura apenas
-                    com dados não sensíveis
+                    {tr(
+                      "Modo Workspace Dev (não isolado): autorizo leitura apenas com dados não sensíveis",
+                    )}
                   </label>
                 )}
                 <div className="cockpit-actions">
@@ -919,7 +961,7 @@ export function ContextCompilerView({
                     }
                     onClick={() => void handleIssueGrant()}
                   >
-                    Emitir SessionGrant
+                    {tr("Emitir SessionGrant")}
                   </button>
                 </div>
               </div>
@@ -929,10 +971,14 @@ export function ContextCompilerView({
 
       {grants.length > 0 && (
         <div className="cockpit-evidence-box">
-          <strong>Concessões deste escopo ({grants.length})</strong>
+          <strong>
+            {tr("Concessões deste escopo (")}
+            {grants.length})
+          </strong>
           <p>
-            Para usar uma autorização, compile a mesma seleção e destino. Trocar
-            de projeto revoga as autorizações ativas.
+            {tr(
+              "Para usar uma autorização, compile a mesma seleção e destino. Trocar de projeto revoga as autorizações ativas.",
+            )}
           </p>
           <ul className="context-list">
             {grants.map((grant) => (
@@ -942,11 +988,13 @@ export function ContextCompilerView({
                 >
                   {grant.status}
                 </span>
-                <code>{grant.grantId.slice(0, 8)}</code> · manifesto{" "}
+                <code>{grant.grantId.slice(0, 8)}</code>
+                {" " + tr("· manifesto")}{" "}
                 <code>{grant.manifestDigest.slice(0, 12)}</code> ·{" "}
-                <code>{grant.destinationId}</code> · expira{" "}
+                <code>{grant.destinationId}</code>
+                {" " + tr("· expira")}{" "}
                 <time dateTime={grant.expiresAt}>
-                  {new Date(grant.expiresAt).toLocaleTimeString("pt-BR")}
+                  {new Date(grant.expiresAt).toLocaleTimeString(activeLocale)}
                 </time>
                 {grant.status === "active" && (
                   <>
@@ -963,8 +1011,8 @@ export function ContextCompilerView({
                       }}
                     >
                       {selectedGrantId === grant.grantId
-                        ? "Selecionado"
-                        : "Selecionar"}
+                        ? tr("Selecionado")
+                        : tr("Selecionar")}
                     </button>
                     <button
                       type="button"
@@ -972,7 +1020,7 @@ export function ContextCompilerView({
                       disabled={busy}
                       onClick={() => void handleRevokeGrant(grant.grantId)}
                     >
-                      Revogar grant
+                      {tr("Revogar grant")}
                     </button>
                   </>
                 )}
@@ -984,7 +1032,9 @@ export function ContextCompilerView({
             <div className="cockpit-form">
               <div className="cockpit-header-meta">
                 <div className="cockpit-field">
-                  <label htmlFor="f2-mcp-query">Busca MCP (search)</label>
+                  <label htmlFor="f2-mcp-query">
+                    {tr("Busca MCP (search)")}
+                  </label>
                   <input
                     id="f2-mcp-query"
                     value={mcpQuery}
@@ -992,7 +1042,9 @@ export function ContextCompilerView({
                   />
                 </div>
                 <div className="cockpit-field">
-                  <label htmlFor="f2-mcp-ref">Referência opaca (read)</label>
+                  <label htmlFor="f2-mcp-ref">
+                    {tr("Referência opaca (read)")}
+                  </label>
                   <input
                     id="f2-mcp-ref"
                     list="f2-opaque-refs"
@@ -1042,7 +1094,7 @@ export function ContextCompilerView({
                   disabled={busy}
                   onClick={() => void handleExportPackage()}
                 >
-                  Exportar ContextPackage + Handoff
+                  {tr("Exportar ContextPackage + Handoff")}
                 </button>
                 <button
                   type="button"
@@ -1050,7 +1102,7 @@ export function ContextCompilerView({
                   disabled={busy}
                   onClick={() => void handleRunAuditedQuery("mcp_stdio")}
                 >
-                  Consultar via MCP stdio
+                  {tr("Consultar via MCP stdio")}
                 </button>
                 <button
                   type="button"
@@ -1058,7 +1110,7 @@ export function ContextCompilerView({
                   disabled={busy}
                   onClick={() => void handleRunAuditedQuery("context_package")}
                 >
-                  Consultar via ContextPackage
+                  {tr("Consultar via ContextPackage")}
                 </button>
               </div>
             </div>
@@ -1068,7 +1120,10 @@ export function ContextCompilerView({
 
       {mcpPreview && (
         <div className="cockpit-evidence-box">
-          <strong>Resposta MCP ({mcpPreview.method})</strong>
+          <strong>
+            {tr("Resposta MCP (")}
+            {mcpPreview.method})
+          </strong>
           <pre className="cockpit-excerpt">
             {JSON.stringify(mcpPreview.payload, null, 2)}
           </pre>
@@ -1077,16 +1132,17 @@ export function ContextCompilerView({
 
       <div className="cockpit-evidence-box">
         <strong>
-          Importar &amp; Reavaliar ContextPackage / Handoff (INV-05)
+          {tr("Importar &amp; Reavaliar ContextPackage / Handoff (INV-05)")}
         </strong>
         {bundle && (
           <p className="observed">
-            Pacote exportado SHA-256{" "}
+            {tr("Pacote exportado SHA-256")}{" "}
             <CopyableHash
               value={bundle.contextPackage.packageDigest}
-              label="Copiar packageDigest"
+              label={tr("Copiar packageDigest")}
             />{" "}
-            · {bundle.contextPackage.items.length} itens
+            · {bundle.contextPackage.items.length}
+            {" " + tr("itens")}
             {bundle.handoff &&
               ` · Handoff ${bundle.handoff.handoffId.slice(0, 8)} (requiresReevaluation: ${String(bundle.handoff.requiresReevaluation)})`}
           </p>
@@ -1098,7 +1154,9 @@ export function ContextCompilerView({
           <textarea
             id="f2-handoff-json"
             rows={4}
-            placeholder="Exporte um pacote acima ou cole o JSON de um pacote externo para reavaliar no escopo atual."
+            placeholder={tr(
+              "Exporte um pacote acima ou cole o JSON de um pacote externo para reavaliar no escopo atual.",
+            )}
             value={handoffJson}
             onChange={(e) => setHandoffJson(e.target.value)}
           />
@@ -1109,8 +1167,9 @@ export function ContextCompilerView({
             checked={handoffConfirmed}
             onChange={(e) => setHandoffConfirmed(e.target.checked)}
           />
-          Confirmo reavaliar o Handoff / ContextPackage explicitamente no escopo
-          atual
+          {tr(
+            "Confirmo reavaliar o Handoff / ContextPackage explicitamente no escopo atual",
+          )}
         </label>
         <div className="cockpit-actions">
           <button
@@ -1121,13 +1180,13 @@ export function ContextCompilerView({
             }
             onClick={() => void handleReevaluateHandoff()}
           >
-            Reavaliar Handoff / Pacote no escopo
+            {tr("Reavaliar Handoff / Pacote no escopo")}
           </button>
         </div>
         {handoffEval && (
           <p className="observed">
-            Avaliação: <code>{handoffEval.evaluation}</code> ·{" "}
-            {handoffEval.reason} (
+            {tr("Avaliação:") + " "}
+            <code>{handoffEval.evaluation}</code> · {handoffEval.reason} (
             <code>requiresNewGrant={String(handoffEval.requiresNewGrant)}</code>
             )
           </p>
@@ -1137,14 +1196,15 @@ export function ContextCompilerView({
       {audits.length > 0 && (
         <div className="cockpit-evidence-box">
           <strong>
-            Trilha auditada e comparação de canais ({audits.length})
+            {tr("Trilha auditada e comparação de canais (")}
+            {audits.length})
           </strong>
           <ul className="cockpit-conflicts">
             {audits.map((audit) => {
               const draft = reviewDrafts[audit.auditId] ?? {
                 status: "approved" as const,
-                reviewer: "Autor Local",
-                note: "Citações verificadas.",
+                reviewer: tr("Autor Local"),
+                note: tr("Citações verificadas."),
                 confirmed: false,
               };
               return (
@@ -1160,7 +1220,8 @@ export function ContextCompilerView({
                     </span>
                     <span className="badge">
                       MCP: <code>{audit.mcpAdherence}</code> (
-                      {audit.observedReads.length} chamadas ·{" "}
+                      {audit.observedReads.length}
+                      {" " + tr("chamadas ·")}{" "}
                       {
                         audit.observedReads.filter(
                           (r) =>
@@ -1168,14 +1229,14 @@ export function ContextCompilerView({
                             r.outcome === "allowed",
                         ).length
                       }{" "}
-                      leituras de fonte permitidas)
+                      {tr("leituras de fonte permitidas)")}
                     </span>
                   </div>
                   <p className="observed">
-                    Entregue:{" "}
+                    {tr("Entregue:")}{" "}
                     <CopyableHash
                       value={audit.delivered.digest}
-                      label="Copiar digest entregue"
+                      label={tr("Copiar digest entregue")}
                     />{" "}
                     · {audit.delivered.bytes} B · refs:{" "}
                     {audit.delivered.opaqueRefs.join(", ") || "nenhuma"}
@@ -1184,20 +1245,21 @@ export function ContextCompilerView({
                     <pre className="cockpit-excerpt">{audit.responseText}</pre>
                   )}
                   <p className="observed">
-                    Citações verificadas:{" "}
+                    {tr("Citações verificadas:")}{" "}
                     {audit.citations.declared
                       .map(
                         (c) =>
                           `${c.opaqueRef} (${c.verified ? "verificada" : "falhou"})`,
                       )
                       .join(", ") || "nenhuma"}{" "}
-                    · Revisão: <code>{audit.review.status}</code>
+                    {tr("· Revisão:") + " "}
+                    <code>{audit.review.status}</code>
                     {audit.review.note ? ` — ${audit.review.note}` : ""}
                   </p>
                   {audit.review.status === "pending" && (
                     <div className="cockpit-actions">
                       <select
-                        aria-label="Decisão da revisão"
+                        aria-label={tr("Decisão da revisão")}
                         value={draft.status}
                         onChange={(e) =>
                           setReviewDrafts((prev) => ({
@@ -1212,14 +1274,14 @@ export function ContextCompilerView({
                           }))
                         }
                       >
-                        <option value="approved">Aprovar</option>
-                        <option value="rejected">Rejeitar</option>
+                        <option value="approved">{tr("Aprovar")}</option>
+                        <option value="rejected">{tr("Rejeitar")}</option>
                         <option value="needs_followup">
-                          Necessita acompanhamento
+                          {tr("Necessita acompanhamento")}
                         </option>
                       </select>
                       <input
-                        aria-label="Nota da revisão"
+                        aria-label={tr("Nota da revisão")}
                         value={draft.note}
                         onChange={(e) =>
                           setReviewDrafts((prev) => ({
@@ -1245,7 +1307,7 @@ export function ContextCompilerView({
                             }))
                           }
                         />{" "}
-                        Confirmo revisão humana
+                        {tr("Confirmo revisão humana")}
                       </label>
                       <button
                         type="button"
@@ -1253,7 +1315,7 @@ export function ContextCompilerView({
                         disabled={busy || !draft.confirmed}
                         onClick={() => void handleReviewAudit(audit.auditId)}
                       >
-                        Salvar revisão humana
+                        {tr("Salvar revisão humana")}
                       </button>
                     </div>
                   )}

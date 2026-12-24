@@ -1,3 +1,4 @@
+import { t as tr } from "../locale/index.ts";
 import { useId, type ReactNode } from "react";
 import { previewDestinations, type PreviewId } from "../navigation";
 import { VisualIcon, type IconName } from "../VisualIcon";
@@ -14,7 +15,10 @@ export function PreviewLinks({
   navigate: NavigatePreview;
 }) {
   return (
-    <div className="preview-related" aria-label="Experiências relacionadas">
+    <div
+      className="preview-related"
+      aria-label={tr("Experiências relacionadas")}
+    >
       {ids.map((id) => {
         const entry = previewDestinations.find((item) => item.id === id)!;
         return (
@@ -88,7 +92,9 @@ export function Evidence({ id }: { id: string }) {
     <figure className="preview-evidence">
       <figcaption>
         <VisualIcon name="file" /> <code>{source.path}</code>{" "}
-        <span>{source.kind} · fixture</span>
+        <span>
+          {tr(source.kind)} · {tr("dados de exemplo")}
+        </span>
       </figcaption>
       <blockquote>{source.excerpt}</blockquote>
     </figure>

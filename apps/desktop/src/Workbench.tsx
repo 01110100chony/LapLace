@@ -1,12 +1,13 @@
+import { t as tr } from "./locale/index.ts";
 import type { ReactNode } from "react";
 import type { PlannerBackendMode } from "@laplace/contracts";
 import { VisualIcon, type IconName } from "./VisualIcon";
 
 export const executionLabels: Record<PlannerBackendMode, string> = {
-  mock_supervised: "Simulação local (Mock)",
-  local_process_job: "Processo local",
+  mock_supervised: tr("Simulação local (Mock)"),
+  local_process_job: tr("Processo local"),
   codex_cli_workspace: "Codex · Workspace Dev",
-  codex_cli_isolated: "Codex isolado",
+  codex_cli_isolated: tr("Codex isolado"),
 };
 
 export function WorkbenchNav<T extends string>({
@@ -46,7 +47,7 @@ export function WorkbenchNav<T extends string>({
         disabled={busy}
       >
         <VisualIcon name="refresh" />
-        Atualizar
+        {tr("Atualizar")}
       </button>
     </div>
   );

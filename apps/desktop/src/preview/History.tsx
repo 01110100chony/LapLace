@@ -1,3 +1,4 @@
+import { t as tr } from "../locale/index.ts";
 import { useState } from "react";
 import { TextComparison } from "../TextComparison";
 import { hypotheses, replayEvents } from "./fixtures";
@@ -12,7 +13,7 @@ export function HypothesisArena({ navigate }: { navigate: NavigatePreview }) {
   return (
     <div className="preview-history">
       <fieldset className="arena-selection">
-        <legend>Hipóteses em comparação</legend>
+        <legend>{tr("Hipóteses em comparação")}</legend>
         {hypotheses.map((item) => (
           <label key={item.id}>
             <input
@@ -41,15 +42,15 @@ export function HypothesisArena({ navigate }: { navigate: NavigatePreview }) {
               <p className="preview-muted">{item.goal}</p>
               <dl className="arena-facts">
                 <div>
-                  <dt>Resultado ilustrativo</dt>
+                  <dt>{tr("Resultado ilustrativo")}</dt>
                   <dd>{item.outcome}</dd>
                 </div>
                 <div>
-                  <dt>Impacto</dt>
+                  <dt>{tr("Impacto")}</dt>
                   <dd>{item.cost}</dd>
                 </div>
                 <div>
-                  <dt>Limite</dt>
+                  <dt>{tr("Limite")}</dt>
                   <dd>{item.caveat}</dd>
                 </div>
               </dl>
@@ -59,19 +60,20 @@ export function HypothesisArena({ navigate }: { navigate: NavigatePreview }) {
                 aria-pressed={chosen === item.id}
                 onClick={() => setChosen(item.id)}
               >
-                Escolher para revisão · simulação
+                {tr("Escolher para revisão · simulação")}
               </button>
             </article>
           ))}
         </div>
       ) : (
         <p className="preview-muted">
-          Selecione hipóteses para montar a comparação.
+          {tr("Selecione hipóteses para montar a comparação.")}
         </p>
       )}
       {selected && (
         <p role="status" className="preview-message">
-          {selected.title} foi escolhida para revisão nesta simulação.
+          {selected.title}
+          {" " + tr("foi escolhida para revisão nesta simulação.")}
         </p>
       )}
       <PreviewLinks ids={["planner", "replay"]} navigate={navigate} />
@@ -88,9 +90,9 @@ export function TemporalReplay({ navigate }: { navigate: NavigatePreview }) {
     <div className="preview-history">
       <Chronoscope base={base} target={target} onTarget={setTarget} />
       <div className="preview-workbench replay-workbench">
-        <PreviewSection title="Comparação histórica">
+        <PreviewSection title={tr("Comparação histórica")}>
           <label className="preview-input">
-            <span>Comparar com</span>
+            <span>{tr("Comparar com")}</span>
             <select
               value={base}
               onChange={(event) => setBase(event.target.value)}
@@ -104,7 +106,7 @@ export function TemporalReplay({ navigate }: { navigate: NavigatePreview }) {
           </label>
           {left.id === right.id && (
             <p className="preview-message" role="status">
-              Os dois lados apontam para o mesmo momento.
+              {tr("Os dois lados apontam para o mesmo momento.")}
             </p>
           )}
           <TextComparison before={left.content} after={right.content} />

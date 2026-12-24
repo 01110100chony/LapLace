@@ -1,3 +1,4 @@
+import { activeLocale, t as tr } from "./locale/index.ts";
 import { useEffect, useState } from "react";
 import type {
   BindingVerificationState,
@@ -22,7 +23,7 @@ import { createLatestRequest } from "./workspace";
 import { EmptyState } from "./WorkView";
 import { VisualIcon } from "./VisualIcon";
 import { EvidenceProof } from "./EvidenceProof";
-const timeFormat = new Intl.DateTimeFormat("pt-BR", {
+const timeFormat = new Intl.DateTimeFormat(activeLocale, {
   dateStyle: "short",
   timeStyle: "medium",
 });
@@ -32,65 +33,68 @@ function formatTimestamp(iso: string) {
 }
 
 const verificationLabels: Record<BindingVerificationState, string> = {
-  verified: "Vínculo verificado",
-  unverified_legacy: "Legado não confirmado",
-  ambiguous: "Vínculo ambíguo",
-  divergent: "Identidade divergente",
-  unavailable: "Checkout indisponível",
+  verified: tr("Vínculo verificado"),
+  unverified_legacy: tr("Legado não confirmado"),
+  ambiguous: tr("Vínculo ambíguo"),
+  divergent: tr("Identidade divergente"),
+  unavailable: tr("Checkout indisponível"),
 };
 
 const conflictLabels: Record<ResumeConflict["kind"], string> = {
-  identity_divergent: "Identidade divergente",
-  identity_ambiguous: "Vínculo ambíguo",
-  legacy_unverified: "Projeto legado sem confirmação",
-  evidence_gap: "Lacuna na evidência",
-  working_conflict: "Conflito no índice Git",
-  git_unavailable: "Leitura Git indisponível",
+  identity_divergent: tr("Identidade divergente"),
+  identity_ambiguous: tr("Vínculo ambíguo"),
+  legacy_unverified: tr("Projeto legado sem confirmação"),
+  evidence_gap: tr("Lacuna na evidência"),
+  working_conflict: tr("Conflito no índice Git"),
+  git_unavailable: tr("Leitura Git indisponível"),
 };
 
 const comparisonLabels: Record<
   EvidencePresentComparison["comparison"],
   string
 > = {
-  matches: "Idêntico ao arquivo atual",
-  differs: "Difere do arquivo atual",
-  unavailable: "Indisponível",
+  matches: tr("Idêntico ao arquivo atual"),
+  differs: tr("Difere do arquivo atual"),
+  unavailable: tr("Indisponível"),
 };
 
 const presentStateLabels: Record<
   EvidencePresentComparison["present"]["state"],
   string
 > = {
-  available: "working tree disponível",
-  unavailable: "arquivo indisponível no working tree",
-  blocked_by_gap: "bloqueada por lacuna na prova histórica",
+  available: tr("working tree disponível"),
+  unavailable: tr("arquivo indisponível no working tree"),
+  blocked_by_gap: tr("bloqueada por lacuna na prova histórica"),
 };
 
 const gapLabels: Record<string, string> = {
-  folder_unavailable: "Pasta do checkout ausente ou inacessível",
-  not_repository: "A pasta não é um repositório Git válido",
-  identity_mismatch: "Checkout no disco difere da identidade cadastrada",
-  identity_unknown: "Identidade do checkout ainda não confirmada",
-  git_timeout: "Tempo limite excedido na consulta Git",
-  git_missing: "Executável Git ausente no ambiente",
-  git_failed: "Falha ao consultar estado do Git",
+  folder_unavailable: tr("Pasta do checkout ausente ou inacessível"),
+  not_repository: tr("A pasta não é um repositório Git válido"),
+  identity_mismatch: tr("Checkout no disco difere da identidade cadastrada"),
+  identity_unknown: tr("Identidade do checkout ainda não confirmada"),
+  git_timeout: tr("Tempo limite excedido na consulta Git"),
+  git_missing: tr("Executável Git ausente no ambiente"),
+  git_failed: tr("Falha ao consultar estado do Git"),
 };
 
 const evidenceGapBadges: Record<string, string> = {
-  no_source_attached: "Sem fonte anexada",
-  source_unavailable: "Fonte indisponível",
-  source_digest_mismatch: "Digest divergente",
-  source_omitted: "Fonte omitida",
-  source_cross_scope: "Outro projeto",
+  no_source_attached: tr("Sem fonte anexada"),
+  source_unavailable: tr("Fonte indisponível"),
+  source_digest_mismatch: tr("Digest divergente"),
+  source_omitted: tr("Fonte omitida"),
+  source_cross_scope: tr("Outro projeto"),
 };
 
 const evidenceGapLabels: Record<string, string> = {
-  no_source_attached:
+  no_source_attached: tr(
     "Sem fonte preservada vinculada (registro manual provisório)",
-  source_unavailable: "Fonte histórica ou blob indisponível no catálogo",
-  source_digest_mismatch: "O digest da fonte preservada falhou na verificação",
-  source_omitted: "O arquivo selecionado foi omitido na captura original",
-  source_cross_scope: "Referência pertence a outro projeto",
+  ),
+  source_unavailable: tr("Fonte histórica ou blob indisponível no catálogo"),
+  source_digest_mismatch: tr(
+    "O digest da fonte preservada falhou na verificação",
+  ),
+  source_omitted: tr("O arquivo selecionado foi omitido na captura original"),
+  source_cross_scope: tr("Referência pertence a outro projeto"),
 };
 
 const coverageLabels: Record<string, string> = {
@@ -174,7 +178,7 @@ export function ResumeCockpit({
     null,
   );
   const [content, setContent] = useState("");
-  const [author, setAuthor] = useState("Operador Local");
+  const [author, setAuthor] = useState(tr("Operador Local"));
   const [reason, setReason] = useState("");
   const [humanConfirmed, setHumanConfirmed] = useState(false);
   const [promoteCanonical, setPromoteCanonical] = useState(false);
@@ -187,7 +191,7 @@ export function ResumeCockpit({
   const [purgeTarget, setPurgeTarget] = useState<ResumeDecision | null>(null);
   const [purgeConfirmed, setPurgeConfirmed] = useState(false);
   const [purgeReason, setPurgeReason] = useState(
-    "Exclusão deliberada pelo usuário",
+    tr("Exclusão deliberada pelo usuário"),
   );
 
   useEffect(
@@ -298,7 +302,7 @@ export function ResumeCockpit({
   function openForm(existing: ResumeDecision | null) {
     setEditingDecision(existing);
     setContent(existing?.content ?? "");
-    setAuthor(existing?.author ?? "Operador Local");
+    setAuthor(existing?.author ?? tr("Operador Local"));
     setReason("");
     setHumanConfirmed(false);
     setPromoteCanonical(false);
@@ -405,7 +409,9 @@ export function ResumeCockpit({
     const trimmedAuthor = author.trim();
     const trimmedReason = reason.trim();
     if (!trimmedContent || !trimmedAuthor || !trimmedReason) {
-      setActionError("Preencha decisão, autor e motivo sem texto em branco.");
+      setActionError(
+        tr("Preencha decisão, autor e motivo sem texto em branco."),
+      );
       return;
     }
     const picked =
@@ -458,7 +464,7 @@ export function ResumeCockpit({
     if (!resume || !purgeTarget) return;
     const trimmedReason = purgeReason.trim();
     if (!trimmedReason) {
-      setActionError("Informe o motivo do expurgo.");
+      setActionError(tr("Informe o motivo do expurgo."));
       return;
     }
     setBusyAction("purge");
@@ -530,9 +536,11 @@ export function ResumeCockpit({
       return;
     if (action === "contest") {
       openForm(activeDecision);
-      setContent("Conflito confirmado — " + activeDecision.content);
+      setContent(tr("Conflito confirmado —") + " " + activeDecision.content);
       setReason(
-        "Fonte incompatível com a decisão anterior. Suspender uso até correção.",
+        tr(
+          "Fonte incompatível com a decisão anterior. Suspender uso até correção.",
+        ),
       );
       return;
     }
@@ -552,14 +560,16 @@ export function ResumeCockpit({
         setSelectedSourceKey(`${contextId}:${path}:${sha256}:0`);
         setReason(
           action === "keep"
-            ? "Decisão mantida após conferência da nova fonte."
-            : "Correção após mudança da fonte.",
+            ? tr("Decisão mantida após conferência da nova fonte.")
+            : tr("Correção após mudança da fonte."),
         );
       },
       () => {
         setBusyAction(null);
         setActionError(
-          "Não foi possível preservar a versão exibida. Compare de novo antes de revisar.",
+          tr(
+            "Não foi possível preservar a versão exibida. Compare de novo antes de revisar.",
+          ),
         );
       },
     );
@@ -581,15 +591,21 @@ export function ResumeCockpit({
             </span>
           ) : (
             <span className="badge">
-              {loading ? "Verificando vínculo…" : "Vínculo indisponível"}
+              {loading
+                ? tr("Verificando vínculo…")
+                : tr("Vínculo indisponível")}
             </span>
           )}
           {resume && resume.projectName !== project.name && (
-            <span className="badge">Projeto lógico: {resume.projectName}</span>
+            <span className="badge">
+              {tr("Projeto lógico:") + " "}
+              {resume.projectName}
+            </span>
           )}
           {identity && identity.worktrees.length > 1 && (
             <span className="badge">
-              {identity.worktrees.length} worktrees no repositório
+              {identity.worktrees.length}
+              {" " + tr("worktrees no repositório")}
             </span>
           )}
           {verification === "unverified_legacy" && (
@@ -598,7 +614,7 @@ export function ResumeCockpit({
               disabled={busyAction !== null}
               onClick={handleConfirmIdentity}
             >
-              Confirmar vínculo do checkout
+              {tr("Confirmar vínculo do checkout")}
             </button>
           )}
           {(verification === "unavailable" ||
@@ -607,7 +623,7 @@ export function ResumeCockpit({
             currentObs?.state === "cached" ||
             currentObs?.state === "unavailable") && (
             <button className="text-button" onClick={relocate}>
-              Relocalizar pasta
+              {tr("Relocalizar pasta")}
             </button>
           )}
         </div>
@@ -617,10 +633,11 @@ export function ResumeCockpit({
         identity &&
         identity.candidates.length > 0 && (
           <section className="panel" aria-live="polite">
-            <h2>Candidatos de vínculo no mesmo repositório</h2>
+            <h2>{tr("Candidatos de vínculo no mesmo repositório")}</h2>
             <p className="observed">
-              Mais de um checkout compartilha o mesmo diretório Git comum.
-              Confirme ou relocalize explicitamente o checkout desejado.
+              {tr(
+                "Mais de um checkout compartilha o mesmo diretório Git comum. Confirme ou relocalize explicitamente o checkout desejado.",
+              )}
             </p>
             <ul className="cockpit-conflicts">
               {identity.candidates.map((candidate, index) => (
@@ -630,8 +647,8 @@ export function ResumeCockpit({
                 >
                   <code>{candidate.root}</code> ·{" "}
                   {candidate.isMain
-                    ? "worktree principal"
-                    : "worktree vinculada"}
+                    ? tr("worktree principal")
+                    : tr("worktree vinculada")}
                 </li>
               ))}
             </ul>
@@ -646,13 +663,14 @@ export function ResumeCockpit({
 
       {purgeReceipt && (
         <section className="panel" aria-live="polite">
-          <h2>Expurgo F1 concluído</h2>
+          <h2>{tr("Expurgo F1 concluído")}</h2>
           <p>
-            Estado: <code>{purgeReceipt.status}</code> · Tombstone:{" "}
-            <code>{purgeReceipt.tombstoneId.slice(0, 12)}</code> · Capturas
-            compartilhadas preservadas:{" "}
-            {purgeReceipt.preservedSharedBlobs ? "sim" : "não"} · Escopo:{" "}
-            <code>{purgeReceipt.scopeBoundary}</code>.
+            {tr("Estado:") + " "}
+            <code>{purgeReceipt.status}</code> · Tombstone:{" "}
+            <code>{purgeReceipt.tombstoneId.slice(0, 12)}</code>
+            {" " + tr("· Capturas compartilhadas preservadas:")}{" "}
+            {purgeReceipt.preservedSharedBlobs ? "sim" : tr("não")}
+            {" " + tr("· Escopo:")} <code>{purgeReceipt.scopeBoundary}</code>.
           </p>
         </section>
       )}
@@ -663,8 +681,8 @@ export function ResumeCockpit({
       >
         <div className="directive-label">
           <VisualIcon name="activity" />
-          <h2 id="next-action-heading">Próxima ação</h2>
-          <span className="badge advisory">Sugestão</span>
+          <h2 id="next-action-heading">{tr("Próxima ação")}</h2>
+          <span className="badge advisory">{tr("Sugestão")}</span>
         </div>
         {resume ? (
           <>
@@ -679,7 +697,8 @@ export function ResumeCockpit({
                   className="text-button directive-action"
                   onClick={onViewChanges}
                 >
-                  Ver alterações <VisualIcon name="forward" />
+                  {tr("Ver alterações") + " "}
+                  <VisualIcon name="forward" />
                 </button>
               )}
             {!resume.nextAction.blockedByConflict &&
@@ -689,12 +708,13 @@ export function ResumeCockpit({
                   className="text-button directive-action"
                   onClick={() => openForm(null)}
                 >
-                  Registrar decisão <VisualIcon name="forward" />
+                  {tr("Registrar decisão") + " "}
+                  <VisualIcon name="forward" />
                 </button>
               )}
             {resume.nextAction.blockedByConflict && (
               <p className="badge warning">
-                Sugestão dependente suspensa por conflito material
+                {tr("Sugestão dependente suspensa por conflito material")}
               </p>
             )}
             {resume.memory.conflicts.length > 0 && (
@@ -718,8 +738,8 @@ export function ResumeCockpit({
         ) : (
           <p className="work-message" role="status">
             {loading
-              ? "Compondo retomada…"
-              : "Retomada indisponível para este checkout."}
+              ? tr("Compondo retomada…")
+              : tr("Retomada indisponível para este checkout.")}
           </p>
         )}
       </section>
@@ -736,39 +756,42 @@ export function ResumeCockpit({
           >
             <div className="work-panel-heading">
               <h2 id="decision-heading">
-                <VisualIcon name="decision" /> Decisão registrada
+                <VisualIcon name="decision" />
+                {" " + tr("Decisão registrada")}
               </h2>
               <button
                 className="button"
                 onClick={() => openForm(activeDecision)}
               >
-                {activeDecision ? "Nova revisão" : "Registrar decisão"}
+                {activeDecision ? tr("Nova revisão") : tr("Registrar decisão")}
               </button>
             </div>
 
             {!activeDecision ? (
-              <EmptyState icon="file" title="Nenhuma decisão vigente">
-                Registre uma decisão local e, se houver, vincule uma fonte
-                preservada.
+              <EmptyState icon="file" title={tr("Nenhuma decisão vigente")}>
+                {tr(
+                  "Registre uma decisão local e, se houver, vincule uma fonte preservada.",
+                )}
               </EmptyState>
             ) : (
               <div className="cockpit-stack decision-details">
                 <div className="cockpit-badges">
                   <span className="badge">
-                    Revisão #{activeDecision.revision}
+                    {tr("Revisão #")}
+                    {activeDecision.revision}
                   </span>
                   <span
                     className={`badge ${activeDecision.visibility === "canonical_verified" ? "verified" : ""}`}
                   >
                     {activeDecision.visibility === "canonical_verified"
-                      ? "Promovida por você"
+                      ? tr("Promovida por você")
                       : "Local"}
                   </span>
                   <span
                     className={`badge ${activeDecision.evidence.state === "verified" ? "verified" : "warning"}`}
                   >
                     {activeDecision.evidence.state === "verified"
-                      ? "Captura íntegra"
+                      ? tr("Captura íntegra")
                       : (evidenceGapBadges[activeDecision.evidence.gap] ??
                         `Lacuna (${activeDecision.evidence.gap})`)}
                   </span>
@@ -781,32 +804,41 @@ export function ResumeCockpit({
                   <div className="cockpit-evidence-box" role="status">
                     <strong>
                       {verification !== "verified"
-                        ? "Sem prova atual do checkout"
+                        ? tr("Sem prova atual do checkout")
                         : !checked
-                          ? "Conferindo fonte…"
+                          ? tr("Conferindo fonte…")
                           : comparison?.comparison === "matches"
-                            ? "Fonte idêntica à captura"
+                            ? tr("Fonte idêntica à captura")
                             : !signal
-                              ? "Sem prova atual · confira o caminho e o vínculo"
+                              ? tr(
+                                  "Sem prova atual · confira o caminho e o vínculo",
+                                )
                               : signal.kind === "possible"
-                                ? "Possível incompatibilidade · revise o trecho"
-                                : "Fonte alterada · impacto incerto"}
+                                ? tr(
+                                    "Possível incompatibilidade · revise o trecho",
+                                  )
+                                : tr("Fonte alterada · impacto incerto")}
                     </strong>
                     {signal && (
                       <>
                         <p>
                           {signal.kind === "editorial"
-                            ? "A diferença visível parece editorial."
+                            ? tr("A diferença visível parece editorial.")
                             : signal.kind === "outside"
-                              ? "O trecho exibido não mudou. Confira o restante do arquivo."
-                              : "O texto mudou. Só você pode confirmar um conflito."}
+                              ? tr(
+                                  "O trecho exibido não mudou. Confira o restante do arquivo.",
+                                )
+                              : tr(
+                                  "O texto mudou. Só você pode confirmar um conflito.",
+                                )}
                         </p>
                         {signal.kind !== "outside" && excerpt && (
                           <pre>{`L${excerpt.firstLine + signal.index} − ${signal.oldLine ?? "∅"}\n   + ${signal.newLine ?? "∅"}`}</pre>
                         )}
                         <p>
-                          Manter ou corrigir cria uma captura local do arquivo.
-                          Confira a fonte e autorize a revisão antes de salvar.
+                          {tr(
+                            "Manter ou corrigir cria uma captura local do arquivo. Confira a fonte e autorize a revisão antes de salvar.",
+                          )}
                         </p>
                         <div className="cockpit-actions">
                           <button
@@ -814,21 +846,21 @@ export function ResumeCockpit({
                             disabled={!!busyAction}
                             onClick={() => review("keep")}
                           >
-                            Manter decisão
+                            {tr("Manter decisão")}
                           </button>
                           <button
                             className="button"
                             disabled={!!busyAction}
                             onClick={() => review("correct")}
                           >
-                            Corrigir decisão
+                            {tr("Corrigir decisão")}
                           </button>
                           <button
                             className="button"
                             disabled={!!busyAction}
                             onClick={() => review("contest")}
                           >
-                            Registrar conflito local
+                            {tr("Registrar conflito local")}
                           </button>
                         </div>
                       </>
@@ -837,18 +869,23 @@ export function ResumeCockpit({
                 )}
 
                 <p className="observed">
-                  Autor: <strong>{activeDecision.author}</strong> · Autoridade:{" "}
+                  {tr("Autor:") + " "}
+                  <strong>{activeDecision.author}</strong>
+                  {" " + tr("· Autoridade:")}{" "}
                   {activeDecision.authority === "human_promoted"
-                    ? "promoção humana"
-                    : "registro humano local"}{" "}
-                  · Vigência: {formatTimestamp(activeDecision.effectiveAt)} ·
-                  Registro: {formatTimestamp(activeDecision.recordedAt)}
+                    ? tr("promoção humana")
+                    : tr("registro humano local")}{" "}
+                  {tr("· Vigência:") + " "}
+                  {formatTimestamp(activeDecision.effectiveAt)}
+                  {" " + tr("· Registro:") + " "}
+                  {formatTimestamp(activeDecision.recordedAt)}
                 </p>
 
                 {activeDecision.evidence.ref && (
                   <p className="observed">
-                    Fonte vinculada:{" "}
-                    <code>{activeDecision.evidence.ref.path}</code> · captura{" "}
+                    {tr("Fonte vinculada:")}{" "}
+                    <code>{activeDecision.evidence.ref.path}</code>
+                    {" " + tr("· captura")}{" "}
                     <code>
                       {activeDecision.evidence.ref.contextId.slice(0, 12)}
                     </code>{" "}
@@ -856,7 +893,7 @@ export function ResumeCockpit({
                     <code>
                       {activeDecision.evidence.ref.sha256.slice(0, 12)}
                     </code>{" "}
-                    · cobertura:{" "}
+                    {tr("· cobertura:")}{" "}
                     {coverageLabels[activeDecision.evidence.coverage] ??
                       activeDecision.evidence.coverage}
                   </p>
@@ -877,7 +914,7 @@ export function ResumeCockpit({
                     }
                     onClick={() => openPreview(activeDecision)}
                   >
-                    Abrir prova histórica
+                    {tr("Abrir prova histórica")}
                   </button>
                   <button
                     className="button"
@@ -886,7 +923,7 @@ export function ResumeCockpit({
                     }
                     onClick={() => openCompare(activeDecision)}
                   >
-                    Comparar com o presente
+                    {tr("Comparar com o presente")}
                   </button>
                   {activeDecision.revision > 1 && (
                     <button
@@ -895,8 +932,11 @@ export function ResumeCockpit({
                       onClick={() => openHistory(activeDecision)}
                     >
                       {showingHistory
-                        ? "Ocultar histórico"
-                        : `Histórico (${activeDecision.revision} revisões)`}
+                        ? tr("Ocultar histórico")
+                        : tr(
+                            "Histórico ({0} revisões)",
+                            activeDecision.revision,
+                          )}
                     </button>
                   )}
                 </div>
@@ -911,7 +951,8 @@ export function ResumeCockpit({
                         onEditSource(activeDecision.evidence.ref!.path)
                       }
                     >
-                      <VisualIcon name="code" /> Abrir arquivo atual no Studio
+                      <VisualIcon name="code" />
+                      {" " + tr("Abrir arquivo atual no Studio")}
                     </button>
                   )}
                 {onViewGraph && (
@@ -920,11 +961,12 @@ export function ResumeCockpit({
                     className="text-button"
                     onClick={onViewGraph}
                   >
-                    <VisualIcon name="graph" /> Localizar decisão no KGraph
+                    <VisualIcon name="graph" />
+                    {" " + tr("Localizar decisão no KGraph")}
                   </button>
                 )}
                 <details className="decision-maintenance">
-                  <summary>Manutenção da decisão</summary>
+                  <summary>{tr("Manutenção da decisão")}</summary>
                   <button
                     className="text-button decision-danger"
                     disabled={busyAction !== null}
@@ -935,14 +977,15 @@ export function ResumeCockpit({
                       setActionError(null);
                     }}
                   >
-                    Excluir decisão (expurgo F1)
+                    {tr("Excluir decisão (expurgo F1)")}
                   </button>
                 </details>
 
                 {showingHistory && (
                   <div className="cockpit-evidence-box">
                     <strong>
-                      Histórico de revisões ({showingHistory.revisions.length})
+                      {tr("Histórico de revisões (")}
+                      {showingHistory.revisions.length})
                     </strong>
                     <ul className="cockpit-conflicts">
                       {showingHistory.revisions.map((rev) => (
@@ -950,11 +993,17 @@ export function ResumeCockpit({
                           key={rev.revisionId}
                           className="cockpit-conflict-item"
                         >
-                          <strong>Revisão #{rev.revision}</strong> (
-                          {rev.status === "active" ? "vigente" : "substituída"}{" "}
+                          <strong>
+                            {tr("Revisão #")}
+                            {rev.revision}
+                          </strong>{" "}
+                          (
+                          {rev.status === "active"
+                            ? tr("vigente")
+                            : tr("substituída")}{" "}
                           ·{" "}
                           {rev.visibility === "canonical_verified"
-                            ? "canônica verificada"
+                            ? tr("canônica verificada")
                             : "local"}
                           ) · {rev.author} · {formatTimestamp(rev.recordedAt)}
                           <div>{rev.content}</div>
@@ -972,17 +1021,17 @@ export function ResumeCockpit({
                     open={!!manualCompare}
                   >
                     <summary>
-                      Comparação histórico × presente:{" "}
+                      {tr("Comparação histórico × presente:")}{" "}
                       {comparisonLabels[showingCompare.comparison] ??
                         showingCompare.comparison}
                     </summary>
                     <p className="observed">
-                      Passado:{" "}
+                      {tr("Passado:")}{" "}
                       {showingCompare.historical.evidence.capturedAt
                         ? formatTimestamp(
                             showingCompare.historical.evidence.capturedAt,
                           )
-                        : "indisponível"}
+                        : tr("indisponível")}
                       {showingCompare.historical.excerpt && (
                         <>
                           {" "}
@@ -994,7 +1043,7 @@ export function ResumeCockpit({
                           )
                         </>
                       )}{" "}
-                      · Presente:{" "}
+                      {tr("· Presente:")}{" "}
                       {formatTimestamp(showingCompare.present.checkedAt)} (
                       {presentStateLabels[showingCompare.present.state] ??
                         showingCompare.present.state}
@@ -1007,14 +1056,14 @@ export function ResumeCockpit({
                           showingCompare.historical.excerpt.text ===
                             showingCompare.present.text && (
                             <p className="observed">
-                              O arquivo completo no working tree difere da
-                              captura histórica (SHA-256 distinto), embora o
-                              trecho vinculado (
+                              {tr(
+                                "O arquivo completo no working tree difere da captura histórica (SHA-256 distinto), embora o trecho vinculado (",
+                              )}
                               {formatLineRange(
                                 showingCompare.historical.excerpt.firstLine,
                                 showingCompare.historical.excerpt.lastLine,
                               )}
-                              ) permaneça idêntico.
+                              {tr(") permaneça idêntico.")}
                             </p>
                           )}
                         <TextComparison
@@ -1024,11 +1073,14 @@ export function ResumeCockpit({
                       </>
                     ) : (
                       <p>
-                        Não foi possível comparar com o working tree atual (
+                        {tr(
+                          "Não foi possível comparar com o working tree atual (",
+                        )}
                         {presentStateLabels[showingCompare.present.state] ??
                           showingCompare.present.state}
-                        ). A prova histórica não foi substituída pelo arquivo
-                        vivo.
+                        {tr(
+                          "). A prova histórica não foi substituída pelo arquivo vivo.",
+                        )}
                       </p>
                     )}
                   </details>
@@ -1038,14 +1090,14 @@ export function ResumeCockpit({
 
             {purgeTarget && (
               <form className="cockpit-form" onSubmit={submitPurge}>
-                <strong>Confirmar expurgo local da decisão F1</strong>
+                <strong>{tr("Confirmar expurgo local da decisão F1")}</strong>
                 <p className="observed">
-                  Remove todas as revisões e vínculos da afirmação{" "}
-                  <code>{purgeTarget.assertionId.slice(0, 12)}</code>,
-                  preservando capturas C01/C02 compartilhadas.
+                  {tr("Remove todas as revisões e vínculos da afirmação")}{" "}
+                  <code>{purgeTarget.assertionId.slice(0, 12)}</code>
+                  {tr(", preservando capturas C01/C02 compartilhadas.")}
                 </p>
                 <label className="cockpit-field">
-                  Motivo do expurgo
+                  {tr("Motivo do expurgo")}
                   <input
                     value={purgeReason}
                     onChange={(e) => setPurgeReason(e.target.value)}
@@ -1058,7 +1110,9 @@ export function ResumeCockpit({
                     checked={purgeConfirmed}
                     onChange={(e) => setPurgeConfirmed(e.target.checked)}
                   />
-                  Confirmo o expurgo definitivo desta decisão neste escopo F1
+                  {tr(
+                    "Confirmo o expurgo definitivo desta decisão neste escopo F1",
+                  )}
                 </label>
                 <div className="cockpit-actions">
                   <button
@@ -1066,14 +1120,14 @@ export function ResumeCockpit({
                     className="button primary"
                     disabled={!purgeConfirmed || busyAction !== null}
                   >
-                    Confirmar exclusão
+                    {tr("Confirmar exclusão")}
                   </button>
                   <button
                     type="button"
                     className="button"
                     onClick={() => setPurgeTarget(null)}
                   >
-                    Cancelar
+                    {tr("Cancelar")}
                   </button>
                 </div>
               </form>
@@ -1083,11 +1137,11 @@ export function ResumeCockpit({
               <form className="cockpit-form" onSubmit={submitDecision}>
                 <strong>
                   {editingDecision
-                    ? `Registrar revisão #${editingDecision.revision + 1}`
-                    : "Registrar decisão humana"}
+                    ? tr("Registrar revisão #{0}", editingDecision.revision + 1)
+                    : tr("Registrar decisão humana")}
                 </strong>
                 <label className="cockpit-field">
-                  Decisão
+                  {tr("Decisão")}
                   <textarea
                     rows={3}
                     value={content}
@@ -1096,7 +1150,7 @@ export function ResumeCockpit({
                   />
                 </label>
                 <label className="cockpit-field">
-                  Autor
+                  {tr("Autor")}
                   <input
                     value={author}
                     onChange={(e) => setAuthor(e.target.value)}
@@ -1104,7 +1158,7 @@ export function ResumeCockpit({
                   />
                 </label>
                 <label className="cockpit-field">
-                  Motivo
+                  {tr("Motivo")}
                   <input
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
@@ -1112,7 +1166,7 @@ export function ResumeCockpit({
                   />
                 </label>
                 <label className="cockpit-field">
-                  Fonte preservada (C01)
+                  {tr("Fonte preservada (C01)")}
                   <select
                     value={selectedSourceKey}
                     disabled={sourcesLoading}
@@ -1123,8 +1177,8 @@ export function ResumeCockpit({
                   >
                     <option value="">
                       {sourcesLoading
-                        ? "Carregando capturas C01…"
-                        : "Sem fonte (provisória)"}
+                        ? tr("Carregando capturas C01…")
+                        : tr("Sem fonte (provisória)")}
                     </option>
                     {editingDecision?.evidence.ref &&
                       !sourceOptions.some(
@@ -1146,8 +1200,9 @@ export function ResumeCockpit({
                   </select>
                   {!sourcesLoading && sourceOptions.length === 0 && (
                     <small className="observed">
-                      Nenhuma captura C01 disponível ainda. Para vincular uma
-                      prova verificada, capture arquivos na aba Contexto.
+                      {tr(
+                        "Nenhuma captura C01 disponível ainda. Para vincular uma prova verificada, capture arquivos na aba Contexto.",
+                      )}
                     </small>
                   )}
                 </label>
@@ -1157,7 +1212,7 @@ export function ResumeCockpit({
                     checked={humanConfirmed}
                     onChange={(e) => setHumanConfirmed(e.target.checked)}
                   />
-                  Confirmo autoria e aprovação humana desta revisão
+                  {tr("Confirmo autoria e aprovação humana desta revisão")}
                 </label>
                 <label className="cockpit-check">
                   <input
@@ -1166,8 +1221,9 @@ export function ResumeCockpit({
                     disabled={!selectedSourceKey}
                     onChange={(e) => setPromoteCanonical(e.target.checked)}
                   />
-                  Promover para decisão canônica verificada (requer fonte
-                  preservada)
+                  {tr(
+                    "Promover para decisão canônica verificada (requer fonte preservada)",
+                  )}
                 </label>
                 <div className="cockpit-actions">
                   <button
@@ -1175,14 +1231,14 @@ export function ResumeCockpit({
                     className="button primary"
                     disabled={!humanConfirmed || busyAction !== null}
                   >
-                    Salvar decisão
+                    {tr("Salvar decisão")}
                   </button>
                   <button
                     type="button"
                     className="button"
                     onClick={() => setFormOpen(false)}
                   >
-                    Cancelar
+                    {tr("Cancelar")}
                   </button>
                 </div>
               </form>
@@ -1194,15 +1250,17 @@ export function ResumeCockpit({
           aria-labelledby="repo-heading"
         >
           <div className="work-panel-heading">
-            <h2 id="repo-heading">Repositório Git</h2>
+            <h2 id="repo-heading">{tr("Repositório Git")}</h2>
             {currentObs?.state === "fresh" && (
-              <span className="badge fresh">Leitura atual do Git</span>
+              <span className="badge fresh">{tr("Leitura atual do Git")}</span>
             )}
             {currentObs?.state === "cached" && (
-              <span className="badge cached">Cache datado</span>
+              <span className="badge cached">{tr("Cache datado")}</span>
             )}
             {currentObs?.state === "unavailable" && (
-              <span className="badge unavailable">Git indisponível</span>
+              <span className="badge unavailable">
+                {tr("Git indisponível")}
+              </span>
             )}
           </div>
           {displayGit && (
@@ -1211,7 +1269,7 @@ export function ResumeCockpit({
                 <div>
                   <dt>Branch</dt>
                   <dd>
-                    <code>{displayGit.branch ?? "HEAD destacado"}</code>
+                    <code>{displayGit.branch ?? tr("HEAD destacado")}</code>
                   </dd>
                 </div>
                 <div>
@@ -1220,27 +1278,27 @@ export function ResumeCockpit({
                     {displayGit.head ? (
                       <code>{displayGit.head}</code>
                     ) : (
-                      "Sem commits"
+                      tr("Sem commits")
                     )}
                   </dd>
                 </div>
               </dl>
               <dl className="change-counts checkout-counts">
                 <div>
-                  <dt>Preparadas</dt>
+                  <dt>{tr("Preparadas")}</dt>
                   <dd>{displayGit.changes.staged}</dd>
                 </div>
                 <div>
-                  <dt>Não preparadas</dt>
+                  <dt>{tr("Não preparadas")}</dt>
                   <dd>{displayGit.changes.unstaged}</dd>
                 </div>
                 <div>
-                  <dt>Não rastreadas</dt>
+                  <dt>{tr("Não rastreadas")}</dt>
                   <dd>{displayGit.changes.untracked}</dd>
                 </div>
                 {displayGit.changes.conflicted > 0 && (
                   <div>
-                    <dt>Em conflito</dt>
+                    <dt>{tr("Em conflito")}</dt>
                     <dd>{displayGit.changes.conflicted}</dd>
                   </div>
                 )}
@@ -1251,31 +1309,36 @@ export function ResumeCockpit({
             {displayGit ? (
               <p className="observed" role="status">
                 {currentObs?.state === "fresh" ? (
-                  <>Observado em {formatTimestamp(displayGit.observedAt)}</>
+                  <>
+                    {tr("Observado em") + " "}
+                    {formatTimestamp(displayGit.observedAt)}
+                  </>
                 ) : currentObs?.state === "cached" ? (
                   <>
-                    Última leitura do Git em cache (
-                    {formatTimestamp(displayGit.observedAt)}) · Tentativa atual
-                    em {formatTimestamp(currentObs.attemptedAt)} (
+                    {tr("Última leitura do Git em cache (")}
+                    {formatTimestamp(displayGit.observedAt)}
+                    {tr(") · Tentativa atual em") + " "}
+                    {formatTimestamp(currentObs.attemptedAt)} (
                     {gapLabels[currentObs.gap] ?? currentObs.gap})
                   </>
                 ) : (
                   <>
-                    Cache preliminar · {formatTimestamp(displayGit.observedAt)}
+                    {tr("Cache preliminar ·") + " "}
+                    {formatTimestamp(displayGit.observedAt)}
                   </>
                 )}
               </p>
             ) : currentObs?.state === "unavailable" ? (
               <p className="observed" role="status">
-                Sem leitura Git anterior. Tentativa em{" "}
+                {tr("Sem leitura Git anterior. Tentativa em")}{" "}
                 {formatTimestamp(currentObs.attemptedAt)}:{" "}
                 {gapLabels[currentObs.gap] ?? currentObs.gap}.
               </p>
             ) : (
               <p className="work-message" role="status">
                 {loading
-                  ? "Consultando retomada e Git…"
-                  : "Nenhuma leitura Git disponível."}
+                  ? tr("Consultando retomada e Git…")
+                  : tr("Nenhuma leitura Git disponível.")}
               </p>
             )}
             <button
@@ -1283,7 +1346,8 @@ export function ResumeCockpit({
               className="text-button view-changes"
               onClick={onViewChanges}
             >
-              Ver alterações Git <VisualIcon name="forward" />
+              {tr("Ver alterações Git") + " "}
+              <VisualIcon name="forward" />
             </button>
           </div>
         </section>
@@ -1293,17 +1357,17 @@ export function ResumeCockpit({
             className="ledger-region activity-rail"
             aria-labelledby="activity-heading"
           >
-            <h2 id="activity-heading">Atividade registrada</h2>
+            <h2 id="activity-heading">{tr("Atividade registrada")}</h2>
             {!resume.activity.lastCapture && !resume.activity.lastExecution ? (
               <p className="observed empty-activity">
-                Nenhuma captura C01 ou execução anterior registrada.
+                {tr("Nenhuma captura C01 ou execução anterior registrada.")}
               </p>
             ) : (
               <ul className="activity-list">
                 {resume.activity.lastCapture && (
                   <li>
                     <div className="activity-header">
-                      <h3>Última captura C01</h3>
+                      <h3>{tr("Última captura C01")}</h3>
                       <time dateTime={resume.activity.lastCapture.completedAt}>
                         {formatTimestamp(
                           resume.activity.lastCapture.completedAt,
@@ -1314,10 +1378,12 @@ export function ResumeCockpit({
                       <code>
                         {resume.activity.lastCapture.contextId.slice(0, 12)}
                       </code>
-                      {" · "}Estado{" "}
+                      {" · "}
+                      {tr("Estado")}{" "}
                       <code>{resume.activity.lastCapture.status}</code>
                       {" · "}
-                      {resume.activity.lastCapture.included} incluído(s),{" "}
+                      {resume.activity.lastCapture.included}
+                      {" " + tr("incluído(s),")}{" "}
                       {resume.activity.lastCapture.omitted} omitido(s)
                     </p>
                   </li>
@@ -1325,7 +1391,7 @@ export function ResumeCockpit({
                 {resume.activity.lastExecution && (
                   <li>
                     <div className="activity-header">
-                      <h3>Última tentativa simulada (Mock)</h3>
+                      <h3>{tr("Última tentativa simulada (Mock)")}</h3>
                       <time dateTime={resume.activity.lastExecution.recordedAt}>
                         {formatTimestamp(
                           resume.activity.lastExecution.recordedAt,
@@ -1333,19 +1399,21 @@ export function ResumeCockpit({
                       </time>
                     </div>
                     <p>
-                      Tarefa <code>{resume.activity.lastExecution.taskId}</code>{" "}
-                      · estado{" "}
+                      {tr("Tarefa") + " "}
+                      <code>{resume.activity.lastExecution.taskId}</code>{" "}
+                      {tr("· estado")}{" "}
                       <code>{resume.activity.lastExecution.state}</code>
                       {resume.activity.lastExecution.reviewChoice && (
                         <>
-                          {" · "}revisão da tentativa:{" "}
+                          {" · "}
+                          {tr("revisão da tentativa:")}{" "}
                           <code>
                             {resume.activity.lastExecution.reviewChoice}
                           </code>
                         </>
                       )}
                     </p>
-                    <p>Registro legado de execução simulada.</p>
+                    <p>{tr("Registro legado de execução simulada.")}</p>
                   </li>
                 )}
               </ul>

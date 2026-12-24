@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { useEffect, useState } from "react";
 import type {
   TaskChangePreview,
@@ -58,8 +59,8 @@ export function TaskResultView({
   }, [client, projectId, taskId, executionId, path]);
 
   return (
-    <section className="task-result" aria-label="Resultado da simulação">
-      <h4>Resultado da simulação</h4>
+    <section className="task-result" aria-label={tr("Resultado da simulação")}>
+      <h4>{tr("Resultado da simulação")}</h4>
       {summaryError && (
         <p role="alert" className="service-error">
           {summaryError}
@@ -67,11 +68,11 @@ export function TaskResultView({
       )}
       {result === null && (
         <p className="context-muted">
-          Esta tentativa não tem um diff preservado.
+          {tr("Esta tentativa não tem um diff preservado.")}
         </p>
       )}
       {result?.changes.length === 0 && (
-        <p>Simulação concluída sem alterações.</p>
+        <p>{tr("Simulação concluída sem alterações.")}</p>
       )}
       {result && result.changes.length > 0 && (
         <ul className="context-list">
@@ -91,10 +92,10 @@ export function TaskResultView({
                 <code>{file.path}</code>
                 <small>
                   {!file.before
-                    ? "Adicionado"
+                    ? tr("Adicionado")
                     : !file.after
-                      ? "Excluído"
-                      : "Modificado"}
+                      ? tr("Excluído")
+                      : tr("Modificado")}
                 </small>
               </button>
             </li>

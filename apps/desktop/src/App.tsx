@@ -1,3 +1,4 @@
+import { t as tr } from "./locale/index.ts";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {
   lazy,
@@ -333,21 +334,21 @@ export function App() {
   const commands: Command[] = [
     {
       id: "workspace",
-      label: "Área de trabalho",
+      label: tr("Área de trabalho"),
       scope: "Workspace",
       icon: "workspace",
       action: goHome,
     },
     {
       id: "settings",
-      label: "Preferências",
+      label: tr("Preferências"),
       scope: "Workspace",
       icon: "settings",
       action: openSettings,
     },
     {
       id: "lab",
-      label: "Laboratório",
+      label: tr("Laboratório"),
       scope: "Prévia",
       icon: "lab",
       action: () => openLab(),
@@ -361,7 +362,7 @@ export function App() {
     })),
     ...projects.map((project): Command => ({
       id: "studio/" + project.id,
-      label: "Abrir " + project.name + " no Studio",
+      label: "Abrir " + project.name + " " + tr("no Studio"),
       scope: "Projeto",
       icon: "code",
       action: () => openProject(project, "studio"),
@@ -379,14 +380,14 @@ export function App() {
       ? ([
           {
             id: "add",
-            label: "Adicionar projeto",
+            label: tr("Adicionar projeto"),
             scope: "Workspace",
             icon: "plus",
             action: showImport,
           },
           {
             id: "clone",
-            label: "Clonar do GitHub",
+            label: tr("Clonar do GitHub"),
             scope: "Workspace",
             icon: "download",
             action: showClone,
@@ -407,10 +408,10 @@ export function App() {
       ? projectDestinations.find((item) => item.id === section)!.label
       : route.kind === "lab"
         ? (previewDestinations.find((item) => item.id === route.preview)
-            ?.label ?? "Laboratório")
+            ?.label ?? tr("Laboratório"))
         : route.kind === "settings"
-          ? "Preferências"
-          : "Área de trabalho";
+          ? tr("Preferências")
+          : tr("Área de trabalho");
   const graphRoute =
     (route.kind === "project" && section === "graph") ||
     (route.kind === "lab" && route.preview === "graph");
@@ -444,7 +445,7 @@ export function App() {
     >
       <StudioCloseGuard />
       <a className="skip-link" href="#content">
-        Ir para o conteúdo
+        {tr("Ir para o conteúdo")}
       </a>
       <AppTitleBar
         projectName={route.kind === "project" ? active?.name : undefined}
@@ -478,7 +479,7 @@ export function App() {
               type="button"
               className="shell-icon-button"
               autoFocus
-              aria-label="Fechar navegação"
+              aria-label={tr("Fechar navegação")}
               onClick={() => navigationDrawer.current?.close()}
             >
               <VisualIcon name="close" />
@@ -496,7 +497,7 @@ export function App() {
             <Suspense
               fallback={
                 <p className="work-message" role="status">
-                  Carregando o Laboratório…
+                  {tr("Carregando o Laboratório…")}
                 </p>
               }
             >
