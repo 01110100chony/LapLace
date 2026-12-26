@@ -4,7 +4,9 @@
 
 LapLace links project decisions to captured source files. Open a decision in Studio, see how the current file compares with its evidence, and review changes across worktrees before running a plan.
 
-[Português (Brasil)](README.pt-BR.md) · [Windows CI](https://github.com/01110100chony/LapLace/actions/workflows/ci.yml) · [Current beta candidate](https://github.com/01110100chony/LapLace/pull/5)
+[Resume, Studio, Agents and Knowledge](docs/integration/CONTINUITY.md) · [Windows validation](docs/integration/FLOW-TESTS.md)
+
+[Português (Brasil)](README.pt-BR.md) · [Windows CI](https://github.com/01110100chony/LapLace/actions/workflows/ci.yml) · [Previous integration](https://github.com/01110100chony/LapLace/pull/5)
 
 ![LapLace Studio showing an invoice API and its decision source](docs/screenshots/studio-en.png)
 
@@ -12,20 +14,20 @@ LapLace links project decisions to captured source files. Open a decision in Stu
 
 1. Download the `laplace-windows-x64-nsis` artifact from a successful Windows build for the candidate you want to try. The installer is unsigned. Use a disposable Windows profile for beta evaluation.
 2. From **Workspace**, choose **Add project** and select a local Git repository. You can also clone a public GitHub repository into a new folder.
-3. To change the app language, open **Settings** (or **Preferências**), choose **English** or **Português (Brasil)**, and apply. The window reloads and remembers your choice. Save Studio drafts before switching.
-4. In **Context**, capture a file. In **Resume**, record a decision and attach the snapshot as evidence. Updating Git lets you check how the current source differs from the captured version.
+3. To change the app language, open **Settings** (or **Preferências**), choose **English** or **Português (Brasil)**, and apply. The window reloads and remembers your choice. Save editor and decision drafts before switching.
+4. In **Resume**, choose **Save decision**. Enter a relative path, capture the file and check the preview before confirming. Use **Refresh Git** after an external change. Review the difference to prepare a task or revise the decision.
 5. In **Studio**, press **Ctrl+P** to open a file, expand **Decision source** to read the evidence, and use **Ctrl+S** to save. Use **Git & Diff** for a captured comparison and **Impact** to review overlap with another worktree or a saved plan.
 
 ## What you can do
 
-| Area                      | Workflow                                                                                                          |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **Workspace and Resume**  | Reopen your last project, inspect its Git state, and review decisions against current source files.               |
-| **Studio**                | Edit existing UTF-8 files with syntax highlighting, compare drafts, create branches, and open linked worktrees.   |
-| **Context and Memory**    | Capture and search source excerpts, review provenance, and preview the context a recipient may receive.           |
-| **Git Changes**           | Inspect worktree changes and compare captured versions from HEAD, the index, and disk.                            |
-| **Tasks and Supervision** | Review tasks, preflight a plan, and inspect supervised runs and their evidence.                                   |
-| **Intelligence and Lab**  | Explore hypothesis comparisons, temporal replay, and experimental memory workflows. Lab previews use sample data. |
+| Area                      | Workflow                                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Workspace and Resume**  | Reopen your last project, inspect its Git state, and review decisions against current source files.             |
+| **Studio**                | Edit existing UTF-8 files with syntax highlighting, compare drafts, create branches, and open linked worktrees. |
+| **Knowledge**             | Capture and search source excerpts, review provenance, and preview the context a recipient may receive.         |
+| **Studio → Git Changes**  | Inspect worktree changes and compare captured versions from HEAD, the index, and disk.                          |
+| **Agents**                | Review tasks, preflight a plan, and inspect supervised runs and their evidence.                                 |
+| **Comparison and replay** | Compare proposals in Agents. Explore replay in Knowledge. Lab previews use sample data.                         |
 
 ![The Studio compares a preserved decision source with the current contents of a Git worktree](docs/screenshots/decision-source-en.png)
 

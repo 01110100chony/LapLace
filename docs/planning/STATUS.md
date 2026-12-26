@@ -2,6 +2,8 @@
 
 ## Execução
 
+**EV-FLOW-01 · 25/12/2026 · beta/retomada-verificavel.** [Retomar, Studio, Agentes e Conhecimento](../integration/FLOW.md) preservam as seções antigas. [Provas E01–E17](../integration/FLOW-TESTS.md) distinguem janela Windows GNU, serviço real, componentes com dependências simuladas e execução Mock. Manter abertos o aceite instalado do próprio commit, o uso observado por participantes e a prova positiva de provedor isolado. Próxima verificação de distribuição no job Windows MSVC da branch.
+
 **Idioma da interface · 24/12/2026.** Preferências permite alternar entre português brasileiro e inglês. A janela recarrega para aplicar o catálogo local, os formatos de data e os rótulos do editor. A preferência fica na janela e a troca exige salvar os rascunhos do Studio. Os avisos dos diálogos nativos seguem o idioma enviado pelo desktop. Os controles comuns de seleção de pasta seguem o Windows. O README de entrada e a descrição do repositório passaram para inglês. O [README em português](../../README.pt-BR.md) preserva a referência técnica.
 
 **EV-STUDIO-07 · 17/12/2026.** Na [execução de c45d34e](https://github.com/01110100chony/LapLace/actions/runs/50193551124), o Windows gerou o NSIS, instalou o serviço e abriu api.ts no editor. O WebView2 mostrou a unidade em reais e a decisão em centavos. A automação encontrou o botão expansível da fonte, mas não o ativou. A sonda agora suporta ExpandCollapse e ativação por teclado apenas com janela e controle em foco no runner descartável. Conferir a nova execução do PR 5. O binário de diagnóstico da execução anterior está excluído da entrega.
@@ -117,6 +119,8 @@
 | DEC    | Sem alteração arquitetural proposta | Se surgir incompatibilidade, registrar novo `DEC-nn` com data, tarefa, seção/decisão afetada, evidência, opções, recomendação, responsável e estado proposto/aprovado/rejeitado. Vincular somente as tarefas afetadas. Alteração normativa exige decisão explícita. |
 
 ## Registro de entregas
+
+**EV-FLOW-01 · diff sobre `9a48988` · F1-M05/M06, F2–F5 e Studio.** Em Windows x64, o formulário conservou a justificativa entre seções e projetos, rejeitou a aprovação após mudança externa e recuperou duas versões após reinício. Em outra base, preparar a tarefa não iniciou execução nem gravou código. Uma tentativa Mock criada separadamente teve o diff recusado pela janela e a resposta conferida por IPC. A cópia fechada do catálogo anterior reabriu duas vezes, sem alteração de esquema. A comparação com duas worktrees usa verificadores autorizados. As hipóteses eram simuladas. Ver [matriz, comandos, durações e limites](../integration/FLOW-TESTS.md). Sem mudança na política de execução ou permissão de divulgação.
 
 **Idioma da interface · revisão sobre `7713056`.** Os testes de locale conferem a preferência, a proteção de conteúdo interpolado e o conjunto de placeholders da tradução. O frontend de produção no Edge, com serviço empacotado e Git e SQLite descartáveis, passou na sequência português → inglês → português, incluindo persistência após recarregar, abertura do editor e comparação com a fonte da decisão. O teste preservou o estado Git. O [README](../../README.md) contém capturas em inglês com dados sintéticos. As oito provas da ponte Rust passaram no alvo GNU local em release. O build MSVC e o smoke do instalador são verificados no [PR 5](https://github.com/01110100chony/LapLace/pull/5).
 

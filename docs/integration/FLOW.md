@@ -1,0 +1,62 @@
+# Retomada e Studio
+
+Base beta/retomada-verificavel em 9a48988. Matriz iniciada antes da alteração de rotas. Cada linha separa disponibilidade de cobertura.
+
+| Capacidade                                               | Caminho anterior    | Novo caminho                    | Estado anterior | Teste  | Estado final                            | Evidência              |
+| -------------------------------------------------------- | ------------------- | ------------------------------- | --------------- | ------ | --------------------------------------- | ---------------------- |
+| Abrir, recentes, busca                                   | Workspace           | Workspace                       | local           | E01    | janela e cadastro IPC                   | Home                   |
+| Clonar                                                   | Workspace           | Workspace                       | GitHub          | E01    | preservado, sem clone remoto            | CloneDialog            |
+| Erro e relocalização                                     | Retomada            | Retomar                         | local           | E02    | erro IPC e serviço                      | ProjectFolderDialog    |
+| Idioma, tema e movimento                                 | Preferências        | Preferências                    | local           | E15    | idioma na janela, demais por inspeção   | SettingsView           |
+| Paleta e links internos                                  | Ctrl+K              | Ctrl+K                          | local           | E15    | janela e testes de rota                 | App                    |
+| Próxima ação e Git                                       | Retomada            | Retomar                         | local           | E03    | janela e serviço                        | ResumeCockpit          |
+| Decisão sem captura                                      | Retomada → Contexto | Retomar                         | perde texto     | E04    | janela e reinício                       | flow-window            |
+| Comparação e revisão                                     | Retomada            | Retomar                         | parcial         | E06–08 | janela e serviço                        | flow-window            |
+| Histórico e exclusão                                     | Retomada            | Retomar                         | local           | E17    | histórico na janela, expurgo no serviço | decision-store         |
+| Arquivos, abas e busca Ctrl+P/F                          | Studio              | Studio                          | local           | E05    | abas na janela, busca por inspeção      | StudioEditor           |
+| Salvar Ctrl+S, diff e conflito                           | Studio              | Studio                          | local           | E11    | janela e serviço                        | working                |
+| Branches e worktrees                                     | Studio              | Studio                          | local           | E11    | serviço Git                             | working                |
+| Impacto                                                  | Studio              | Studio                          | local           | E11    | serviço e inspeção                      | StudioView             |
+| Índice e disco                                           | Alterações Git      | Studio → Alterações Git         | local           | E03    | serviço Git                             | WorkingTreeView        |
+| Captura, validação e busca                               | Contexto            | Conhecimento → Contexto         | local           | E04    | captura na janela, FTS no serviço       | ContextView            |
+| MCP, exportar e revogar                                  | Contexto            | Agentes → Preparar contexto     | local           | E09    | serviço com Mock                        | ContextCompilerView    |
+| Consultas e citações                                     | Contexto            | Agentes → Consultar com Codex   | condicional     | E09    | condicional, sem autenticação           | CodexQueryView         |
+| Fila, tentativas, revisão                                | Tarefas             | Agentes → Tarefas               | Mock            | E10    | serviço com Mock                        | TaskView               |
+| Planos, preflight e verificadores                        | Supervisão          | Agentes → Supervisão            | parcial         | E10    | serviço e inspeção                      | PlannerSupervisionView |
+| Comparação                                               | Inteligência        | Agentes → Comparar propostas    | Mock            | E12    | worktrees reais com Mock                | IntelligenceView       |
+| Replay                                                   | Inteligência        | Conhecimento → Replay           | local           | E16    | serviço                                 | IntelligenceView       |
+| Aprendizado e alertas                                    | Inteligência        | Agentes → Aprendizado / Alertas | parcial         | E13    | serviço e inspeção                      | IntelligenceView       |
+| Histórico temporal, caixa, pins, manutenção e exportação | Memória             | Conhecimento → Memória          | local           | E17    | serviço e inspeção                      | MemoryWorkspaceView    |
+| Relações                                                 | KGraph              | Conhecimento → KGraph           | local           | E05    | janela                                  | ProjectGraphView       |
+| Prévias                                                  | Laboratório         | Laboratório                     | simulação       | E15    | janela                                  | PreviewLab             |
+
+## Uso e auditoria
+
+[English guide](CONTINUITY.md) · [Evidências e comandos](FLOW-TESTS.md)
+
+No checkout inicial havia nove destinos locais. Retomada sugeria conferir uma alteração, mas o botão mais destacado abria o Studio. Na janela real, preencher a decisão, abrir Contexto e voltar desmontava o formulário. A linha de base verificou esse desaparecimento antes de criar a decisão pelo IPC para reproduzir a divergência em api.ts. O HTML do kit orientou a comparação curta e os dois desfechos. Só o aplicativo produziu as imagens de evidência.
+
+1. Abra a pasta Git ou retome o projeto na barra lateral. **Retomar** mostra a branch, a leitura do Git, o estado da fonte e a ação prioritária. O instante de uma leitura não comprova o início ou fim da última sessão. Há uma ordem fixa para bloqueio, revisão pendente, possível mudança de regra, interrupção e continuidade. A decisão vigente determina a fonte monitorada.
+2. Em **Studio**, selecione código e use **Guardar decisão**. Também há entradas pelo diff, pela tarefa, pela resposta de consulta e pela captura em Contexto. A captura lê o arquivo salvo inteiro. Confira a prévia, a linha e a versão antes de assinar. O trecho preservado corresponde ao bloco de evidência da primeira linha selecionada. Um rascunho de código pode conter bytes diferentes. Sem fonte, salve como provisória. O formulário recupera o rascunho existente do mesmo vínculo. Descarte-o explicitamente para iniciar outro.
+3. Na divergência, confira as duas linhas. **Manter regra e preparar tarefa** abre uma proposta com caminho, identificador de revisão, hashes e trecho do diff no objetivo. É uma referência textual editável. O campo estruturado de origem de consulta continua reservado a uma consulta válida. Salvar não executa nada. **Revisar decisão e capturar arquivo** prepara nova revisão. Escreva o motivo e confirme. É possível adiar ou registrar um conflito como revisão humana local. Essa anotação não cria uma disputa temporal no motor de memória.
+4. Em **Agentes**, abra a tarefa e prepare o plano ou o contexto. Revise o alvo e o comando antes de autorizar. Trocar o destinatário invalida a prévia. Para revisar, consulte a tentativa, o diff e o resultado na tarefa ou na Supervisão. Aplique somente após uma decisão humana. Em **Comparar propostas**, use uma sessão com duas alternativas concluídas, mesma base observada, mesmo critério e worktrees distintas. Aprove o verificador em Supervisão e rode o comando em ambas. Sem prova pareada, trate o resultado como inconclusivo. A comparação não faz merge.
+5. Em **Retomar**, abra o histórico da decisão. Em **Conhecimento**, procure a origem no KGraph, consulte capturas e use a manutenção de memória. A exclusão da decisão preserva capturas compartilhadas e não apaga cópias independentes, como um texto salvo pelo usuário numa tarefa. Sugestões locais de memória são editáveis, deduplicadas por origem durante a janela e nunca promovidas sozinhas.
+
+### Gestos
+
+Contagem de abertura, seleção, navegação e salvamento em rotas conhecidas com mouse. Digitação, autor, motivo, aprovações obrigatórias e confirmação de promoção ficam separados.
+
+| Objetivo                                                   | Antes                                                                          | Agora                                              | Diferença                                                                         |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Ler as duas linhas na divergência, ao abrir a retomada     | Descer até a comparação ou abrir a fonte                                       | 0 gestos, no resumo em 1366 × 768                  | Uma rolagem ou abertura a menos                                                   |
+| Começar sem captura, buscar a fonte e voltar ao formulário | Abrir, ir a Contexto, voltar, reabrir e redigitar, além de capturar e escolher | Guardar decisão, Capturar e anexar, Salvar decisão | Duas trocas de seção e a redigitação evitadas. O percurso original perdeu o texto |
+| Guardar com captura elegível já escolhida em Contexto      | Sair e escolher novamente em Retomada                                          | Abrir e salvar, uma troca                          | Duas ações no novo percurso. Conferir a versão continua obrigatório               |
+| Seleção no Studio até tarefa salva                         | Abrir Tarefas, criar, transportar o trecho, salvar                             | Criar tarefa, preencher título e salvar            | Uma abertura a menos e sem cópia manual                                           |
+| Retomar a partir de qualquer área                          | 1                                                                              | 1                                                  | Sem mudança                                                                       |
+| KGraph e Supervisão pela barra lateral                     | 1                                                                              | 2                                                  | Um gesto a mais. Ctrl+K conserva o acesso direto                                  |
+
+Os tempos de automação não medem compreensão. Para testar com pessoas, forneça um projeto sintético interrompido há sete dias sem indicar menus nem README. Peça que identifiquem branch, pendência e próxima ação em 15 s, retomem o trabalho certo em 60 s, preparem a tarefa a partir de uma seleção em 30 s e guardem uma decisão com a fonte já escolhida. Cronometre separadamente a latência do provedor, registre cliques, retornos, hesitações, primeira escolha errada e se foi preciso ajuda. Repita em PT e EN. Estas metas aguardam participantes.
+
+### Compatibilidade
+
+O pedido de gravação aceita o campo opcional `expectedPresentSha256`. A ponte encaminha o digest e o serviço confere o disco usando o escopo da evidência antes de gravar. Uma edição posterior por processo externo continua possível. O detalhe retorna o motivo já presente no SQLite. Não há migração nova, permissão adicional, persistência dos rascunhos ou envio automático. Feche o aplicativo antes de copiar um catálogo completo para ensaios. Para reverter esta alteração, use o executável e o serviço da mesma revisão anterior, preservando o catálogo e os arquivos de tombstones. A troca de versão não recupera rascunhos perdidos num encerramento abrupto.

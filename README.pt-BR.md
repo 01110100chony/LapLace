@@ -1,15 +1,17 @@
 # LapLace
 
+[Retomar, Studio, Agentes e Conhecimento](docs/integration/FLOW.md) · [English](docs/integration/CONTINUITY.md)
+
 [Read the English README](README.md). Em **Preferências → Idioma**, selecione **English** ou **Português (Brasil)** e aplique para reabrir a janela.
 
-**Retome um checkout, confira a fonte de uma decisão e revise o que outro agente receberá.** Candidato de engenharia para Windows x64. A publicação beta continua pendente. Use um perfil descartável sem instalação anterior e o artefato NSIS de uma execução verde do [PR 5](https://github.com/01110100chony/LapLace/pull/5). O instalador 0.1.0 é local ao usuário e não tem assinatura. Confira a revisão do artefato antes de executar.
+**Retome um checkout, confira a fonte de uma decisão e revise o que outro agente receberá.** Candidato de engenharia para Windows x64. A publicação beta continua pendente. Use um perfil descartável sem instalação anterior e o artefato NSIS de uma [execução aprovada da branch](https://github.com/01110100chony/LapLace_ADE/actions/workflows/ci.yml?query=branch%3Abeta%2Fretomada-verificavel). O instalador 0.1.0 é local ao usuário e não tem assinatura. Confira a revisão do artefato antes de executar.
 
-![Studio em inglês com um projeto de exemplo](docs/screenshots/studio-en.png)
+![Retomar mostra a divergência entre a fonte da decisão e o arquivo atual](docs/screenshots/flow/resume.png)
 
-1. Adicione um repositório Git. Em **Contexto**, capture um arquivo de texto sem segredos.
-2. Em **Retomada**, registre uma decisão humana e escolha a captura como prova. A promoção canônica é explícita. Edite o arquivo e use **Atualizar Git** ou reabra o aplicativo.
-3. Confira a comparação com o original. Registrar conflito prepara uma revisão local para confirmação. Manter ou corrigir captura a nova versão antes da aprovação. A promoção precisa ser escolhida de novo.
-4. Em **Contexto**, confira o destino, a versão, as omissões e o orçamento antes de autorizar uma entrega. Cada leitura revalida o escopo. A troca de projeto revoga concessões de contexto.
+1. Adicione um repositório Git. Em **Retomar**, escolha **Guardar decisão** e preencha o texto, a autoria e o motivo.
+2. Indique o caminho relativo de um arquivo sem segredos e use **Capturar e anexar**. Confira o trecho antes de confirmar e salvar. A promoção canônica é explícita. Edite o arquivo e use **Atualizar Git** ou reabra o aplicativo.
+3. Confira a comparação com o original. Use **Revisar mudança** para preparar uma tarefa de correção, revisar a decisão, adiar ou registrar um conflito local. A tarefa só será executada mediante uma ação separada. A promoção precisa ser escolhida de novo.
+4. Em **Agentes → Preparar contexto para o agente**, confira o destino, a versão, as omissões e o orçamento antes de autorizar uma entrega. Cada leitura revalida o escopo. A troca de projeto revoga concessões de contexto.
 5. Em **Studio**, abra um arquivo com **Ctrl+P**. Confira **Fonte da decisão** quando houver evidência vinculada. Compare o rascunho, salve com **Ctrl+S** e revise a alteração no Git. Em **Impacto**, compare a worktree atual com outra pasta cadastrada ou um plano. No botão da branch, crie uma referência, troque de branch local ou abra uma nova worktree.
 
 Dados locais em `%LOCALAPPDATA%\br.laplace.desktop`. Antes de experimentar, feche o LapLace e os gateways e preserve a pasta inteira. Evite material privado em pacotes. Workspace Dev não comprova isolamento e o modo estrito permanece bloqueado. Consulte [evidências, privacidade, recuperação e limites](docs/integration/BETA.md), [Studio](docs/integration/STUDIO.md) e [estado técnico](docs/planning/STATUS.md).
@@ -42,7 +44,7 @@ node node_modules/@tauri-apps/cli/tauri.js build --ci --no-sign --target x86_64-
 Pop-Location
 ```
 
-O instalador fica em `apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Laplace_0.1.0_x64-setup.exe`. O compilador também gera `laplace.exe` no diretório `release`. GitHub Actions usa Windows Server 2025 com MSVC x64 e disponibiliza o instalador como artefato `laplace-windows-x64-nsis` por 14 dias, após o smoke automatizado. O workflow roda em pushes e pull requests para `main` e `feat/desktop-foundation`, com cache do store pnpm e dos downloads do Cargo. [Imagem do runner Windows](https://github.com/actions/runner-images/blob/main/README.md)
+O instalador fica em `apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Laplace_0.1.0_x64-setup.exe`. O compilador também gera `laplace.exe` no diretório `release`. GitHub Actions usa Windows Server 2025 com MSVC x64 e disponibiliza o instalador como artefato `laplace-windows-x64-nsis` por 14 dias, após o smoke automatizado. O workflow roda em pushes e pull requests para `main` e `feat/desktop-foundation`, além de pushes para `beta/retomada-verificavel`, com cache do store pnpm e dos downloads do Cargo. [Imagem do runner Windows](https://github.com/actions/runner-images/blob/main/README.md)
 
 O alvo GNU é uma opção de validação local quando GCC e windres do MinGW-w64 estão no PATH. Seu instalador fica no mesmo caminho sob `target/x86_64-pc-windows-gnu`. O Tauri inclui `WebView2Loader.dll` no bundle GNU e o binding utiliza o loader estático no MSVC. Os resultados dos dois alvos devem ser registrados separadamente. [Binding WebView2 e diferenças de link](https://github.com/wravery/webview2-rs#cross-compilation)
 

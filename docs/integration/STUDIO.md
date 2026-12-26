@@ -1,10 +1,14 @@
 # Studio no Windows
 
+## Continuidade
+
+Selecione código para preparar uma tarefa, consultar o agente ou guardar uma decisão. A linha inicial orienta a seleção do trecho capturado. Confira as linhas e o conteúdo da prévia antes de aprovar. O botão **Capturar e anexar** lê o arquivo inteiro salvo. O índice Git e o rascunho do CodeMirror são versões independentes. Consulte o [roteiro e a matriz](FLOW.md).
+
 ## Decisão para a RC
 
 O Explorer de F4 observa a topologia Git e o Pre-Flight verifica a base de um plano. Antes deste incremento, para saber se outra worktree cadastrada também alterou um alvo, o autor precisava abrir Alterações Git em cada pasta, anotar nomes e cruzá-los com o plano. A aba **Studio** permite comparar as duas leituras e os alvos de um plano da pasta atual em uma única tela. Funciona também com uma só pasta, por exemplo para identificar quando um plano toca a fonte da decisão exibida na Retomada.
 
-1. Adicione a pasta principal e uma worktree vinculada ao Workspace. Reabra o projeto depois de adicionar a segunda pasta.
+1. Abra a pasta principal. Se ainda não houver outra worktree cadastrada, use **Studio → Impacto → Cadastrar worktree** para escolher uma pasta vinculada. O Studio volta a consultar a identidade do projeto atual.
 2. Em **Studio → Impacto**, selecione a outra pasta e escolha **Analisar alterações**. A seleção por si só não lê a outra worktree. Confira os horários e os dois HEADs.
 3. Se houver plano salvo, selecione-o para destacar os alvos. Abra **Alterações Git** para inspecionar a pasta atual ou **Supervisão** para revalidar o plano. Repita a análise após modificar os arquivos.
 
