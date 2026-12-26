@@ -48,6 +48,7 @@ export type DecisionRecordInput = IdentityScope & {
   reason: string;
   humanConfirmed: boolean;
   promoteCanonical?: boolean;
+  expectedPresentSha256?: string;
   effectiveAt?: string;
   evidence: DecisionEvidenceInput;
 };
@@ -61,7 +62,7 @@ export type DecisionListResult = {
 export type DecisionDetailResult = {
   scope: IdentityScope;
   assertionId: string;
-  revisions: ResumeDecision[];
+  revisions: (ResumeDecision & { reason?: string })[];
 };
 
 export type DecisionPurgeInput = IdentityScope & {
@@ -207,6 +208,7 @@ export function parseDecisionRequest(
         reason,
         humanConfirmed,
         promoteCanonical,
+        expectedPresentSha256,
         effectiveAt,
         evidence,
       } = raw;
@@ -214,6 +216,10 @@ export function parseDecisionRequest(
         !isRequestId(requestId) ||
         !(assertionId === null || isProjectId(assertionId)) ||
         !isCount(expectedRevision) ||
+        (expectedPresentSha256 !== undefined &&
+          (!evidence ||
+            typeof expectedPresentSha256 !== "string" ||
+            !/^[a-f0-9]{64}$/.test(expectedPresentSha256))) ||
         !boundedNonEmpty(content, 8_192) ||
         !boundedNonEmpty(author, 128) ||
         !boundedNonEmpty(reason, 512) ||
@@ -242,6 +248,8 @@ export function parseDecisionRequest(
         humanConfirmed,
         evidence,
       };
+      if (expectedPresentSha256 !== undefined)
+        parsed.expectedPresentSha256 = expectedPresentSha256;
       if (promoteCanonical !== undefined) {
         parsed.promoteCanonical = promoteCanonical;
       }
@@ -387,6 +395,7 @@ export function isDecisionResult(
         value.revisions.every(
           (item) =>
             isResumeDecision(item, scope.projectId) &&
+            (!("reason" in item) || boundedNonEmpty(item.reason, 512)) &&
             item.assertionId === assertionId,
         )
       );

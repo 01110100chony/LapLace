@@ -639,3 +639,60 @@ test(
     await restored.close();
   },
 );
+test("E08 • reviewed bytes must still match on approval", async (t) => {
+  const env = await fixture(t),
+    root = await env.repository("recheck");
+  const path = "api.ts",
+    file = join(root, path);
+  await writeFile(file, 'export const amountUnit = "cents";\n');
+  git(root, "add", ".");
+  git(root, "commit", "-qm", "api");
+  const client = env.start();
+  const { id: projectId } = await client.request("workspace.addLocal", {
+    path: root,
+  });
+  const { scope } = await client.request("project.identity", { projectId });
+  const snap = await client.request("context.capture", {
+    projectId,
+    paths: [path],
+  });
+  const entry = snap.entries[0]!;
+  assert.equal(entry.outcome, "included");
+  const data = {
+    ...scope,
+    requestId: "checked-first",
+    assertionId: null,
+    expectedRevision: 0,
+    humanConfirmed: true,
+    author: "Local",
+    reason: "API",
+    content: "A API envia valores em centavos",
+    evidence: {
+      path,
+      chunk: 0,
+      contextId: snap.contextId,
+      sha256: entry.sha256,
+    },
+    expectedPresentSha256: entry.sha256,
+  };
+  const first = await client.request("decision.record", data);
+  await writeFile(file, 'export const amountUnit = "dollars";\n');
+  await assert.rejects(
+    client.request("decision.record", {
+      ...data,
+      requestId: "checked-second",
+      assertionId: first.assertionId,
+      expectedRevision: 1,
+    }),
+    /decision_conflict/,
+  );
+  assert.equal(
+    (
+      await client.request("decision.get", {
+        ...scope,
+        assertionId: first.assertionId,
+      })
+    ).revisions.length,
+    1,
+  );
+});

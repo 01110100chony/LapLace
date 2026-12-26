@@ -314,23 +314,27 @@ export type BuiltF1LegacyFixture = {
 
 export async function prepareLegacySidecarRuntime(
   targetDir: string,
+  revision: string = LEGACY_SIDECAR_REVISION,
 ): Promise<LegacySidecarRuntime> {
   const resolvedCommit = gitReadOnly(
     REPO_ROOT,
     "rev-parse",
     "--verify",
-    `${LEGACY_SIDECAR_REVISION}^{commit}`,
+    `${revision}^{commit}`,
   );
-  assert.equal(resolvedCommit, LEGACY_SIDECAR_REVISION);
+  assert.equal(resolvedCommit, revision);
 
   const rawTreeBuffer = gitReadOnlyBuffer(REPO_ROOT, [
     "ls-tree",
     "-r",
     "-z",
     "--full-tree",
-    LEGACY_SIDECAR_REVISION,
+    revision,
     "--",
     ...LEGACY_RUNTIME_PATHS,
+    ...(revision === LEGACY_SIDECAR_REVISION
+      ? []
+      : ["packages/core/src", "packages/core/package.json"]),
   ]);
   const rawTree = rawTreeBuffer.toString("utf8");
   const records = rawTree.split("\0");
@@ -380,7 +384,11 @@ export async function prepareLegacySidecarRuntime(
   const scopeDir = join(targetDir, "node_modules", "@laplace");
   await mkdir(scopeDir, { recursive: true });
   const linkType = process.platform === "win32" ? "junction" : "dir";
-  for (const pkg of ["contracts", "agents"] as const) {
+  for (const pkg of [
+    "contracts",
+    "agents",
+    ...(revision === LEGACY_SIDECAR_REVISION ? [] : ["core"]),
+  ]) {
     await symlink(
       join(targetDir, "packages", pkg),
       join(scopeDir, pkg),
@@ -396,7 +404,7 @@ export async function prepareLegacySidecarRuntime(
   );
 
   return {
-    revision: LEGACY_SIDECAR_REVISION,
+    revision,
     root: targetDir,
     entry,
     fileCount: entries.length,

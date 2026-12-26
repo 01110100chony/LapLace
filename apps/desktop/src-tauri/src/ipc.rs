@@ -1550,6 +1550,8 @@ pub enum ResumeRequest {
         #[serde(skip_serializing_if = "Option::is_none")]
         promote_canonical: Option<bool>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        expected_present_sha256: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         effective_at: Option<String>,
         evidence: Option<DecisionEvidenceRefInput>,
     },

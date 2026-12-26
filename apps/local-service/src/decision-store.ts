@@ -703,7 +703,10 @@ export function createDecisionStore(
         return {
           scope,
           assertionId,
-          revisions: rows.map((row) => toResumeDecision(scope, row)),
+          revisions: rows.map((row) => ({
+            ...toResumeDecision(scope, row),
+            reason: row.reason,
+          })),
         };
       });
     },

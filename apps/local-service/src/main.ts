@@ -287,6 +287,19 @@ async function respond(line: string): Promise<Response> {
       return { ...envelope, operation: request.operation, ok: true, data };
     }
     if (request.operation === "decision.record") {
+      if (request.expectedPresentSha256 && request.evidence) {
+        const { projectId, bindingId, worktreeId } = request;
+        const live = await resumeService.comparePresent(
+          { projectId, bindingId, worktreeId },
+          request.evidence,
+        );
+        if (
+          live.present.state !== "available" ||
+          live.present.sha256 !== request.expectedPresentSha256
+        ) {
+          throw new GitError("decision_conflict");
+        }
+      }
       const data = withCatalog((store) => store.decisions.record(request));
       return { ...envelope, operation: request.operation, ok: true, data };
     }
