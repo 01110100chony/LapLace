@@ -4,9 +4,9 @@ Base beta/retomada-verificavel em 9a48988. Matriz iniciada antes da alteração 
 
 | Capacidade                                               | Caminho anterior    | Novo caminho                    | Estado anterior | Teste  | Estado final                            | Evidência              |
 | -------------------------------------------------------- | ------------------- | ------------------------------- | --------------- | ------ | --------------------------------------- | ---------------------- |
-| Abrir, recentes, busca                                   | Workspace           | Workspace                       | local           | E01    | janela e cadastro IPC                   | Home                   |
+| Abrir, recentes, busca                                   | Workspace           | Workspace                       | local           | E01    | janela, diálogo e IPC                   | Home                   |
 | Clonar                                                   | Workspace           | Workspace                       | GitHub          | E01    | preservado, sem clone remoto            | CloneDialog            |
-| Erro e relocalização                                     | Retomada            | Retomar                         | local           | E02    | erro IPC e serviço                      | ProjectFolderDialog    |
+| Erro e relocalização                                     | Retomada            | Retomar                         | local           | E02    | janela e serviço                        | ProjectFolderDialog    |
 | Idioma, tema e movimento                                 | Preferências        | Preferências                    | local           | E15    | idioma na janela, demais por inspeção   | SettingsView           |
 | Paleta e links internos                                  | Ctrl+K              | Ctrl+K                          | local           | E15    | janela e testes de rota                 | App                    |
 | Próxima ação e Git                                       | Retomada            | Retomar                         | local           | E03    | janela e serviço                        | ResumeCockpit          |

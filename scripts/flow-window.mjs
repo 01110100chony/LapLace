@@ -54,29 +54,51 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
   git(repo, "commit", "-qm", "initial");
   let proc, b, p, cdp;
   async function launch() {
-    const port = 20000 + Math.floor(Math.random() * 20000);
+    // Let WebView2 bind an available loopback port. A fixed/random port can
+    // collide with a reservation on Windows Server. Match only this QA profile.
+    const portFile = path.join(catalog, "EBWebView", "DevToolsActivePort");
+    function readEndpoint() {
+      try {
+        return fs.readFileSync(portFile, "utf8");
+      } catch (error) {
+        // WebView2 holds an exclusive handle while writing the new endpoint.
+        if (["ENOENT", "EBUSY", "EACCES", "EPERM"].includes(error.code))
+          return "";
+        throw error;
+      }
+    }
+    const oldPort = readEndpoint();
     proc = spawn(exe, [], {
-      windowsHide: true,
+      windowsHide: !installed,
+      stdio: "inherit",
       env: {
         ...process.env,
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
-          "--remote-debugging-port=" + port,
+          "--disable-gpu --force-renderer-accessibility --remote-debugging-port=0",
       },
     });
-    const url = "http://127.0.0.1:" + port;
-    for (let n = 0; n < 150; n++) {
+    let endpoint;
+    for (let n = 0; n < 300; n++) {
       if (proc.exitCode !== null) throw Error("App exited " + proc.exitCode);
-      if (
-        await globalThis
-          .fetch(url + "/json/list")
-          .then((r) => r.json())
-          .then((items) => items.some((i) => /tauri.localhost/.test(i.url)))
-          .catch(() => false)
-      )
-        break;
+      const current = readEndpoint();
+      if (current && current !== oldPort) {
+        const [port, route] = current.trim().split(/\r?\n/);
+        if (
+          /^\d+$/.test(port) &&
+          /^\/devtools\/browser\/[a-f0-9-]+$/i.test(route)
+        ) {
+          endpoint = "ws://127.0.0.1:" + port + route;
+          break;
+        }
+      }
       await delay(150);
     }
-    b = await chromium.connectOverCDP(url);
+    assert(
+      endpoint,
+      "WebView2 did not publish a debugging endpoint. Profile created: " +
+        fs.existsSync(path.dirname(portFile)),
+    );
+    b = await chromium.connectOverCDP(endpoint, { timeout: 15000 });
     const ctx = b.contexts()[0];
     p = ctx.pages()[0] || (await ctx.waitForEvent("page", { timeout: 10000 }));
     await p.waitForURL(/tauri.localhost/, { timeout: 10000 });
@@ -125,6 +147,10 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
       .first()
       .waitFor({ state: "hidden" });
     await shot("empty");
+    if (process.argv[2] === "picker") {
+      await checkNativePicker();
+      return;
+    }
     await stop();
     const s = service();
     await assert.rejects(s.request("workspace.addLocal", { path: env.root }));
@@ -628,6 +654,80 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
     throw err;
   } finally {
     await stop();
+  }
+  async function checkNativePicker() {
+    assert(!installed, "Picker requires the local GNU QA build");
+    async function select(target) {
+      const picker = spawn(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-File",
+          "scripts/flow-picker.ps1",
+          "-AppId",
+          String(proc.pid),
+          "-Target",
+          target,
+        ],
+        { windowsHide: true, stdio: "inherit" },
+      );
+      const exited = once(picker, "exit");
+      await click("Selecionar pasta");
+      assert.equal((await exited)[0], 0);
+    }
+    await click("Adicionar projeto");
+    const invalid = path.join(env.root, "not-git");
+    fs.mkdirSync(invalid);
+    await select(invalid);
+    await p
+      .getByText(/não pertence a um repositório Git/)
+      .first()
+      .waitFor();
+    await shot("invalid");
+    await select(repo);
+    await button("Guardar decisão").waitFor();
+    await shot("registered");
+    await stop();
+    const client = service();
+    const catalogBefore = await client.request("workspace.list");
+    const projectId = catalogBefore.selectedProjectId;
+    assert(projectId);
+    const before = (await client.request("project.identity", { projectId }))
+      .scope;
+    await client.close();
+    const moved = path.join(env.root, "Invoice-Moved");
+    fs.renameSync(repo, moved);
+    await launch();
+    await click("Relocalizar pasta");
+    await select(moved);
+    await p
+      .locator("dialog.import-dialog[open]")
+      .waitFor({ state: "detached" });
+    await p.getByText("Vínculo verificado", { exact: true }).first().waitFor();
+    await button("Guardar decisão").waitFor();
+    await shot("relocated");
+    await stop();
+    await launch();
+    await p.getByText("Vínculo verificado", { exact: true }).first().waitFor();
+    await button("Guardar decisão").waitFor();
+    await click("Studio");
+    await click(/Abrir arquivo api.ts/);
+    const editor = p.getByRole("textbox", { name: /Editor de api/ });
+    await editor.waitFor();
+    await shot("studio");
+    await stop();
+    const verify = service();
+    const list = await verify.request("workspace.list");
+    assert.equal(list.selectedProjectId, projectId);
+    assert.equal(list.projects.length, 1);
+    assert.equal(
+      fs.realpathSync.native(list.projects[0].root),
+      fs.realpathSync.native(moved),
+    );
+    const after = (await verify.request("project.identity", { projectId }))
+      .scope;
+    assert.deepEqual(after, before);
+    await verify.close();
   }
   async function archiveProfile() {
     if (fs.existsSync(path.join(catalog, ".synthetic"))) {
