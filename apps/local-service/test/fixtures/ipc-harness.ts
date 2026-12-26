@@ -125,7 +125,13 @@ export async function fixture(t: TestContext) {
   const stores = new Set<() => Promise<unknown>>();
   t.after(async () => {
     await Promise.all([...stores].map((stop) => stop()));
-    await rm(root, { recursive: true, force: true });
+    // On Windows a departing Git child can still hold its working directory.
+    await rm(root, {
+      recursive: true,
+      force: true,
+      maxRetries: 8,
+      retryDelay: 100,
+    });
   });
 
   return {

@@ -321,9 +321,7 @@ export function Home({
                       <button
                         className="catalog-studio"
                         type="button"
-                        aria-label={
-                          "Abrir " + project.name + " " + tr("no Studio")
-                        }
+                        aria-label={tr("Abrir {0} no Studio", project.name)}
                         title={tr("Abrir no Studio")}
                         onClick={() => open(project, "studio")}
                       >

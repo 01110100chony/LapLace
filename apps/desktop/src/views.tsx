@@ -390,7 +390,12 @@ export function ProjectView({
               showDecision={() => onSection("overview")}
               impact={(openFile) => (
                 <StudioView
-                  key={resume?.computedAt}
+                  // A late summary must not discard an impact scan started after registration.
+                  key={JSON.stringify([
+                    observation?.head,
+                    observation?.branch,
+                    identity.worktrees,
+                  ])}
                   identity={identity}
                   resume={resume}
                   working={workingClient}

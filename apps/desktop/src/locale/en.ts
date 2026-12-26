@@ -134,7 +134,7 @@ export const english: Readonly<Record<string, string>> = {
   "A ação proativa exige opt-in ativo, janela UTC permitida e modo app fechado desativado (disabled_deferred).":
     "The proactive action requires active opt-in, UTC window allowed and closed app mode disabled (disabled_deferred).",
   "A base Git divergiu entre as worktrees da Arena; o ensaio comparativo foi invalidado.":
-    "The Git base diverged among the Arena workstrees; the comparative trial was invalidated.",
+    "The Git base diverged among the Arena worktrees; the comparative trial was invalidated.",
   "A base Git ou o digest mudou desde o plano; refaça o Pre-Flight antes de executar.":
     "The Git or digest base has changed since the plan; remake Pre-Flight before running.",
   "A captura Git está indisponível ou não passou na verificação de integridade.":
@@ -321,7 +321,7 @@ export const english: Readonly<Record<string, string>> = {
   "Afirmações removidas": "Affirmations removed",
   Afirmações: "Claims",
   "Agendar avaliação local": "Schedule local evaluation",
-  "Agentes e worktrees": "Agents and workstrees",
+  "Agentes e worktrees": "Agents and worktrees",
   "Agentes · prévia": "Staff",
   Agentes: "Agents",
   "Aguardando aprovação": "Awaiting approval",
@@ -339,7 +339,7 @@ export const english: Readonly<Record<string, string>> = {
     "Stand by or cancel the clone in progress.",
   "Alerta de desvio": "Detour alert",
   Alta: "High",
-  "Alterado nas duas worktrees": "Changed in both workstrees",
+  "Alterado nas duas worktrees": "Changed in both worktrees",
   "Alterado · requer nova aprovação": "Changed · requires new approval",
   "Alterações Git": "Git Changes",
   "Alterações locais": "Local changes",
@@ -433,7 +433,7 @@ export const english: Readonly<Record<string, string>> = {
   "Autorizo avaliar os sinais neste horário enquanto o aplicativo estiver aberto.":
     "I authorize you to evaluate the signals at this time while the app is open.",
   "Autorizo criar as duas worktrees sem aplicar alterações no checkout original.":
-    "I allow you to create the two workstrees without applying changes to the original checkout.",
+    "I authorize creation of both worktrees without changing the original checkout.",
   "Autorizo salvar uma cópia preventiva e aplicar o diff aprovado na worktree de origem.":
     "I authorize to save a preventive copy and apply the approved diff to the worktree of origin.",
   "Avaliar casos de teste e reverter estratégia":
@@ -465,7 +465,7 @@ export const english: Readonly<Record<string, string>> = {
   "Branch na leitura do cockpit": "Branch on cockpit reading",
   "Branch observada": "Watched Branch",
   "Branch {0} criada em {1}.": "Created branch {0} at {1}.",
-  "Branches e worktrees ·": "Branches and workstrees ·",
+  "Branches e worktrees ·": "Branches and worktrees ·",
   "Branches e worktrees": "Branches and worktrees",
   "Busca MCP (search)": "MCP Search (search)",
   "Busca adaptativa": "Adaptive search",
@@ -530,7 +530,7 @@ export const english: Readonly<Record<string, string>> = {
   "Carregando comparação…": "Loading comparison...",
   "Carregando fontes…": "Loading sources...",
   "Carregando histórico…": "Loading history...",
-  "Carregando o Laboratório…": "Charging the lab...",
+  "Carregando o Laboratório…": "Loading the lab…",
   "Carregando o cenário…": "Loading scenario...",
   "Carregando tarefas…": "Loading tasks...",
   Carregando: "Loading",
@@ -1157,7 +1157,7 @@ export const english: Readonly<Record<string, string>> = {
     "There is already a folder or file in this destination. Choose another parent folder.",
   "KiB de fontes por consulta · um arquivo inteiro ou um trecho por caminho":
     "source KiB by query · an entire file or a snippet by path",
-  "Laboratório e prévias": "Laboratory and Priors",
+  "Laboratório e prévias": "Lab and previews",
   Laboratório: "Lab",
   "Lacuna de evidência": "Evidence gap",
   "Lacuna na evidência": "Lacuna in evidence",
@@ -1998,7 +1998,7 @@ export const english: Readonly<Record<string, string>> = {
   "Worktree proposta": "Proposed Worktree",
   "Worktree removida": "Worktree removed",
   "Worktree sem vínculo": "Unbound Worktree",
-  "Worktrees dedicadas ativas:": "Active dedicated workstrees:",
+  "Worktrees dedicadas ativas:": "Active dedicated worktrees:",
   "Zoom {0}%. Redefinir para 100%": "Zoom {0} %. Reset to 100%",
   "afirmação canônica": "canonical affirmation",
   "afirmação local": "local statement",
@@ -2060,7 +2060,7 @@ export const english: Readonly<Record<string, string>> = {
   "leituras de fonte permitidas)": "Source readings allowed)",
   médio: "medium",
   "na linha": "on line",
-  "no Studio": "at Studio",
+  "Editar {0} no Studio": "Edit {0} in Studio",
   sim: "yes",
   não: "no",
   nó: "node",
@@ -2101,7 +2101,7 @@ export const english: Readonly<Record<string, string>> = {
   "workspace-flow workbench": "workspace-flow workspace",
   "worktree principal": "main worktree",
   "worktree vinculada": "worktree linked",
-  "worktrees no repositório": "workstrees in the repository",
+  "worktrees no repositório": "worktrees in the repository",
   "{0} B dentro do limite": "{0} B within limit",
   "{0} Confira o disco ou copie o rascunho antes de recarregar.":
     "{0} Check out the disk or copy the draft before reloading.",

@@ -77,7 +77,18 @@ jobs:
           $bundle = 'apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis'
           $installer = @(Get-ChildItem -LiteralPath $bundle -Filter '*-setup.exe' -File)
           if ($installer.Count -ne 1) { throw 'Expected one NSIS installer.' }
-          ./scripts/smoke-windows.ps1 -Installer $installer[0].FullName
+          # WebView2 150+ ignores debugging flags in elevated hosts. Run the
+          # installer and the complete window test as a standard desktop user.
+          # https://github.com/tauri-apps/wry/issues/1782
+          $archive = Join-Path $env:RUNNER_TEMP 'gsudo.portable.zip'
+          $tool = Join-Path $env:RUNNER_TEMP 'gsudo'
+          Invoke-WebRequest -Uri 'https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '21130bf178d7b9891207f00bff56f05b6b363ce9cec7b2d084e45fb12ee51f44') {
+            throw 'Unexpected gsudo archive digest.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $tool
+          & "$tool/x64/gsudo.exe" --integrity Medium --direct --wait pwsh.exe -NoProfile -NonInteractive -File ./scripts/smoke-windows.ps1 -Installer $installer[0].FullName -RequireHosted
+          if ($LASTEXITCODE -ne 0) { throw "Windows smoke failed ($LASTEXITCODE)." }
       - uses: actions/upload-artifact@v7
         if: failure() && steps.smoke.outcome == 'failure'
         with:

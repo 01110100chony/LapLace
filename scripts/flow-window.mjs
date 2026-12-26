@@ -32,7 +32,6 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
   );
   const catalog = path.join(process.env.LOCALAPPDATA, id);
   assert(!fs.existsSync(catalog), "Use a fresh QA identifier");
-  t.after(archiveProfile);
   const out =
     (installed ? "window-evidence/" : ".validation/flow/") +
     (process.argv[2] || "before");
@@ -52,11 +51,20 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
     fs.writeFileSync(path.join(repo, "sample-" + i + ".ts"), "// local\n");
   git(repo, "add", ".");
   git(repo, "commit", "-qm", "initial");
+  // Give the browser its own non-default user-data folder on every platform.
+  // Keep it stable across launches of a single scenario to test preferences.
+  const browserProfile = path.join(catalog, "qa-browser");
+  fs.mkdirSync(catalog);
+  fs.writeFileSync(path.join(catalog, ".synthetic"), "test", { flag: "wx" });
   let proc, b, p, cdp;
   async function launch() {
     // Let WebView2 bind an available loopback port. A fixed/random port can
     // collide with a reservation on Windows Server. Match only this QA profile.
-    const portFile = path.join(catalog, "EBWebView", "DevToolsActivePort");
+    const portFile = path.join(
+      browserProfile,
+      "EBWebView",
+      "DevToolsActivePort",
+    );
     function readEndpoint() {
       try {
         return fs.readFileSync(portFile, "utf8");
@@ -73,6 +81,7 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
       stdio: "inherit",
       env: {
         ...process.env,
+        WEBVIEW2_USER_DATA_FOLDER: browserProfile,
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
           "--disable-gpu --force-renderer-accessibility --remote-debugging-port=0",
       },
@@ -92,6 +101,22 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
         }
       }
       await delay(150);
+    }
+    if (!endpoint && installed) {
+      // Only report flag presence, never browser arguments or WebSocket URLs.
+      const probe = spawn(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "$items = Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.ParentProcessId -eq " +
+            proc.pid +
+            " }; foreach ($item in $items) { Write-Output ('WebView2 browser: debug flag ' + $item.CommandLine.Contains('--remote-debugging-port=') + ', test folder ' + $item.CommandLine.Contains('qa-browser')) }",
+        ],
+        { windowsHide: true, stdio: "inherit" },
+      );
+      await once(probe, "exit");
     }
     assert(
       endpoint,
@@ -139,7 +164,6 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
     });
   try {
     await launch();
-    fs.writeFileSync(path.join(catalog, ".synthetic"), "test");
     await button(/Adicionar projeto|Abrir pasta|Adicionar pasta/).waitFor();
     await p.getByText("Conectado", { exact: true }).first().waitFor();
     await p
@@ -169,6 +193,14 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
     await button("Atualizar Git").waitFor();
     await button(/Registrar decisão|Guardar decisão/).waitFor();
     await shot("first");
+    if (process.argv[2] === "impact") {
+      await impact();
+      return;
+    }
+    if (process.argv[2] === "keys") {
+      await keyboard();
+      return;
+    }
     if (process.argv[2]?.startsWith("task")) {
       await click("Studio");
       await click(/Abrir arquivo api.ts/);
@@ -190,6 +222,11 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
     await reason.fill("Contrato de faturamento");
     await shot("draft");
     if (process.argv[2]) {
+      await click("Fechar janela");
+      await button("Descartar e fechar").waitFor();
+      await shot("close-warning");
+      await click("Continuar trabalhando");
+      assert.equal(await reason.inputValue(), "Contrato de faturamento");
       assert.equal(
         await p.getByRole("button", { name: "Salvar decisão" }).isDisabled(),
         true,
@@ -654,37 +691,208 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
     throw err;
   } finally {
     await stop();
+    await archiveProfile();
+  }
+  async function impact() {
+    assert(!installed, "Impact requires the local GNU QA build");
+    await click("Studio");
+    await click(/Branches e worktrees/);
+    const operation = p.getByLabel("Operação", { exact: true });
+    const name = p.getByLabel("Nome da branch", { exact: true });
+    await name.fill("qa-impact");
+    await click("Criar branch");
+    await p.getByText(/Branch qa-impact criada/).waitFor();
+    await operation.selectOption("switch");
+    await name.fill("qa-impact");
+    await click("Confirmar troca");
+    await button(/Branches e worktrees .*qa-impact/).waitFor();
+    assert.equal(git(repo, "branch", "--show-current").trim(), "qa-impact");
+    await shot("switched");
+    const other = path.join(env.root, "peer-impact");
+    git(repo, "worktree", "add", "-b", "qa-peer", other, "HEAD");
+    fs.writeFileSync(path.join(other, "api.ts"), "// peer\n");
+    fs.writeFileSync(file, changed);
+    const before = [
+      git(repo, "status", "--porcelain"),
+      git(repo, "rev-parse", "HEAD"),
+      git(repo, "ls-files", "--stage"),
+    ];
+    await click("Impacto");
+    await click("Analisar alterações");
+    await button("Repetir análise").waitFor();
+    await shot("single");
+    await click("Cadastrar worktree");
+    await selectFolder(other);
+    const compare = p.getByLabel("Comparar a pasta atual com");
+    await compare.waitFor();
+    await compare.selectOption({ index: 1 });
+    await click(/Analisar alterações|Repetir análise/);
+    const overlap = p.getByText("Alterado nas duas worktrees").first();
+    await overlap.waitFor();
+    await overlap.scrollIntoViewIfNeeded();
+    await shot("overlap");
+    assert.deepEqual(
+      [
+        git(repo, "status", "--porcelain"),
+        git(repo, "rev-parse", "HEAD"),
+        git(repo, "ls-files", "--stage"),
+      ],
+      before,
+    );
+    assert.equal(fs.readFileSync(file, "utf8"), changed);
+    assert.equal(
+      fs.readFileSync(path.join(other, "api.ts"), "utf8"),
+      "// peer\n",
+    );
+    await p.getByLabel("Worktree ativa").selectOption({ index: 1 });
+    await button(/Branches e worktrees .*qa-peer/).waitFor();
+    await click(/Abrir arquivo api.ts/);
+    await p.getByText("// peer", { exact: true }).first().waitFor();
+    await shot("opened");
+  }
+  async function keyboard() {
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    const press = (key) => p.keyboard.press(key);
+    async function tab(locator) {
+      await locator.waitFor();
+      for (let i = 0; i < 80; i++) {
+        if (
+          await locator.evaluate(
+            (el) => globalThis.document.activeElement === el,
+          )
+        )
+          return;
+        await press("Tab");
+      }
+      throw Error("Unreachable via keyboard: " + locator);
+    }
+    async function palette(label) {
+      await press("Control+k");
+      await p.locator("dialog[open] input").first().waitFor();
+      await p.keyboard.insertText(label);
+      await press("Enter");
+      await p.locator("dialog[open]").waitFor({ state: "hidden" });
+    }
+    await tab(button("Guardar decisão"));
+    await press("Control+k");
+    await p.locator("dialog[open] input").waitFor();
+    await press("Escape");
+    await p.locator("dialog[open]").waitFor({ state: "hidden" });
+    assert(
+      await button("Guardar decisão").evaluate(
+        (el) => el === globalThis.document.activeElement,
+      ),
+    );
+    await shot("focus");
+    await tab(button(/^Laboratório/));
+    await press("Enter");
+    await p
+      .getByRole("heading", { name: "Laboratório", exact: true })
+      .waitFor();
+    await shot("lab");
+    await tab(button("Preferências"));
+    await press("Enter");
+    const language = p.getByRole("combobox", { name: "Idioma do aplicativo" });
+    await tab(language);
+    await press("End");
+    await tab(button("Aplicar idioma"));
+    await press("Enter");
+    await button("Resume").waitFor();
+    await shot("english");
+    await palette("Open Invoice-API in Studio");
+    await button(/Branches and worktrees/).waitFor();
+    await button(/Open file api.ts/).waitFor();
+    assert.match(
+      await p
+        .getByLabel("Active Worktree")
+        .locator("option:checked")
+        .innerText(),
+      /Invoice-API/,
+    );
+    await shot("studio-en");
+    await palette("Settings");
+    const english = p.getByRole("combobox", { name: "App language" });
+    await tab(english);
+    await press("Home");
+    await tab(button("Apply language"));
+    await press("Enter");
+    await button("Retomar").waitFor();
+    await button(/Abrir arquivo api.ts/).waitFor();
+    await palette("Retomada");
+    await button("Atualizar Git").waitFor();
+    await button("Guardar decisão").waitFor();
+    await shot("returned");
+    for (const label of [
+      "Alterações Git",
+      "Tarefas",
+      "Consultar com Codex",
+      "Preparar contexto para o agente",
+      "Supervisão",
+      "Comparar propostas",
+      "Aprendizado",
+      "Alertas",
+      "Memória do projeto",
+      "capturar contexto",
+      "KGraph",
+      "Replay temporal",
+    ]) {
+      await palette(label);
+      if (label === "KGraph") {
+        await p
+          .locator("main")
+          .getByText(/KGraph/i)
+          .first()
+          .waitFor();
+        continue;
+      }
+      const name = label === "capturar contexto" ? "Contexto" : label;
+      await p
+        .locator('nav.flow-tabs button[aria-current="page"]')
+        .filter({ hasText: name })
+        .waitFor();
+      await p.getByRole("heading", { name, exact: true, level: 1 }).waitFor();
+      assert.equal(
+        await p
+          .locator("main")
+          .getByText(/\[object Object\]/)
+          .count(),
+        0,
+      );
+    }
+    await palette("Retomada");
+    await button("Guardar decisão").waitFor();
+  }
+  async function selectFolder(target) {
+    assert(!installed, "Picker requires GNU QA");
+    const picker = spawn(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-File",
+        "scripts/flow-picker.ps1",
+        "-AppId",
+        String(proc.pid),
+        "-Target",
+        target,
+      ],
+      { windowsHide: true, stdio: "inherit" },
+    );
+    const exited = once(picker, "exit");
+    await click("Selecionar pasta");
+    assert.equal((await exited)[0], 0);
   }
   async function checkNativePicker() {
     assert(!installed, "Picker requires the local GNU QA build");
-    async function select(target) {
-      const picker = spawn(
-        "powershell.exe",
-        [
-          "-NoProfile",
-          "-File",
-          "scripts/flow-picker.ps1",
-          "-AppId",
-          String(proc.pid),
-          "-Target",
-          target,
-        ],
-        { windowsHide: true, stdio: "inherit" },
-      );
-      const exited = once(picker, "exit");
-      await click("Selecionar pasta");
-      assert.equal((await exited)[0], 0);
-    }
     await click("Adicionar projeto");
     const invalid = path.join(env.root, "not-git");
     fs.mkdirSync(invalid);
-    await select(invalid);
+    await selectFolder(invalid);
     await p
       .getByText(/não pertence a um repositório Git/)
       .first()
       .waitFor();
     await shot("invalid");
-    await select(repo);
+    await selectFolder(repo);
     await button("Guardar decisão").waitFor();
     await shot("registered");
     await stop();
@@ -699,7 +907,7 @@ test("WebView2 • decision review", { timeout: 300000 }, async (t) => {
     fs.renameSync(repo, moved);
     await launch();
     await click("Relocalizar pasta");
-    await select(moved);
+    await selectFolder(moved);
     await p
       .locator("dialog.import-dialog[open]")
       .waitFor({ state: "detached" });

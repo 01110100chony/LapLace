@@ -17,4 +17,6 @@ The optional disk digest in a decision request allows the service to recheck the
 
 The release build keeps development runners disabled. The strict provider stays blocked without verified isolation. An offline preview is local. A grant addresses one destination and one manifest. Changing the destination requires a fresh preview and a separate authorization.
 
+For a disposable local GNU QA build, run `node scripts/flow-window.mjs picker` for registration and relocation, `node scripts/flow-window.mjs impact` for branch switching and the second worktree, and `node scripts/flow-window.mjs keys` for keyboard navigation. The `task` and `after` scenarios use independent repositories and test both outcomes of the decision review. The installed Windows job runs those two paths and a separate UI Automation check.
+
 See [the validation report](FLOW-TESTS.md) for the exact tested paths, unsupported cases, reproduction steps and limitations.

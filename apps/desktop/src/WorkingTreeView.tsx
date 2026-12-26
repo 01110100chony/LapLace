@@ -499,9 +499,7 @@ export function WorkingTreeView({
                       <button
                         type="button"
                         className="text-button"
-                        aria-label={
-                          "Editar " + change.path + " " + tr("no Studio")
-                        }
+                        aria-label={tr("Editar {0} no Studio", change.path)}
                         onClick={() => edit(change.path)}
                       >
                         {tr("Editar")}

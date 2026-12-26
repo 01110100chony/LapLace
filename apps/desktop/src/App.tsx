@@ -372,7 +372,7 @@ export function App() {
     })),
     ...projects.map((project): Command => ({
       id: "studio/" + project.id,
-      label: "Abrir " + project.name + " " + tr("no Studio"),
+      label: tr("Abrir {0} no Studio", project.name),
       scope: "Projeto",
       icon: "code",
       action: () => openProject(project, "studio"),

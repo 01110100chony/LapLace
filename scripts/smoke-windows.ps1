@@ -1,10 +1,20 @@
 # Run in a disposable Windows profile or in GitHub Actions.
 param(
     [Parameter(Mandatory)]
-    [string] $Installer
+    [string] $Installer,
+    [switch] $RequireHosted
 )
 
 $ErrorActionPreference = 'Stop'
+if ($RequireHosted) {
+    if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+        throw 'The installed window tests require a disposable GitHub runner.'
+    }
+    $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+    if ($principal.IsInRole([Security.Principal.WindowsBuiltinRole]::Administrator)) {
+        throw 'WebView2 window tests require a non-elevated process.'
+    }
+}
 $installer = (Resolve-Path -LiteralPath $Installer).Path
 $catalog = Join-Path ([System.IO.Path]::GetTempPath()) ('laplace-smoke-' + [Guid]::NewGuid())
 $app = Join-Path $catalog 'app'
@@ -184,12 +194,15 @@ try {
     if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
         $env:FLOW_APP = $app
         $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'flow/node_modules'
+        $failedChecks = @()
         foreach ($outcome in 'task', 'revision') {
             node (Join-Path $PSScriptRoot 'flow-window.mjs') $outcome
-            Assert-Smoke ($LASTEXITCODE -eq 0) "Installed WebView2 flow failed ($outcome)."
+            if ($LASTEXITCODE -ne 0) { $failedChecks += $outcome }
         }
+        # UI Automation exercises the installed native controls independently of CDP.
         node (Join-Path $PSScriptRoot 'smoke-window.mjs') $app
-        Assert-Smoke ($LASTEXITCODE -eq 0) 'Installed WebView2 window smoke failed.'
+        if ($LASTEXITCODE -ne 0) { $failedChecks += 'UI Automation' }
+        Assert-Smoke ($failedChecks.Count -eq 0) ("Installed window checks failed: " + ($failedChecks -join ', '))
     }
 } finally {
     if (Test-Path -LiteralPath $uninstaller -PathType Leaf) {
