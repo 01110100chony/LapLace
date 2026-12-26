@@ -182,6 +182,12 @@ try {
     Assert-Smoke ($LASTEXITCODE -eq 0 -and $sqlite.journal -eq 'delete' -and $sqlite.integrity -eq 'ok') 'Unexpected SQLite journal mode or integrity result.'
     Write-Output "Smoke passed. Node.js $version, SQLite $($sqlite.version) ($($sqlite.journal)). IPC, Git, preserved diff, context capture, FTS5, Codex history, local tasks, restart, recovery and EOF verified."
     if ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+        $env:FLOW_APP = $app
+        $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'flow/node_modules'
+        foreach ($outcome in 'task', 'revision') {
+            node (Join-Path $PSScriptRoot 'flow-window.mjs') $outcome
+            Assert-Smoke ($LASTEXITCODE -eq 0) "Installed WebView2 flow failed ($outcome)."
+        }
         node (Join-Path $PSScriptRoot 'smoke-window.mjs') $app
         Assert-Smoke ($LASTEXITCODE -eq 0) 'Installed WebView2 window smoke failed.'
     }

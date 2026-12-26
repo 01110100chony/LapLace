@@ -126,7 +126,9 @@ try {
     Save-LaplaceWindow 'studio'
     Write-Output 'Native UI Automation verified the changed decision and the source path in Studio.'
     # Use ASCII prefixes so the same selectors work in Windows PowerShell 5.
-    Invoke-LaplaceButton 'Intelig'
+    Invoke-LaplaceButton 'Agentes'
+    Wait-LaplaceText 'Comparar propostas'
+    Invoke-LaplaceButton 'Comparar propostas'
     Wait-LaplaceText 'Arena de hip'
     Save-LaplaceWindow 'arena'
     Invoke-LaplaceButton 'Replay'

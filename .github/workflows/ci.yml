@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/desktop-foundation]
+    branches: [main, feat/desktop-foundation, beta/retomada-verificavel]
   pull_request:
     branches: [main, feat/desktop-foundation]
 
@@ -64,9 +64,15 @@ jobs:
       - name: Build Tauri NSIS installer
         working-directory: apps/desktop
         run: node node_modules/@tauri-apps/cli/tauri.js build --ci --no-sign --target x86_64-pc-windows-msvc -- --locked
+      - name: Install Playwright driver for the disposable WebView2 profile
+        run: npm install --prefix "$env:RUNNER_TEMP/flow" --ignore-scripts --no-audit --no-fund playwright@1.61.1
+      - name: Exercise memory suggestions, recovery and paired checks in Edge
+        run: |
+          $env:NODE_PATH = Join-Path $env:RUNNER_TEMP 'flow/node_modules'
+          node apps/desktop/test/flow-browser.mjs
       - name: Verify installed sidecar, decision review and Studio
         id: smoke
-        timeout-minutes: 5
+        timeout-minutes: 12
         run: |
           $bundle = 'apps/desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis'
           $installer = @(Get-ChildItem -LiteralPath $bundle -Filter '*-setup.exe' -File)
@@ -82,7 +88,7 @@ jobs:
         if: always()
         with:
           name: laplace-window-evidence
-          path: window-evidence/*.png
+          path: window-evidence/**/*.png
           if-no-files-found: warn
       - uses: actions/upload-artifact@v7
         with:
