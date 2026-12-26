@@ -27,6 +27,7 @@ test("E03 • a blocking condition precedes review, source, interruption and con
   assert.equal(nextStep(sample("completed"), true), "review");
   assert.equal(nextStep(sample("failed"), true), "source");
   assert.equal(nextStep(sample("cancelled"), false), "interrupted");
+  assert.equal(nextStep(sample("timeout"), false), "interrupted");
   assert.equal(nextStep(sample("running"), false), "continue");
 });
 test("E15 • every former operational section remains addressable", () => {

@@ -309,6 +309,8 @@ export function App() {
     if (route.kind !== "project" || next !== section) {
       focusOnNavigation.current = true;
       setTaskProposal(undefined);
+      // Reconcile task reviews and disk edits made away from Resume.
+      if (next === "overview" && active) inspect(active);
     }
     setSection(next);
     if (selection?.id)

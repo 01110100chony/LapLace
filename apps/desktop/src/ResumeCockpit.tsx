@@ -579,7 +579,7 @@ export function ResumeCockpit({
             <code>{purgeReceipt.status}</code> · Tombstone:{" "}
             <code>{purgeReceipt.tombstoneId.slice(0, 12)}</code>
             {" " + tr("· Capturas compartilhadas preservadas:")}{" "}
-            {purgeReceipt.preservedSharedBlobs ? "sim" : tr("não")}
+            {purgeReceipt.preservedSharedBlobs ? tr("sim") : tr("não")}
             {" " + tr("· Escopo:")} <code>{purgeReceipt.scopeBoundary}</code>.
           </p>
         </section>
@@ -854,13 +854,15 @@ export function ResumeCockpit({
                 <VisualIcon name="decision" />
                 {" " + tr("Decisão registrada")}
               </h2>
-              <button
-                className="button"
-                disabled={!!draft || !!busyAction}
-                onClick={() => openForm(activeDecision)}
-              >
-                {activeDecision ? tr("Nova revisão") : tr("Registrar decisão")}
-              </button>
+              {(activeDecision || step !== "continue") && (
+                <button
+                  className="button"
+                  disabled={!!draft || !!busyAction}
+                  onClick={() => openForm(activeDecision)}
+                >
+                  {activeDecision ? tr("Nova revisão") : tr("Guardar decisão")}
+                </button>
+              )}
             </div>
 
             {!activeDecision ? (

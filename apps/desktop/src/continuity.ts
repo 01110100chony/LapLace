@@ -19,7 +19,10 @@ export function nextStep(resume: ResumeSummary, changed: boolean) {
   if (resume.nextAction.blockedByConflict) return "blocked";
   if (last?.state === "completed" && !last.reviewChoice) return "review";
   if (changed) return "source";
-  if (last && ["failed", "cancelled", "interrupted"].includes(last.state))
+  if (
+    last &&
+    ["failed", "cancelled", "interrupted", "timeout"].includes(last.state)
+  )
     return "interrupted";
   return "continue";
 }
