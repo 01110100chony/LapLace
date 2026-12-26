@@ -1,3 +1,4 @@
+import { useFlow } from "./flow";
 import { activeLocale, t as tr } from "./locale/index.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -61,10 +62,13 @@ export function ContextCompilerView({
   snapshot: ContextSnapshot | undefined;
   client: CompilerClient;
 }) {
+  const { fromTask } = useFlow();
   const [objective, setObjective] = useState(
-    tr("Qual é a decisão vigente e quais fontes sustentam a retomada?"),
+    fromTask
+      ? fromTask.title + " · " + fromTask.taskId + "\n" + fromTask.objective
+      : tr("Qual é a decisão vigente e quais fontes sustentam a retomada?"),
   );
-  const [destinationChoice, setDestinationChoice] = useState("codex_mock");
+  const [destinationChoice, setDestinationChoice] = useState("local_preview");
   const [customDestination, setCustomDestination] = useState(
     "destino_desconhecido",
   );
@@ -286,6 +290,17 @@ export function ContextCompilerView({
         reason: tr("Revogação explícita no cockpit F2"),
       });
       if (!isCurrentRequest(capturedScopeKey, capturedGen)) return;
+      setSelectedGrantId("");
+      setMcpPreview(null);
+      setMcpOpaqueRef("");
+      setBundle(null);
+      setHandoffEval(null);
+      setHandoffJson("");
+      setHandoffConfirmed(false);
+      setHumanConfirmed(false);
+      setUnconfinedConfirmed(false);
+      setPreview(null);
+      setGrants((old) => old.filter((g) => g.grantId !== grantId));
       await refreshGrantsAndAudits(scope, capturedScopeKey, capturedGen);
     } catch (error) {
       if (!isCurrentRequest(capturedScopeKey, capturedGen)) return;
@@ -514,7 +529,7 @@ export function ContextCompilerView({
   if (!scope) {
     return (
       <section className="panel" aria-labelledby="f2-compiler-heading">
-        <h3 id="f2-compiler-heading">{tr("Compilador de Contexto (F2)")}</h3>
+        <h3 id="f2-compiler-heading">{tr("Contexto para o agente")}</h3>
         <p className="empty">
           {tr(
             "Confirme o vínculo do checkout na Visão geral para compilar e autorizar contexto com escopo verificado.",
@@ -532,7 +547,7 @@ export function ContextCompilerView({
       <header className="section-heading">
         <div>
           <h3 id="f2-compiler-heading">
-            {tr("Compilador de Contexto, MCP & Handoff (F2)")}
+            {tr("Preparar contexto para o agente")}
           </h3>
           <p className="context-muted">
             {tr("Projeto") + " "}
@@ -551,6 +566,10 @@ export function ContextCompilerView({
           setUnconfinedConfirmed(false);
           setMcpPreview(null);
           setBundle(null);
+          setHandoffConfirmed(false);
+          setHandoffEval(null);
+          setHandoffJson("");
+          setSelectedGrantId("");
         }}
       >
         <fieldset disabled={busy} className="cockpit-form">
@@ -801,7 +820,7 @@ export function ContextCompilerView({
           />
 
           <PreFlightAstrolabe
-            title={tr("Prontidão de entrega F2")}
+            title={tr("Conferir antes de autorizar")}
             detail={statusLabels[preview.publicManifest.status]}
             conditions={[
               {

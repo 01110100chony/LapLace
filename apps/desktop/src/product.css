@@ -1,19 +1,15 @@
 .living-shell .shell-nav {
-  background: linear-gradient(175deg, var(--side), var(--surface-chrome));
+  background: var(--side);
 }
 .living-shell .shell-link[aria-current="page"] {
-  background: linear-gradient(
-    105deg,
-    var(--soft),
-    color-mix(in srgb, var(--accent) 6%, var(--side))
-  );
+  background: var(--soft);
   border-color: color-mix(in srgb, var(--accent) 18%, var(--rule));
 }
 .living-shell .shell-group-title {
   font-size: 11px;
   font-weight: 650;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  letter-spacing: normal;
+  text-transform: none;
 }
 .living-shell .shell-link .visual-icon {
   width: 18px;

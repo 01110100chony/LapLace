@@ -40,6 +40,7 @@ const availability: Record<CodexStatus["state"], string> = {
 };
 
 export function CodexQueryView({
+  initialQuestion,
   projectId,
   projectName,
   client,
@@ -52,12 +53,13 @@ export function CodexQueryView({
   client: Client;
   snapshot: ContextSnapshot | undefined;
   excerpts: ContextSourcePreview[];
+  initialQuestion?: string;
   onCreateTask: (source: TaskSource, question: string) => void;
 }) {
   const [status, setStatus] = useState<CodexStatus>();
   const [checking, setChecking] = useState(true);
   const [selection, setSelection] = useState<CodexSelection[]>([]);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion ?? "");
   const [preview, setPreview] = useState<CodexPreview>();
   const [display, setDisplay] = useState<{
     execution: CodexExecution;

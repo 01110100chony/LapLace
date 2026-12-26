@@ -5,6 +5,7 @@ import { VisualIcon, type IconName } from "./VisualIcon";
 export type Command = {
   id: string;
   label: string;
+  aliases?: string;
   scope: "Workspace" | "Projeto" | "Prévia";
   icon: IconName;
   action: () => void;
@@ -29,8 +30,10 @@ export function CommandPalette({
   const inputId = useId();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
-  const matches = commands.filter(({ label, scope }) =>
-    normalize(label + " " + scope).includes(normalize(query.trim())),
+  const matches = commands.filter(({ label, scope, aliases }) =>
+    normalize(label + " " + scope + " " + (aliases ?? "")).includes(
+      normalize(query.trim()),
+    ),
   );
   const selected = Math.min(cursor, Math.max(0, matches.length - 1));
 

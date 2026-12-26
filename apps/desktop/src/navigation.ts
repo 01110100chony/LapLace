@@ -2,7 +2,7 @@ import { t as tr } from "./locale/index.ts";
 import type { IconName } from "./VisualIcon";
 
 export const projectDestinations = [
-  { id: "overview", label: tr("Retomada"), icon: "overview" },
+  { id: "overview", label: tr("Retomar"), icon: "overview" },
   { id: "studio", label: "Studio", icon: "code" },
   { id: "context", label: tr("Contexto"), icon: "layers" },
   { id: "memory", label: tr("Memória"), icon: "archive" },
@@ -15,6 +15,72 @@ export const projectDestinations = [
 
 export type ProjectSection = (typeof projectDestinations)[number]["id"];
 
+export const projectAreas = [
+  { id: "overview", label: tr("Retomar"), icon: "overview" },
+  { id: "studio", label: "Studio", icon: "code" },
+  { id: "tasks", label: tr("Agentes"), icon: "agent" },
+  { id: "memory", label: tr("Conhecimento"), icon: "book" },
+] as const;
+export function areaFor(id: ProjectSection, focus?: string) {
+  switch (id) {
+    case "overview":
+      return "overview";
+    case "working":
+    case "studio":
+      return "studio";
+    case "graph":
+    case "memory":
+      return "memory";
+    case "context":
+      return focus === "compiler" || focus?.startsWith("ask")
+        ? "tasks"
+        : "memory";
+    case "intelligence":
+      return focus === "replay" ? "memory" : "tasks";
+    default:
+      return "tasks";
+  }
+}
+export type ProjectAction = {
+  id: ProjectSection;
+  label: string;
+  focus?: string;
+  aliases?: string;
+};
+export const projectActions: ProjectAction[] = [
+  { id: "overview", label: tr("Retomar"), aliases: "Retomada resume" },
+  { id: "studio", label: "Studio" },
+  { id: "working", label: tr("Alterações Git") },
+  { id: "tasks", label: tr("Tarefas"), aliases: "Agentes agents" },
+  { id: "context", focus: "ask", label: tr("Consultar com Codex") },
+  {
+    id: "context",
+    focus: "compiler",
+    label: tr("Preparar contexto para o agente"),
+    aliases: "MCP handoff compilador",
+  },
+  { id: "planner", label: tr("Supervisão") },
+  {
+    id: "intelligence",
+    focus: "arena",
+    label: tr("Comparar propostas"),
+    aliases: "Inteligência Arena intelligence",
+  },
+  { id: "intelligence", focus: "learning", label: tr("Aprendizado") },
+  { id: "intelligence", focus: "proactivity", label: tr("Alertas") },
+  {
+    id: "memory",
+    label: tr("Memória do projeto"),
+    aliases: "Conhecimento memory",
+  },
+  {
+    id: "context",
+    label: tr("Contexto"),
+    aliases: "capturar contexto capture context",
+  },
+  { id: "graph", label: "KGraph" },
+  { id: "intelligence", focus: "replay", label: tr("Replay temporal") },
+];
 export const previewDestinations = [
   {
     id: "memory",

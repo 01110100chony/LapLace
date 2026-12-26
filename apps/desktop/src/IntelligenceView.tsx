@@ -1,3 +1,5 @@
+import { ArenaChecks } from "./ArenaChecks";
+import { useFlow } from "./flow";
 import { activeLocale, t as tr } from "./locale/index.ts";
 import {
   BenchHeading,
@@ -116,6 +118,7 @@ export function IntelligenceView({
   projectName,
   scope,
   client,
+  planner,
   initialTab,
   onNavigateSection,
 }: {
@@ -123,6 +126,7 @@ export function IntelligenceView({
   projectName: string;
   scope: IdentityScope | null;
   client: IntelligenceClient;
+  planner: ReturnType<typeof createDesktopClient>["planner"];
   initialTab?: IntelligenceTab;
   onNavigateSection?: (section: ProjectSection, focus?: string) => void;
 }) {
@@ -143,9 +147,14 @@ export function IntelligenceView({
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     null,
   );
-  const [arenaTitle, setArenaTitle] = useState(tr("Comparação de propostas"));
+  const { fromTask } = useFlow();
+  const [arenaTitle, setArenaTitle] = useState(
+    fromTask?.title ?? tr("Comparação de propostas"),
+  );
   const [arenaObjective, setArenaObjective] = useState(
-    tr("Comparar duas soluções para o mesmo problema"),
+    fromTask
+      ? fromTask.taskId + " · " + fromTask.objective
+      : tr("Comparar duas soluções para o mesmo problema"),
   );
   const [arenaBackend, setArenaBackend] =
     useState<PlannerBackendMode>("mock_supervised");
@@ -346,6 +355,7 @@ export function IntelligenceView({
         current={tab}
         select={(next) => {
           if (next === tab) return;
+          onNavigateSection?.("intelligence", next);
           setTab(next);
           setArenaConfirmed(false);
           setArenaRunConfirmed(false);
@@ -742,6 +752,13 @@ export function IntelligenceView({
                     ))}
                   </div>
 
+                  {selectedSession.hypotheses.some((h) => h.executionId) && (
+                    <ArenaChecks
+                      key={activeKey + selectedSession.sessionId}
+                      session={selectedSession}
+                      client={planner}
+                    />
+                  )}
                   {selectedSession.status === "ready_for_review" && (
                     <form
                       className="work-stack"

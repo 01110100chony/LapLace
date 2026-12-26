@@ -45,6 +45,7 @@ import { SettingsView } from "./SettingsView";
 import {
   previewDestinations,
   projectDestinations,
+  projectActions,
   type PreviewId,
   type ProjectSection,
   type Route,
@@ -78,6 +79,7 @@ function updateProject(
 }
 
 export function App() {
+  const impactDialog = useRef<HTMLDialogElement>(null);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [summaries, setSummaries] = useState<
     Record<string, GitObservation | undefined>
@@ -156,12 +158,18 @@ export function App() {
       setRecentId(project.id);
       setRecentResume(null);
       setRecentIdentity(null);
-      setSelection({
+      setSelection((prev) => ({
         id: project.id,
         status: { state: "loading" },
-        identity: null,
-        resume: null,
-      });
+        identity:
+          prev?.id === project.id && prev.identity?.root === project.root
+            ? prev.identity
+            : null,
+        resume:
+          prev?.id === project.id && prev.resume?.root === project.root
+            ? prev.resume
+            : null,
+      }));
       void loader.open(
         project.id,
         (selected) => {
@@ -368,12 +376,13 @@ export function App() {
       action: () => openProject(project, "studio"),
     })),
     ...(active
-      ? projectDestinations.map(({ id, label, icon }): Command => ({
-          id: "section/" + id,
+      ? projectActions.map(({ id, label, focus, aliases }): Command => ({
+          id: "section/" + id + (focus ?? ""),
+          aliases,
           label,
           scope: "Projeto",
-          icon,
-          action: () => showSection(id),
+          icon: projectDestinations.find((d) => d.id === id)!.icon,
+          action: () => showSection(id, focus),
         }))
       : []),
     ...(service.state === "ready"
@@ -421,6 +430,7 @@ export function App() {
       id={narrow ? undefined : "desktop-navigation"}
       route={route}
       section={section}
+      focus={sectionFocus}
       active={active}
       projects={projects}
       service={service}
@@ -538,10 +548,11 @@ export function App() {
               sectionFocus={sectionFocus}
               taskProposal={taskProposal}
               onTaskProposal={(source, objective) => {
+                showSection("tasks");
                 setTaskProposal({ source, objective });
-                setSection("tasks");
               }}
               onSection={showSection}
+              registerWorktree={() => impactDialog.current?.showModal()}
               onOpenWorktree={(id) => {
                 const target = projects.find((project) => project.id === id);
                 if (target) openProject(target, "studio");
@@ -585,6 +596,15 @@ export function App() {
         </main>
       </div>
       <CommandPalette commands={commands} trigger={paletteTrigger} />
+      <ProjectFolderDialog
+        dialogRef={impactDialog}
+        mode="import"
+        choose={() => loader.persist(desktop.addLocal)}
+        onSelected={(project) => {
+          setProjects((items) => updateProject(items, project));
+          if (active) inspect(active);
+        }}
+      />
       <CloneDialog
         dialogRef={cloneDialog}
         client={desktop.clone}

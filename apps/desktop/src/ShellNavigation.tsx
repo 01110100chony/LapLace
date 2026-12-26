@@ -5,7 +5,8 @@ import type { Theme } from "./appearance";
 import { SpectralField } from "./SpectralField";
 import { NavButton } from "./ShellTooltip";
 import {
-  projectDestinations,
+  projectAreas,
+  areaFor,
   type PreviewId,
   type ProjectSection,
   type Route,
@@ -16,6 +17,7 @@ import type { ServiceStatus } from "./views";
 export function ShellNavigation({
   route,
   section,
+  focus,
   active,
   projects,
   service,
@@ -32,6 +34,7 @@ export function ShellNavigation({
 }: {
   route: Route;
   section: ProjectSection;
+  focus?: string;
   active?: ProjectRecord;
   projects: ProjectRecord[];
   service: ServiceStatus;
@@ -172,13 +175,13 @@ export function ShellNavigation({
             {!compact && (
               <p className="shell-group-title">{tr("Neste projeto")}</p>
             )}
-            {projectDestinations.map(({ id, label, icon }) => (
+            {projectAreas.map(({ id, label, icon }) => (
               <NavButton
                 key={id}
                 label={label}
                 icon={icon}
                 compact={compact}
-                current={id === section}
+                current={id === areaFor(section, focus)}
                 onClick={() => onSection(id)}
               />
             ))}

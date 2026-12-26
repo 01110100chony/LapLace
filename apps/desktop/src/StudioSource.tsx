@@ -27,7 +27,7 @@ export function StudioSource({
   const [attempt, setAttempt] = useState(0);
   const ref = decision.evidence.ref;
   useEffect(() => {
-    if (!ref || !expanded) return;
+    if (!ref) return;
     let active = true;
     const { contextId, path, sha256, chunk } = ref;
     void decisions
@@ -74,7 +74,11 @@ export function StudioSource({
         }}
       >
         <VisualIcon name="decision" />
-        <strong>{tr("Fonte da decisão")}</strong>
+        <strong>
+          {comparison?.comparison === "differs"
+            ? tr("Fonte da decisão") + " · " + tr("Fonte alterada")
+            : tr("Fonte da decisão")}
+        </strong>
         <span>{decision.content}</span>
         <VisualIcon name="chevron" />
       </button>

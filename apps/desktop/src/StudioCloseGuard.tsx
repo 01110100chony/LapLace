@@ -55,8 +55,8 @@ export function StudioCloseGuard() {
         <h2 id="studio-guard-heading">{tr("Fechar o LapLace?")}</h2>
         <p>
           {count === 1
-            ? tr("Um arquivo tem alterações sem salvar.")
-            : count + " " + tr("arquivos têm alterações sem salvar.")}{" "}
+            ? tr("Há um rascunho sem salvar.")
+            : count + " " + tr("rascunhos sem salvar.")}{" "}
           {tr("Os rascunhos desta janela serão perdidos.")}
         </p>
         <div className="studio-actions">

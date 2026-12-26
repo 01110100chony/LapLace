@@ -87,7 +87,7 @@ export function ProjectGraphView({
   resume: ResumeSummary;
   client: ReturnType<typeof createDesktopClient>["decisions"];
   initialNode?: string;
-  navigate: (section: ProjectSection) => void;
+  navigate: (section: ProjectSection, focus?: string) => void;
   refresh: () => void;
 }) {
   return (
@@ -103,11 +103,22 @@ export function ProjectGraphView({
       renderAction={(node) => {
         if (node.target === "source")
           return (
-            <GraphSource
-              key={resume.memory.decision?.revisionId}
-              resume={resume}
-              client={client}
-            />
+            <>
+              <button
+                type="button"
+                className="button"
+                onClick={() =>
+                  navigate("studio", resume.memory.decision?.evidence.ref?.path)
+                }
+              >
+                {tr("Abrir no Studio")}
+              </button>
+              <GraphSource
+                key={resume.memory.decision?.revisionId}
+                resume={resume}
+                client={client}
+              />
+            </>
           );
         const target = node.target as GraphRoute | undefined;
         return (

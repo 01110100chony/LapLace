@@ -218,6 +218,7 @@ type Props = {
   readOnly: boolean;
   onChange: (text: string) => void;
   onSave: () => void;
+  onSelection: (first: number, last: number, text: string) => void;
 };
 
 export default function CodeEditor(props: Props) {
@@ -236,6 +237,14 @@ export default function CodeEditor(props: Props) {
     const { text, path, readOnly } = current.current;
     const { sessions, revision } = current.current;
     const cached = sessions.get(path);
+    function report(state: EditorState) {
+      const { from, to } = state.selection.main;
+      current.current.onSelection(
+        state.doc.lineAt(from).number,
+        state.doc.lineAt(Math.max(from, to - 1)).number,
+        state.sliceDoc(from, Math.min(to, from + 800)),
+      );
+    }
     const extensions = [
       theme,
       phrases,
@@ -280,6 +289,7 @@ export default function CodeEditor(props: Props) {
       EditorView.updateListener.of(({ docChanged, selectionSet, state }) => {
         if (docChanged) current.current.onChange(state.doc.toString());
         if (docChanged || selectionSet) {
+          report(state);
           const offset = state.selection.main.head,
             line = state.doc.lineAt(offset);
           setPosition({ line: line.number, column: offset - line.from + 1 });
@@ -296,6 +306,7 @@ export default function CodeEditor(props: Props) {
         : EditorState.create({ doc: text, extensions });
     const view = new EditorView({ root, parent: root, state });
     if (cached && state === restored) {
+      report(state);
       view.scrollDOM.scrollTo(cached.left, cached.top);
       const offset = state.selection.main.head,
         line = state.doc.lineAt(offset);

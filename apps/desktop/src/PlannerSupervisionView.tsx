@@ -1,3 +1,4 @@
+import { useFlow } from "./flow";
 import { t as tr } from "./locale/index.ts";
 import { BenchHeading, WorkbenchNav, executionLabels } from "./Workbench";
 import { VisualIcon } from "./VisualIcon";
@@ -97,13 +98,18 @@ export function PlannerSupervisionView({
   const [verifierRuns, setVerifierRuns] = useState<VerifierRunRecord[]>([]);
 
   // Plan builder state
-  const [planTitle, setPlanTitle] = useState("");
-  const [planObjective, setPlanObjective] = useState("");
+  const { fromTask } = useFlow();
+  const [planTitle, setPlanTitle] = useState(fromTask?.title ?? "");
+  const [planObjective, setPlanObjective] = useState(
+    fromTask ? fromTask.taskId + " · " + fromTask.objective : "",
+  );
   const [operationKind, setOperationKind] =
     useState<PlannerOperationKind>("worktree_edit");
   const [backendMode, setBackendMode] =
     useState<PlannerBackendMode>("mock_supervised");
-  const [targetPathsText, setTargetPathsText] = useState("README.md");
+  const [targetPathsText, setTargetPathsText] = useState(
+    fromTask ? "" : "README.md",
+  );
   const [targetBranch, setTargetBranch] = useState("");
   const [proposedContent, setProposedContent] = useState("");
   const [sessionGrantId, setSessionGrantId] = useState("");

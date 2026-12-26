@@ -1,3 +1,4 @@
+import { useFlow } from "./flow";
 import { activeLocale, t as tr } from "./locale/index.ts";
 import {
   isTaskObjective,
@@ -23,7 +24,7 @@ import { EmptyState, WorkHeading } from "./WorkView";
 import { VisualIcon } from "./VisualIcon";
 
 type Client = ReturnType<typeof createDesktopClient>["task"];
-export type TaskProposal = { source: TaskSource; objective: string };
+export type TaskProposal = { source: TaskSource | null; objective: string };
 type Editor =
   { task: Task; proposal?: never } | { task?: never; proposal?: TaskProposal };
 
@@ -219,19 +220,22 @@ function TaskEditor({
   );
 }
 
+const selections = new Map<
+  string,
+  { id?: string; query: string; source: string }
+>();
 export function TaskView({
   projectId,
   client,
   executionClient,
   proposal,
-  openAgents,
 }: {
   projectId: string;
   client: Client;
   executionClient: ReturnType<typeof createDesktopClient>["execution"];
   proposal: TaskProposal | undefined;
-  openAgents: () => void;
 }) {
+  const flow = useFlow();
   const [requests] = useState(createLatestRequest);
   const [page, setPage] = useState<TaskPage>();
   const [active, setActive] = useState<Task>();
@@ -241,8 +245,20 @@ export function TaskView({
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState("");
   const [feedback, setFeedback] = useState("");
-  const [query, setQuery] = useState("");
-  const [sourceFilter, setSourceFilter] = useState("all");
+  const [prior] = useState(() =>
+    flow.focus || proposal ? undefined : selections.get(flow.key),
+  );
+  const [query, setQuery] = useState(prior?.query ?? "");
+  const taskFocus = flow.focus ?? prior?.id;
+  const [sourceFilter, setSourceFilter] = useState(prior?.source ?? "all");
+  useEffect(() => {
+    if (flow.key)
+      selections.set(flow.key, {
+        id: active?.taskId,
+        query,
+        source: sourceFilter,
+      });
+  }, [flow.key, active?.taskId, query, sourceFilter]);
   const newTask = useRef<HTMLButtonElement>(null);
 
   const load = useCallback(
@@ -261,7 +277,8 @@ export function TaskView({
             current
               ? (next.items.find((task) => task.taskId === current.taskId) ??
                 current)
-              : next.items[0],
+              : (next.items.find((t) => t.taskId === taskFocus) ??
+                next.items[0]),
           );
           setLoading(false);
         },
@@ -271,7 +288,7 @@ export function TaskView({
         },
       );
     },
-    [client, projectId, requests],
+    [client, projectId, requests, taskFocus],
   );
 
   useEffect(() => {
@@ -305,10 +322,6 @@ export function TaskView({
         icon="tasks"
         actions={
           <>
-            <button type="button" className="button" onClick={openAgents}>
-              <VisualIcon name="agent" />
-              {" " + tr("Agentes · prévia")}
-            </button>
             <button
               ref={newTask}
               className="button primary"
@@ -442,6 +455,38 @@ export function TaskView({
               </button>
             </header>
             <p className="task-objective">{selected.objective}</p>
+            <div className="cockpit-actions">
+              <button
+                className="button"
+                onClick={() => flow.prepare(selected, "planner")}
+              >
+                {tr("Preparar plano")}
+              </button>
+              <button
+                className="button"
+                onClick={() =>
+                  flow.decide({
+                    origin: selected.title,
+                    contextId: selected.source?.contextId,
+                    reason: tr("Tarefa {0}", selected.taskId),
+                  })
+                }
+              >
+                {tr("Guardar decisão")}
+              </button>
+              <button
+                className="button"
+                onClick={() => flow.prepare(selected, "intelligence", "arena")}
+              >
+                {tr("Comparar propostas")}
+              </button>
+              <button
+                className="button"
+                onClick={() => flow.prepare(selected, "context", "compiler")}
+              >
+                {tr("Preparar contexto para o agente")}
+              </button>
+            </div>
             {selected.source && (
               <details className="task-details">
                 <summary>{tr("Consulta vinculada")}</summary>

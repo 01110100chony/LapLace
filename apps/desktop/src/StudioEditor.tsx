@@ -1,3 +1,4 @@
+import { decisionDrafts, useFlow } from "./flow";
 import { t as tr } from "./locale/index.ts";
 import {
   lazy,
@@ -34,9 +35,18 @@ type TabState = { paths: string[]; active: string };
 type Draft = { document: WorkingDocument; text: string };
 const drafts = new Map<string, Draft>();
 export function pendingDrafts() {
-  return drafts.size;
+  return drafts.size + decisionDrafts.size;
 }
 const tabLimit = 8;
+const buffers = new Map<string, Map<string, EditorSession>>();
+function flowSessions(key: string) {
+  let sessions = buffers.get(key);
+  if (!sessions) {
+    sessions = new Map();
+    buffers.set(key, sessions);
+  }
+  return sessions;
+}
 
 function restoreTabs(key: string): TabState {
   try {
@@ -96,6 +106,9 @@ function DocumentEditor({
   onUpdate: (saved: boolean) => void;
   locked: boolean;
 }) {
+  const flow = useFlow();
+  const [range, setRange] = useState({ first: 1, last: 1, text: "" });
+  const location = path + " · L" + range.first + "–" + range.last;
   const [draft, setDraft] = useState<Draft | undefined>(() =>
     drafts.get(draftKey),
   );
@@ -292,6 +305,79 @@ function DocumentEditor({
           {error}
         </p>
       )}
+      {draft && range.text && (
+        <nav
+          className="flow-tabs selection-tools"
+          aria-label={tr("Trecho selecionado")}
+        >
+          <span>
+            {dirty ? tr("Rascunho") : tr("Disco")} · L{range.first}–{range.last}
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              flow.decide({
+                path,
+                line: range.first,
+                origin:
+                  location +
+                  " · " +
+                  (dirty ? tr("Rascunho sem salvar") : "Studio") +
+                  " · " +
+                  draft.document.revision.slice(0, 10),
+              })
+            }
+          >
+            {tr("Guardar decisão")}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              flow.task(
+                location +
+                  " · " +
+                  (dirty ? tr("Rascunho sem salvar") : tr("Disco")) +
+                  " · " +
+                  draft.document.revision +
+                  "\n" +
+                  range.text,
+              )
+            }
+          >
+            {tr("Criar tarefa")}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              flow.navigate(
+                "context",
+                "ask:" + path + ":" + range.first + "-" + range.last,
+              )
+            }
+          >
+            {tr("Perguntar ao agente")}
+          </button>
+          <button type="button" onClick={() => flow.navigate("working")}>
+            {tr("Comparar versões")}
+          </button>
+          {sourceInfo && (
+            <>
+              <button
+                type="button"
+                onClick={() => flow.navigate("overview", "history")}
+              >
+                {tr("Histórico da decisão")}
+              </button>
+              <button
+                type="button"
+                onClick={() => flow.navigate("graph", "source")}
+              >
+                KGraph
+              </button>
+            </>
+          )}
+        </nav>
+      )}
       {draft && (
         <div
           className="studio-edit-area"
@@ -307,6 +393,9 @@ function DocumentEditor({
               sessions={sessions}
               text={draft.text}
               readOnly={!draft.document.editable || loading || saving || locked}
+              onSelection={(first, last, text) =>
+                setRange({ first, last, text })
+              }
               onSave={() => void save()}
               onChange={(text) => {
                 const next = { document: draft.document, text };
@@ -396,7 +485,7 @@ export function StudioEditor({
   useEffect(() => {
     savePreference(key, JSON.stringify(tabs));
   }, [key, tabs]);
-  const [sessions] = useState(() => new Map<string, EditorSession>());
+  const sessions = flowSessions(key);
   useEffect(() => {
     for (const path of sessions.keys())
       if (!tabs.paths.includes(path)) sessions.delete(path);

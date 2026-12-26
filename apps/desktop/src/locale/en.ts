@@ -1,5 +1,108 @@
 // English messages keyed by the Brazilian Portuguese source copy.
 export const english: Readonly<Record<string, string>> = {
+  "Mesmo teste nas duas worktrees": "Run the same check in both worktrees",
+  "Inconclusivo. Confira a base Git e aprove um verificador em Supervisão.":
+    "Inconclusive. Check the Git base and approve a verifier in Supervision.",
+  "Executar comando aprovado nas duas alternativas":
+    "Run approved command on both alternatives",
+  Inconclusivo: "Inconclusive",
+  "Sem teste": "No test",
+  "Explique {0}, L{1}": "Explain {0}, L{1}",
+  "Preparar contexto para o agente": "Prepare agent context",
+  "Não foi possível anexar o trecho. Confira o arquivo salvo. O texto continua no rascunho.":
+    "Could not attach the excerpt. Check the saved file. Your draft is intact.",
+  "Confira se a fonte mudou. Atualize o Git e capture de novo. O texto foi mantido.":
+    "Check whether the source changed. Refresh Git and capture again. Your draft is intact.",
+  "Guardar decisão": "Save decision",
+  "Caminho relativo no disco": "Relative path on disk",
+  "Capturar e anexar": "Capture and attach",
+  "A captura lê o arquivo salvo inteiro. Confira o trecho antes de aprovar. Rascunhos e índice Git ficam de fora.":
+    "Capture reads the entire saved file. Check the excerpt before approval. Drafts and the Git index are excluded.",
+  "Versão do arquivo usada como referência": "File version used as evidence",
+  "Disco · conferir ao salvar": "Disk · recheck on save",
+  "Definir como decisão oficial do projeto (requer fonte)":
+    "Make this an official project decision (source required)",
+  "Origem · {0}": "Source · {0}",
+  "Sugestão de decisão": "Suggested decision",
+  "Editar antes de guardar": "Edit before saving",
+  Ignorar: "Dismiss",
+  Retomar: "Resume",
+  "Decisão excluída": "Decision deleted",
+  "Revisar resultado da simulação": "Review simulation result",
+  "Retomar tarefa interrompida": "Resume interrupted task",
+  "Abrir tarefa": "Open task",
+  "A decisão ainda vale?": "Does the decision still apply?",
+  "Confira a diferença na fonte": "Check the source change",
+  "Revisar mudança": "Review change",
+  "Conferir a implementação em {0}": "Check the implementation in {0}",
+  "Manter regra e preparar tarefa": "Keep rule and prepare task",
+  "Revisar decisão e capturar arquivo": "Revise decision and capture file",
+  "Decidir depois": "Decide later",
+  "Ver arquivo": "View file",
+  "Decisão registrada em {0}": "Decision recorded on {0}",
+  "Excluir decisão definitivamente": "Permanently delete decision",
+  "Salve ou descarte os rascunhos antes de mudar o idioma.":
+    "Save or discard your drafts before changing languages.",
+  "Há um rascunho sem salvar.": "One unsaved draft.",
+  "rascunhos sem salvar.": "unsaved drafts.",
+  "Trecho selecionado": "Selected excerpt",
+  Rascunho: "Draft",
+  "Rascunho sem salvar": "Unsaved draft",
+  "Criar tarefa": "Create task",
+  "Perguntar ao agente": "Ask agent",
+  "Comparar versões": "Compare versions",
+  "Histórico da decisão": "Decision history",
+  "Fonte alterada": "Source changed",
+  "Escolha outra worktree do mesmo repositório ou analise só esta pasta.":
+    "Select another worktree from this repository or analyze only this folder.",
+  "Cadastrar worktree": "Register worktree",
+  "Preparar plano": "Prepare plan",
+  "Tarefa {0}": "Task {0}",
+  "Comparar propostas": "Compare proposals",
+  "Ferramentas do projeto": "Project tools",
+  "Memória do projeto": "Project memory",
+  "Índice Git": "Git index",
+  "Revisão do diff {0}": "Diff review {0}",
+  "Conferir antes de autorizar": "Check before authorizing",
+  "Caixa de entrada e exportação": "Inbox and export",
+  "Nenhuma captura ou execução anterior registrada.":
+    "No previous capture or run recorded.",
+  "Última consulta ao Git · {0}": "Last Git check · {0}",
+  "Sem registro confiável da última sessão.":
+    "No reliable record of the last session.",
+  "Arquivo alterado desde a captura": "File changed since capture",
+  "A diferença é em relação à captura, não à última sessão.":
+    "The change is measured from the capture, not the last session.",
+  "A comparação usa a captura vinculada à decisão.":
+    "Comparison uses the capture linked to this decision.",
+  "Revisar decisão e anexar a versão atual":
+    "Revise decision and attach current version",
+  "Arquivo indisponível. A captura histórica foi preservada.":
+    "File unavailable. The historical capture was preserved.",
+  "Retomar rascunho": "Resume draft",
+  "Revisão manual": "Manual review",
+  "Voltar ao Studio": "Back to Studio",
+  "Decisão sem fonte verificada": "Decision without verified evidence",
+  "Esta alteração não executa o agente.": "This change does not run the agent.",
+  "Memória local": "Local memory",
+  "Este registro é provisório até você anexar uma fonte.":
+    "This entry is provisional until you attach a source.",
+  "Vínculo com a tarefa": "Linked task",
+  "Use o arquivo salvo para criar a captura.":
+    "Use the saved file to create a capture.",
+  "Confirmar exclusão definitiva": "Confirm permanent deletion",
+  "Confirmo a exclusão das revisões e dos vínculos desta decisão":
+    "I confirm deletion of this decision’s revisions and links",
+  "Motivo da exclusão": "Reason for deletion",
+  "O histórico de decisões não inclui as capturas compartilhadas.":
+    "Decision history excludes shared captures.",
+  "Sem arquivo selecionado": "No file selected",
+  "Arquivo no disco": "File on disk",
+  "O arquivo mudou desde a seleção. Confira a prévia.":
+    "File changed since selection. Check the preview.",
+  "Contexto para o agente": "Agent context",
+  "A simulação só está disponível no modo de desenvolvimento. Use Preparar plano para revisar uma execução supervisionada.":
+    "Simulation requires development mode. Use Prepare plan to review a supervised run.",
   Idioma: "Language",
   "Idioma do aplicativo": "App language",
   "Aplicar idioma": "Apply language",

@@ -1,0 +1,277 @@
+.flow-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 0 auto 12px;
+  border-bottom: 1px solid var(--rule);
+  padding-block: 4px;
+}
+.flow-tabs button {
+  color: var(--sub);
+  border: 1px solid transparent;
+  padding: 8px 12px;
+  font-size: var(--type-ui);
+  background: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.flow-tabs button:hover,
+.flow-tabs button[aria-current] {
+  background: var(--soft);
+  color: var(--accent);
+}
+.flow-tabs :focus-visible,
+.resume-surface :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.studio-document .selection-tools {
+  width: 100%;
+  margin: 0;
+  padding: 4px 12px;
+  background: var(--side);
+  font-size: 13px;
+  flex-shrink: 0;
+  max-height: 28%;
+  overflow: auto;
+}
+.selection-tools button {
+  font-size: 13px;
+  padding: 6px 8px;
+}
+.main .checkout-masthead:not(.subview) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+.checkout-masthead:not(.subview) .checkout-masthead-body {
+  padding: 0 0 8px;
+  align-items: center;
+}
+.checkout-masthead .eyebrow:empty {
+  display: none;
+}
+.main .checkout-masthead:not(.subview) h1 {
+  font-size: clamp(27px, 2.7vw, 42px);
+  letter-spacing: -0.035em;
+  font-weight: 500;
+}
+.main .checkout-masthead .change-summary {
+  padding: 6px 0;
+  border: 0;
+}
+.main .cockpit-layout {
+  display: block;
+}
+.main .cockpit-layout,
+.main .checkout-masthead:not(.subview) {
+  max-width: 1080px;
+  margin-inline: auto;
+}
+.main .cockpit-aside {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  margin-top: 20px;
+}
+.main .cockpit-layout .resume-directive,
+.flow-draft {
+  padding: clamp(16px, 2vw, 28px);
+  border: 1px solid var(--outline-strong);
+  border-radius: var(--radius-panel);
+  background: var(--sheet);
+  margin: 12px 0 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.main .cockpit-layout .resume-directive h2,
+.flow-draft h2 {
+  font: 600 clamp(20px, 1.65vw, 26px)/1.28 var(--sans);
+  letter-spacing: -0.025em;
+  margin: 0;
+  color: var(--text);
+}
+.main .cockpit-layout .resume-directive p {
+  margin: 6px 0;
+  color: var(--sub);
+  line-height: 1.5;
+  max-width: 78ch;
+  white-space: pre-wrap;
+}
+.flow-review {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.flow-review small,
+.flow-draft small {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.flow-diff {
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+  min-width: 0;
+}
+.flow-diff div {
+  font-size: 13px;
+  padding: 10px 16px;
+  color: var(--sub);
+}
+.flow-diff strong {
+  color: var(--text);
+  font: 500 14px var(--mono);
+}
+.flow-diff pre,
+.flow-draft pre {
+  font: 13px/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 16px;
+}
+.flow-diff pre:first-of-type {
+  background: var(--removed-wash);
+  color: var(--red);
+}
+.flow-diff pre:last-of-type {
+  background: var(--added-wash);
+  color: var(--green);
+}
+.flow-draft fieldset {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.flow-draft {
+  scroll-margin-top: 64px;
+}
+.flow-draft pre {
+  background: var(--bg);
+  color: var(--text);
+}
+.disk-picker {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.disk-picker label {
+  flex: 1 1 240px;
+}
+.flow-draft :is(input, textarea, select) {
+  max-width: 100%;
+  min-width: 0;
+}
+.flow-draft [role="alert"] {
+  color: var(--red);
+}
+.cockpit-layout .checkout-ledger .ledger-region {
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  padding-inline: 0;
+}
+.main .cockpit-layout .cockpit-decision-body {
+  border: 0;
+  padding: 0;
+  font-size: 17px;
+}
+.main .cockpit-layout .checkout-ledger {
+  gap: 20px 32px;
+  grid-template: "decision git" "activity activity" / minmax(0, 1.42fr) minmax(
+      0,
+      1fr
+    );
+}
+.main .cockpit-layout .checkout-ledger.without-decision {
+  display: block;
+}
+.main .checkout-ledger .activity-rail .activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.main .checkout-ledger .activity-rail .activity-list li {
+  width: auto;
+}
+.main .checkout-masthead:not(.subview) .spectral-field {
+  opacity: 0.32;
+}
+.flow-review .cockpit-actions {
+  gap: 12px 20px;
+}
+.flow-review .text-button {
+  min-height: 36px;
+}
+.flow-review .cockpit-actions:has(button:nth-child(4)) .button {
+  flex: 1 1 300px;
+  min-height: 48px;
+}
+.flow-review
+  .cockpit-actions:has(button:nth-child(4))
+  .text-button:first-of-type {
+  margin-left: 0;
+}
+@container (max-width:740px) {
+  .main .cockpit-layout .checkout-ledger {
+    grid-template: "decision" "git" "activity" / minmax(0, 1fr);
+  }
+}
+
+.main .cockpit-layout .cockpit-strip {
+  margin: 0;
+}
+@media (max-width: 990px) {
+  .main .cockpit-layout .checkout-ledger {
+    grid-template: "decision" "git" "activity" / minmax(0, 1fr);
+  }
+}
+@media (max-width: 650px) {
+  .main .checkout-masthead-body {
+    flex-wrap: wrap;
+  }
+  .flow-tabs button {
+    padding: 7px;
+  }
+  .main .checkout-path[open] > code {
+    position: static;
+  }
+  .flow-draft .cockpit-field {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-tabs *,
+  .flow-review * {
+    transition: none;
+    animation: none;
+  }
+}
+
+.agent-tools {
+  margin-block: 12px;
+}
+.agent-tools .work-disclosure {
+  min-width: 0;
+  scroll-margin-block-start: 12px;
+}
+.agent-tools .cockpit-form,
+.agent-tools .cockpit-field {
+  min-width: 0;
+}
+.agent-tools code {
+  overflow-wrap: anywhere;
+}

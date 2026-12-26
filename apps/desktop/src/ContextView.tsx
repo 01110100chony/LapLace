@@ -1,3 +1,4 @@
+import { useFlow } from "./flow";
 import { activeLocale, t as tr } from "./locale/index.ts";
 import type {
   ContextBrowse,
@@ -127,6 +128,7 @@ function SnapshotDetail({
 }
 
 export function ContextView({
+  focus,
   projectId,
   projectName,
   scope,
@@ -136,6 +138,7 @@ export function ContextView({
   onCreateTask,
   openMemory,
 }: {
+  focus?: string;
   projectId: string;
   projectName: string;
   scope: IdentityScope | null;
@@ -145,6 +148,7 @@ export function ContextView({
   onCreateTask: (source: TaskSource, question: string) => void;
   openMemory: () => void;
 }) {
+  const flow = useFlow();
   const [browse, setBrowse] = useState<Load<ContextBrowse>>({
     state: "loading",
   });
@@ -154,7 +158,9 @@ export function ContextView({
   const [folder, setFolder] = useState("");
   const [prefix, setPrefix] = useState("");
   const [manual, setManual] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [, file, lines] = focus?.startsWith("ask:") ? focus.split(":") : [];
+  const [selected, setSelected] = useState<string[]>(file ? [file] : []);
+  const compilerPanel = useRef<HTMLDetailsElement>(null);
   const [snapshot, setSnapshot] = useState<ContextSnapshot>();
   const [excerpts, setExcerpts] = useState<ContextSourcePreview[]>([]);
   const [busy, setBusy] = useState(false);
@@ -234,6 +240,7 @@ export function ContextView({
         setSnapshot(data);
         setExcerpts([]);
         readHistory();
+        if (file) openDisclosure(providerPanel.current);
       },
       (error) => {
         setBusy(false);
@@ -304,12 +311,64 @@ export function ContextView({
     );
   }
 
+  useEffect(() => {
+    const panel =
+      focus === "compiler"
+        ? compilerPanel.current
+        : file || !focus
+          ? sourcesPanel.current
+          : providerPanel.current;
+    if (panel !== compilerPanel.current && compilerPanel.current)
+      compilerPanel.current.open = false;
+    if (panel !== providerPanel.current && providerPanel.current)
+      providerPanel.current.open = false;
+    openDisclosure(panel);
+    panel?.scrollIntoView({ block: "start" });
+  }, [focus, file]);
   function openDisclosure(disclosure: HTMLDetailsElement | null) {
     if (!disclosure) return;
     disclosure.open = true;
     disclosure.querySelector("summary")?.focus();
   }
 
+  const agentTools = (
+    <div key="agent-tools" className="work-stack agent-tools">
+      <WorkDisclosure
+        ref={providerPanel}
+        icon="search"
+        title={tr("Consulta com Codex")}
+        detail={tr("Verificar provedor e revisar fontes")}
+        onOpen={() => setProviderActivated(true)}
+      >
+        {providerActivated && (
+          <CodexQueryView
+            initialQuestion={file ? tr("Explique {0}, L{1}", file, lines) : ""}
+            key={`${projectId}/${snapshot?.contextId ?? ""}`}
+            projectId={projectId}
+            projectName={projectName}
+            client={codex}
+            onCreateTask={onCreateTask}
+            snapshot={snapshot}
+            excerpts={excerpts}
+          />
+        )}
+      </WorkDisclosure>
+      <WorkDisclosure
+        icon="layers"
+        ref={compilerPanel}
+        title={tr("Preparar contexto para o agente")}
+        detail={tr("Manifesto versionado, grant revogável e consulta auditada")}
+      >
+        <ContextCompilerView
+          key={`f2-${projectId}/${scope?.worktreeId ?? "unverified"}`}
+          scope={scope}
+          projectName={projectName}
+          snapshot={snapshot}
+          client={compiler}
+        />
+      </WorkDisclosure>
+    </div>
+  );
   return (
     <section
       className="investigation-surface"
@@ -335,6 +394,7 @@ export function ContextView({
           {problem}
         </p>
       )}
+      {focus && agentTools}
       <div className="work-grid investigation-grid">
         <div className="work-stack investigation-sheet">
           <ContextSearchView
@@ -374,6 +434,21 @@ export function ContextView({
               <ul className="context-list context-entries">
                 {snapshot.entries.map((entry) => (
                   <li key={entry.path}>
+                    {entry.outcome === "included" &&
+                      snapshot.status !== "invalidated" && (
+                        <button
+                          className="text-button"
+                          onClick={() =>
+                            flow.decide({
+                              contextId: snapshot.contextId,
+                              path: entry.path,
+                              origin: entry.path + " · " + snapshot.completedAt,
+                            })
+                          }
+                        >
+                          {tr("Guardar decisão")}
+                        </button>
+                      )}
                     <strong>
                       <code>
                         {entry.outcome === "included"
@@ -687,46 +762,13 @@ export function ContextView({
               )}
             </div>
           </WorkDisclosure>
-          <WorkDisclosure
-            ref={providerPanel}
-            icon="search"
-            title={tr("Consulta com Codex")}
-            detail={tr("Verificar provedor e revisar fontes")}
-            onOpen={() => setProviderActivated(true)}
-          >
-            {providerActivated && (
-              <CodexQueryView
-                key={`${projectId}/${snapshot?.contextId ?? ""}`}
-                projectId={projectId}
-                projectName={projectName}
-                client={codex}
-                onCreateTask={onCreateTask}
-                snapshot={snapshot}
-                excerpts={excerpts}
-              />
-            )}
-          </WorkDisclosure>
-          <WorkDisclosure
-            icon="layers"
-            title={tr("Compilador de Contexto, MCP & Handoff (F2)")}
-            detail={tr(
-              "Manifesto versionado, grant revogável e consulta auditada",
-            )}
-          >
-            <ContextCompilerView
-              key={`f2-${projectId}/${scope?.worktreeId ?? "unverified"}`}
-              scope={scope}
-              projectName={projectName}
-              snapshot={snapshot}
-              client={compiler}
-            />
-          </WorkDisclosure>
           <button type="button" className="desk-link" onClick={openMemory}>
             <VisualIcon name="archive" />
             {" " + tr("Abrir memória do projeto")} <VisualIcon name="chevron" />
           </button>
         </aside>
       </div>
+      {!focus && agentTools}
     </section>
   );
 }

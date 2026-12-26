@@ -7,6 +7,7 @@ import type {
   ProjectRecord,
   ResumeSummary,
   TimelineResult,
+  Task,
 } from "@laplace/contracts";
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import { ContextView } from "./ContextView";
@@ -25,7 +26,13 @@ import { sameScope } from "./studioImpact";
 import { StudioView } from "./StudioView";
 import { StudioEditor } from "./StudioEditor";
 import { VisualIcon } from "./VisualIcon";
-import { projectDestinations, type ProjectSection } from "./navigation";
+import { Flow, decisionDrafts } from "./flow";
+import {
+  areaFor,
+  projectActions,
+  projectDestinations,
+  type ProjectSection,
+} from "./navigation";
 import { EmptyState } from "./WorkView";
 import type { Theme } from "./appearance";
 import { WorkingTreeView } from "./WorkingTreeView";
@@ -88,6 +95,7 @@ export function ProjectView({
   onSection,
   onOpenWorktree,
   onWorktreeCreated,
+  registerWorktree,
 }: {
   project: ProjectRecord;
   summary: GitObservation | undefined;
@@ -117,8 +125,15 @@ export function ProjectView({
   onTaskProposal: (source: TaskProposal["source"], objective: string) => void;
   onSection: (section: ProjectSection, focus?: string) => void;
   onOpenWorktree: (id: string) => void;
+  registerWorktree: () => void;
   onWorktreeCreated: (project: Project) => void;
 }) {
+  const [fromTask, transfer] = useState<{
+    key: string;
+    task: Task;
+    section: ProjectSection;
+    focus?: string;
+  }>();
   const loading = status.state === "loading";
   const overview = section === "overview";
   const observation = resume ? resume.observation.observation : summary;
@@ -173,6 +188,7 @@ export function ProjectView({
   const source = graph?.nodes.find((node) => node.kind === "source");
   const destination = projectDestinations.find((item) => item.id === section)!;
 
+  const area = areaFor(section, sectionFocus);
   if (section === "graph" && graph && resume)
     return (
       <ProjectGraphView
@@ -187,7 +203,59 @@ export function ProjectView({
     );
 
   return (
-    <>
+    <Flow.Provider
+      value={{
+        key: scopeKey ?? "",
+        focus: sectionFocus,
+        fromTask:
+          fromTask &&
+          fromTask.key === scopeKey &&
+          fromTask.section === section &&
+          fromTask.focus === sectionFocus
+            ? fromTask.task
+            : undefined,
+        prepare: (task, section, focus) => {
+          if (scopeKey) transfer({ key: scopeKey, task, section, focus });
+          onSection(section, focus);
+        },
+        register: registerWorktree,
+        navigate: onSection,
+        task: (objective) => onTaskProposal(null, objective),
+        decide: (seed) => {
+          if (!scopeKey) return;
+          if (!decisionDrafts.has(scopeKey))
+            decisionDrafts.set(scopeKey, {
+              author: resume?.memory.decision?.author,
+              ...seed,
+            });
+          onSection("overview", "draft");
+        },
+      }}
+    >
+      {area !== "overview" && section !== "studio" && (
+        <nav className="flow-tabs" aria-label={tr("Neste projeto")}>
+          {projectActions
+            .filter((a) => areaFor(a.id, a.focus) === area)
+            .map((a) => (
+              <button
+                type="button"
+                key={a.id + (a.focus ?? "")}
+                aria-current={
+                  a.id === section &&
+                  (!a.focus ||
+                    a.focus === sectionFocus ||
+                    sectionFocus?.startsWith(a.focus + ":") ||
+                    (!sectionFocus && a.focus === "arena"))
+                    ? "page"
+                    : undefined
+                }
+                onClick={() => onSection(a.id, a.focus)}
+              >
+                {a.label}
+              </button>
+            ))}
+        </nav>
+      )}
       <header
         className={overview ? "checkout-masthead" : "checkout-masthead subview"}
       >
@@ -201,11 +269,14 @@ export function ProjectView({
         )}
         <div className="checkout-masthead-body">
           <div>
-            <p className="eyebrow">
-              <VisualIcon name={overview ? "folder" : destination.icon} />{" "}
-              {overview ? tr("Checkout local") : project.name}
-            </p>
-            <h1>{overview ? project.name : destination.label}</h1>
+            <p className="eyebrow">{!overview && project.name}</p>
+            <h1>
+              {overview
+                ? project.name
+                : (projectActions.find(
+                    (a) => a.id === section && a.focus === sectionFocus,
+                  )?.label ?? destination.label)}
+            </h1>
             <div className="checkout-chips">
               {observation && (
                 <span className="checkout-chip">
@@ -234,7 +305,7 @@ export function ProjectView({
             {section !== "studio" && status.state === "ready" && (
               <button
                 type="button"
-                className={overview ? "button primary" : "button"}
+                className="button"
                 onClick={() => onSection("studio")}
               >
                 <VisualIcon name="code" />
@@ -286,15 +357,14 @@ export function ProjectView({
         )
       ) : section === "tasks" ? (
         <TaskView
+          key={scopeKey ?? project.id}
           projectId={project.id}
           client={taskClient}
           executionClient={executionClient}
           proposal={taskProposal}
-          openAgents={() => onSection("planner")}
         />
       ) : section === "studio" ? (
-        !loading &&
-        (status.state === "ready" &&
+        status.state !== "error" &&
         identity?.verification === "verified" &&
         !identity.requiresConfirmation &&
         identity.legacyProjectId === project.id &&
@@ -344,7 +414,7 @@ export function ProjectView({
               {tr("Verificar identidade na Retomada")}
             </button>
           </EmptyState>
-        ))
+        )
       ) : section === "working" ? (
         <WorkingTreeView
           key={project.root}
@@ -377,12 +447,14 @@ export function ProjectView({
           projectName={project.name}
           scope={verifiedScope}
           client={intelligenceClient}
+          planner={plannerClient}
           initialTab={resolveIntelligenceTab(sectionFocus)}
           onNavigateSection={onSection}
         />
       ) : section === "context" ? (
         <ContextView
-          key={`${project.id}/${project.root}`}
+          focus={sectionFocus}
+          key={scopeKey ?? project.id}
           projectId={project.id}
           projectName={project.name}
           scope={verifiedScope}
@@ -395,6 +467,7 @@ export function ProjectView({
       ) : (
         <div className="cockpit-layout">
           <ResumeCockpit
+            key={scopeKey ?? project.id}
             project={project}
             fallbackSummary={summary}
             identity={identity}
@@ -467,7 +540,7 @@ export function ProjectView({
             <section className="source-register">
               <header className="surface-heading">
                 <VisualIcon name="layers" />
-                <h2>{tr("Bancadas operacionais")}</h2>
+                <h2>{tr("Ferramentas do projeto")}</h2>
               </header>
               <button
                 type="button"
@@ -478,7 +551,7 @@ export function ProjectView({
                   <VisualIcon name="archive" />
                 </span>
                 <span>
-                  <strong>{tr("Memória e CAS")}</strong>
+                  <strong>{tr("Memória do projeto")}</strong>
                   <small>
                     {activeTimeline
                       ? tr(
@@ -486,7 +559,7 @@ export function ProjectView({
                           activeTimeline.claims.length,
                           activeTimeline.conflicts.length,
                         )
-                      : tr("Linha do tempo bitemporal, Inbox e Overlays")}
+                      : tr("Histórico da decisão")}
                   </small>
                 </span>
                 <VisualIcon name="forward" />
@@ -516,7 +589,7 @@ export function ProjectView({
                   <VisualIcon name="split" />
                 </span>
                 <span>
-                  <strong>{tr("Inteligência F5")}</strong>
+                  <strong>{tr("Comparar propostas")}</strong>
                   <small>{tr("Arena, Replay V/K, BKM e Proatividade")}</small>
                 </span>
                 <VisualIcon name="forward" />
@@ -535,6 +608,6 @@ export function ProjectView({
           </aside>
         </div>
       )}
-    </>
+    </Flow.Provider>
   );
 }

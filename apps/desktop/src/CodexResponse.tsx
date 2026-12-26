@@ -1,3 +1,4 @@
+import { MemorySuggestion } from "./MemorySuggestion";
 import { t as tr } from "./locale/index.ts";
 import {
   type CodexCitation,
@@ -214,6 +215,21 @@ export function CodexResponse({
         ))}
       {saved && terminal?.state === "completed" && (
         <div className="context-toolbar">
+          <MemorySuggestion
+            key={execution.executionId}
+            text={events
+              .filter((e) => e.type === "message")
+              .map((e) => e.text)
+              .join("\n")}
+            origin={modeLabel[mode] + " · " + execution.executionId}
+            contextId={execution.contextId}
+            path={
+              events
+                .filter((e) => e.type === "message")
+                .flatMap((e) => e.citations?.sources ?? [])
+                .find((s) => s.verified)?.path
+            }
+          />
           <button
             className="button"
             type="button"

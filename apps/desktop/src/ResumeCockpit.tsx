@@ -1,10 +1,11 @@
+import { nextStep } from "./continuity";
+import { DecisionForm } from "./DecisionForm";
+import { decisionDrafts, useFlow, type DecisionDraft } from "./flow";
 import { activeLocale, t as tr } from "./locale/index.ts";
 import { useEffect, useState } from "react";
 import type {
   BindingVerificationState,
-  ContextSnapshot,
   DecisionDetailResult,
-  DecisionEvidenceInput,
   DecisionPurgeReceipt,
   EvidencePresentComparison,
   GitObservation,
@@ -109,16 +110,6 @@ function formatLineRange(firstLine: number, lastLine: number) {
     : `Linhas ${firstLine}–${lastLine}`;
 }
 
-type CapturedSourceOption = {
-  label: string;
-  value: string;
-  ref: Exclude<DecisionEvidenceInput, null>;
-};
-
-function makeRequestId(prefix: string) {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 export function ResumeCockpit({
   project,
   fallbackSummary,
@@ -149,7 +140,6 @@ export function ResumeCockpit({
   onEditSource?: (path: string) => void;
 }) {
   const [actionLatest] = useState(() => createLatestRequest());
-  const [sourcesLatest] = useState(() => createLatestRequest());
   const [evidenceState, setEvidenceState] = useState<{
     assertionId: string;
     revisionId: string;
@@ -167,26 +157,16 @@ export function ResumeCockpit({
   } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [sourcesLoading, setSourcesLoading] = useState(false);
   const [purgeReceipt, setPurgeReceipt] = useState<DecisionPurgeReceipt | null>(
     null,
   );
 
   // Decision record/revision form state
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingDecision, setEditingDecision] = useState<ResumeDecision | null>(
-    null,
+  const flow = useFlow();
+  const [draft, setDraft] = useState<DecisionDraft | undefined>(() =>
+    decisionDrafts.get(flow.key),
   );
-  const [content, setContent] = useState("");
-  const [author, setAuthor] = useState(tr("Operador Local"));
-  const [reason, setReason] = useState("");
-  const [humanConfirmed, setHumanConfirmed] = useState(false);
-  const [promoteCanonical, setPromoteCanonical] = useState(false);
-  const [selectedSourceKey, setSelectedSourceKey] = useState("");
-  const [sourceOptions, setSourceOptions] = useState<CapturedSourceOption[]>(
-    [],
-  );
-
+  const [reviewing, setReviewing] = useState(false);
   // Purge confirmation state
   const [purgeTarget, setPurgeTarget] = useState<ResumeDecision | null>(null);
   const [purgeConfirmed, setPurgeConfirmed] = useState(false);
@@ -197,9 +177,8 @@ export function ResumeCockpit({
   useEffect(
     () => () => {
       actionLatest.invalidate();
-      sourcesLatest.invalidate();
     },
-    [actionLatest, sourcesLatest],
+    [actionLatest],
   );
 
   const verification: BindingVerificationState | null =
@@ -242,47 +221,6 @@ export function ResumeCockpit({
     };
   }, [activeDecision, decisionClient, resume]);
 
-  async function loadCapturedSources() {
-    setActionError(null);
-    setSourcesLoading(true);
-    await sourcesLatest.run(
-      async () => {
-        const history = await contextClient.list(project.id, null);
-        const snapshots: ContextSnapshot[] = await Promise.all(
-          history.items
-            .slice(0, 5)
-            .map((item) => contextClient.get(project.id, item.contextId)),
-        );
-        const options: CapturedSourceOption[] = [];
-        for (const snap of snapshots) {
-          for (const entry of snap.entries) {
-            if (entry.outcome !== "included") continue;
-            const ref = {
-              contextId: snap.contextId,
-              path: entry.path,
-              sha256: entry.sha256,
-              chunk: 0,
-            };
-            options.push({
-              label: `${entry.path} · captura ${snap.contextId.slice(0, 8)} (${snap.status})`,
-              value: `${snap.contextId}:${entry.path}:${entry.sha256}:0`,
-              ref,
-            });
-          }
-        }
-        return options;
-      },
-      (options) => {
-        setSourcesLoading(false);
-        setSourceOptions(options);
-      },
-      (err) => {
-        setSourcesLoading(false);
-        setActionError(errorMessage(err));
-      },
-    );
-  }
-
   function handleConfirmIdentity() {
     setBusyAction("confirm_identity");
     setActionError(null);
@@ -299,23 +237,25 @@ export function ResumeCockpit({
     );
   }
 
-  function openForm(existing: ResumeDecision | null) {
-    setEditingDecision(existing);
-    setContent(existing?.content ?? "");
-    setAuthor(existing?.author ?? tr("Operador Local"));
-    setReason("");
-    setHumanConfirmed(false);
-    setPromoteCanonical(false);
-    const existingRef = existing?.evidence.ref;
-    setSelectedSourceKey(
-      existingRef
-        ? `${existingRef.contextId}:${existingRef.path}:${existingRef.sha256}:${existingRef.chunk}`
+  function openForm(
+    existing: ResumeDecision | null,
+    patch: DecisionDraft = {},
+  ) {
+    if (draft) return;
+    const ref = existing?.evidence.ref;
+    setDraft({
+      editing: existing,
+      author: existing?.author ?? activeDecision?.author,
+      content: existing?.content,
+      path: ref?.path,
+      sourceKey: ref
+        ? [ref.contextId, ref.path, ref.sha256, ref.chunk].join(":")
         : "",
-    );
-    setPurgeTarget(null);
+      ...patch,
+    });
     setActionError(null);
-    setFormOpen(true);
-    void loadCapturedSources();
+    setPurgeTarget(null);
+    setReviewing(false);
   }
 
   function openPreview(decision: ResumeDecision) {
@@ -402,63 +342,6 @@ export function ResumeCockpit({
     );
   }
 
-  function submitDecision(event: React.FormEvent) {
-    event.preventDefault();
-    if (!resume) return;
-    const trimmedContent = content.trim();
-    const trimmedAuthor = author.trim();
-    const trimmedReason = reason.trim();
-    if (!trimmedContent || !trimmedAuthor || !trimmedReason) {
-      setActionError(
-        tr("Preencha decisão, autor e motivo sem texto em branco."),
-      );
-      return;
-    }
-    const picked =
-      sourceOptions.find((item) => item.value === selectedSourceKey)?.ref ??
-      (editingDecision?.evidence.ref &&
-      `${editingDecision.evidence.ref.contextId}:${editingDecision.evidence.ref.path}:${editingDecision.evidence.ref.sha256}:${editingDecision.evidence.ref.chunk}` ===
-        selectedSourceKey
-        ? {
-            contextId: editingDecision.evidence.ref.contextId,
-            path: editingDecision.evidence.ref.path,
-            sha256: editingDecision.evidence.ref.sha256,
-            chunk: editingDecision.evidence.ref.chunk,
-          }
-        : null);
-
-    setBusyAction("record");
-    setActionError(null);
-    setPurgeReceipt(null);
-    void actionLatest.run(
-      () =>
-        decisionClient.record({
-          ...resume.scope,
-          requestId: makeRequestId("dec"),
-          assertionId: editingDecision?.assertionId ?? null,
-          expectedRevision: editingDecision?.revision ?? 0,
-          content: trimmedContent,
-          author: trimmedAuthor,
-          reason: trimmedReason,
-          humanConfirmed,
-          promoteCanonical,
-          evidence: picked,
-        }),
-      () => {
-        setBusyAction(null);
-        setFormOpen(false);
-        setEvidenceState(null);
-        setCompareState(null);
-        setHistoryState(null);
-        onResumeUpdated();
-      },
-      (err) => {
-        setBusyAction(null);
-        setActionError(errorMessage(err));
-      },
-    );
-  }
-
   function submitPurge(event: React.FormEvent) {
     event.preventDefault();
     if (!resume || !purgeTarget) return;
@@ -486,7 +369,7 @@ export function ResumeCockpit({
         setEvidenceState(null);
         setCompareState(null);
         setHistoryState(null);
-        setFormOpen(false);
+        setDraft(undefined);
         onResumeUpdated();
       },
       (err) => {
@@ -527,6 +410,8 @@ export function ResumeCockpit({
           comparison.present.text,
         )
       : null;
+  const step = resume ? nextStep(resume, !!signal) : null;
+  const last = resume?.activity.lastExecution;
   function review(action: "keep" | "correct" | "contest") {
     if (
       !activeDecision ||
@@ -535,13 +420,13 @@ export function ResumeCockpit({
     )
       return;
     if (action === "contest") {
-      openForm(activeDecision);
-      setContent(tr("Conflito confirmado —") + " " + activeDecision.content);
-      setReason(
-        tr(
+      openForm(activeDecision, {
+        expected: comparison.present.sha256 ?? undefined,
+        content: tr("Conflito confirmado —") + " " + activeDecision.content,
+        reason: tr(
           "Fonte incompatível com a decisão anterior. Suspender uso até correção.",
         ),
-      );
+      });
       return;
     }
     const { path, sha256 } = comparison.present;
@@ -556,13 +441,19 @@ export function ResumeCockpit({
       },
       (contextId) => {
         setBusyAction(null);
-        openForm(activeDecision);
-        setSelectedSourceKey(`${contextId}:${path}:${sha256}:0`);
-        setReason(
-          action === "keep"
-            ? tr("Decisão mantida após conferência da nova fonte.")
-            : tr("Correção após mudança da fonte."),
-        );
+        openForm(activeDecision, {
+          expected: sha256 ?? undefined,
+          sourceKey: [
+            contextId,
+            path,
+            sha256,
+            activeDecision.evidence.ref?.chunk ?? 0,
+          ].join(":"),
+          reason:
+            action === "keep"
+              ? tr("Decisão mantida após conferência da nova fonte.")
+              : "",
+        });
       },
       () => {
         setBusyAction(null);
@@ -574,6 +465,25 @@ export function ResumeCockpit({
       },
     );
   }
+  const historyId =
+    flow.focus === "history" ? activeDecision?.assertionId : null;
+  const revisionId = activeDecision?.revisionId;
+  useEffect(() => {
+    if (!historyId || !revisionId || !resume) return;
+    let current = true;
+    void decisionClient.get(resume.scope, historyId).then(
+      (detail) => {
+        if (current)
+          setHistoryState({ assertionId: historyId, revisionId, detail });
+      },
+      (err) => {
+        if (current) setActionError(errorMessage(err));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [historyId, revisionId, resume, decisionClient]);
   const showingHistory =
     activeDecision &&
     historyState?.assertionId === activeDecision.assertionId &&
@@ -663,7 +573,7 @@ export function ResumeCockpit({
 
       {purgeReceipt && (
         <section className="panel" aria-live="polite">
-          <h2>{tr("Expurgo F1 concluído")}</h2>
+          <h2>{tr("Decisão excluída")}</h2>
           <p>
             {tr("Estado:") + " "}
             <code>{purgeReceipt.status}</code> · Tombstone:{" "}
@@ -675,74 +585,259 @@ export function ResumeCockpit({
         </section>
       )}
 
-      <section
-        className="resume-directive"
-        aria-labelledby="next-action-heading"
-      >
-        <div className="directive-label">
-          <VisualIcon name="activity" />
-          <h2 id="next-action-heading">{tr("Próxima ação")}</h2>
-          <span className="badge advisory">{tr("Sugestão")}</span>
-        </div>
-        {resume ? (
-          <>
-            <h3>{resume.nextAction.label}</h3>
-            <p className="next-action-rationale">
-              {resume.nextAction.rationale}
+      {draft && resume ? (
+        <DecisionForm
+          initial={draft}
+          scope={resume.scope}
+          projectId={project.id}
+          decisions={decisionClient}
+          context={contextClient}
+          close={(saved) => {
+            setDraft(undefined);
+            if (saved) {
+              setEvidenceState(null);
+              setCompareState(null);
+              setHistoryState(null);
+              onResumeUpdated();
+            }
+          }}
+        />
+      ) : (
+        <section
+          className="resume-directive"
+          aria-labelledby="next-action-heading"
+        >
+          {resume ? (
+            <>
+              {resume.nextAction.blockedByConflict ? (
+                <>
+                  <h2 id="next-action-heading">
+                    {tr(resume.nextAction.label)}
+                  </h2>
+                  <p>{tr(resume.nextAction.rationale)}</p>
+                  <button className="button" onClick={onResumeUpdated}>
+                    {tr("Atualizar leitura do checkout")}
+                  </button>
+                </>
+              ) : last && (step === "review" || step === "interrupted") ? (
+                <>
+                  <h2 id="next-action-heading">
+                    {step === "review"
+                      ? tr("Revisar resultado da simulação")
+                      : tr("Retomar tarefa interrompida")}
+                  </h2>
+                  <p>
+                    Mock · {formatTimestamp(last.recordedAt)} · {last.state}
+                  </p>
+                  <button
+                    className="button primary"
+                    onClick={() => flow.navigate("tasks", last.taskId)}
+                  >
+                    {tr("Abrir tarefa")}
+                  </button>
+                </>
+              ) : signal && activeDecision && comparison ? (
+                <div className="flow-review">
+                  <h2 id="next-action-heading">
+                    {signal.kind === "possible"
+                      ? tr("A decisão ainda vale?")
+                      : tr("Confira a diferença na fonte")}
+                  </h2>
+                  <p>{activeDecision.content}</p>
+                  <div className="flow-diff">
+                    <div>
+                      <strong>{comparison.present.path}</strong> ·{" "}
+                      {tr("Revisão #")}
+                      {activeDecision.revision} ·{" "}
+                      {formatTimestamp(activeDecision.recordedAt)}
+                    </div>
+                    {signal.kind !== "outside" && (
+                      <>
+                        <pre>− {signal.oldLine ?? "∅"}</pre>
+                        <pre>+ {signal.newLine ?? "∅"}</pre>
+                      </>
+                    )}
+                  </div>
+                  <small>
+                    {tr("A comparação usa a captura vinculada à decisão.")}{" "}
+                    {signal.kind === "editorial"
+                      ? tr("A diferença visível parece editorial.")
+                      : signal.kind === "outside"
+                        ? tr(
+                            "O trecho exibido não mudou. Confira o restante do arquivo.",
+                          )
+                        : tr(
+                            "O texto mudou. Só você pode confirmar um conflito.",
+                          )}{" "}
+                    · {formatTimestamp(comparison.present.checkedAt)}
+                  </small>
+                  <div className="cockpit-actions">
+                    {!reviewing ? (
+                      <button
+                        className="button primary"
+                        onClick={() => setReviewing(true)}
+                      >
+                        {tr("Revisar mudança")}
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          className="button"
+                          disabled={!!busyAction || !!draft}
+                          onClick={() =>
+                            flow.task(
+                              [
+                                tr(
+                                  "Conferir a implementação em {0}",
+                                  comparison.present.path,
+                                ),
+                                tr("Decisão vigente") +
+                                  " #" +
+                                  activeDecision.revision +
+                                  " · " +
+                                  activeDecision.revisionId,
+                                comparison.historical.evidence.ref?.sha256 +
+                                  " → " +
+                                  comparison.present.sha256,
+                                "− " + (signal.oldLine ?? "∅").slice(0, 300),
+                                "+ " + (signal.newLine ?? "∅").slice(0, 300),
+                              ].join("\n"),
+                            )
+                          }
+                        >
+                          {tr("Manter regra e preparar tarefa")}
+                        </button>
+                        <button
+                          className="button"
+                          disabled={!!busyAction || !!draft}
+                          onClick={() => review("correct")}
+                        >
+                          {tr("Revisar decisão e capturar arquivo")}
+                        </button>
+                        <button
+                          className="text-button"
+                          disabled={!!busyAction || !!draft}
+                          onClick={() => review("contest")}
+                        >
+                          {tr("Registrar conflito local")}
+                        </button>
+                        <button
+                          className="text-button"
+                          onClick={() => setReviewing(false)}
+                        >
+                          {tr("Decidir depois")}
+                        </button>
+                      </>
+                    )}
+                    {onEditSource && (
+                      <button
+                        className="text-button"
+                        onClick={() => onEditSource(comparison.present.path)}
+                      >
+                        {tr("Ver arquivo")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <h2 id="next-action-heading">
+                    {activeDecision
+                      ? activeDecision.content
+                      : tr("Por onde continuar?")}
+                  </h2>
+                  <p>
+                    {activeDecision
+                      ? tr(
+                          "Decisão registrada em {0}",
+                          timeFormat.format(
+                            new Date(activeDecision.recordedAt),
+                          ),
+                        )
+                      : tr("Nenhuma decisão vigente")}
+                  </p>
+                  {activeDecision && !activeDecision.evidence.ref && (
+                    <p>{tr("Decisão sem fonte verificada")}</p>
+                  )}
+                  {activeDecision?.evidence.ref && (
+                    <p>
+                      {activeDecision.evidence.ref.path} ·{" "}
+                      {!checked
+                        ? tr("Conferindo fonte…")
+                        : comparison?.comparison === "matches"
+                          ? tr("Fonte idêntica à captura")
+                          : tr("Comparação indisponível")}
+                    </p>
+                  )}
+                  <div className="cockpit-actions">
+                    {resume.nextAction.kind === "inspect_changes" && (
+                      <button
+                        className="button primary"
+                        onClick={onViewChanges}
+                      >
+                        {tr("Ver alterações")}
+                      </button>
+                    )}
+                    {onEditSource && activeDecision?.evidence.ref && (
+                      <button
+                        className="button"
+                        onClick={() =>
+                          onEditSource(activeDecision.evidence.ref!.path)
+                        }
+                      >
+                        {tr("Ver arquivo")}
+                      </button>
+                    )}
+                    <button className="button" onClick={() => openForm(null)}>
+                      {tr("Guardar decisão")}
+                    </button>
+                    {!activeDecision && (
+                      <button className="text-button" onClick={onViewChanges}>
+                        {tr("Ver alterações")}
+                      </button>
+                    )}
+                  </div>
+                  {activeDecision && (
+                    <details>
+                      <summary>{tr("Próxima ação")}</summary>
+                      {tr(resume.nextAction.label)} ·{" "}
+                      {tr(resume.nextAction.rationale)}
+                    </details>
+                  )}
+                </>
+              )}
+              {resume.nextAction.blockedByConflict && (
+                <p className="badge warning">
+                  {tr("Sugestão dependente suspensa por conflito material")}
+                </p>
+              )}
+              {resume.memory.conflicts.length > 0 && (
+                <ul className="cockpit-conflicts">
+                  {resume.memory.conflicts.map(
+                    (conflict: ResumeConflict, idx: number) => (
+                      <li
+                        key={`${conflict.kind}-${idx}`}
+                        className={`cockpit-conflict-item ${conflict.blocking ? "blocking" : ""}`}
+                      >
+                        <strong>
+                          {conflictLabels[conflict.kind] ?? conflict.kind}
+                        </strong>
+                        : {conflict.summary}
+                      </li>
+                    ),
+                  )}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="work-message" role="status">
+              {loading
+                ? tr("Compondo retomada…")
+                : tr("Retomada indisponível para este checkout.")}
             </p>
-            {!resume.nextAction.blockedByConflict &&
-              resume.nextAction.kind === "inspect_changes" && (
-                <button
-                  type="button"
-                  className="text-button directive-action"
-                  onClick={onViewChanges}
-                >
-                  {tr("Ver alterações") + " "}
-                  <VisualIcon name="forward" />
-                </button>
-              )}
-            {!resume.nextAction.blockedByConflict &&
-              resume.nextAction.kind === "record_decision" && (
-                <button
-                  type="button"
-                  className="text-button directive-action"
-                  onClick={() => openForm(null)}
-                >
-                  {tr("Registrar decisão") + " "}
-                  <VisualIcon name="forward" />
-                </button>
-              )}
-            {resume.nextAction.blockedByConflict && (
-              <p className="badge warning">
-                {tr("Sugestão dependente suspensa por conflito material")}
-              </p>
-            )}
-            {resume.memory.conflicts.length > 0 && (
-              <ul className="cockpit-conflicts">
-                {resume.memory.conflicts.map(
-                  (conflict: ResumeConflict, idx: number) => (
-                    <li
-                      key={`${conflict.kind}-${idx}`}
-                      className={`cockpit-conflict-item ${conflict.blocking ? "blocking" : ""}`}
-                    >
-                      <strong>
-                        {conflictLabels[conflict.kind] ?? conflict.kind}
-                      </strong>
-                      : {conflict.summary}
-                    </li>
-                  ),
-                )}
-              </ul>
-            )}
-          </>
-        ) : (
-          <p className="work-message" role="status">
-            {loading
-              ? tr("Compondo retomada…")
-              : tr("Retomada indisponível para este checkout.")}
-          </p>
-        )}
-      </section>
+          )}
+        </section>
+      )}
 
       <div
         className={
@@ -761,6 +856,7 @@ export function ResumeCockpit({
               </h2>
               <button
                 className="button"
+                disabled={!!draft || !!busyAction}
                 onClick={() => openForm(activeDecision)}
               >
                 {activeDecision ? tr("Nova revisão") : tr("Registrar decisão")}
@@ -843,21 +939,21 @@ export function ResumeCockpit({
                         <div className="cockpit-actions">
                           <button
                             className="button"
-                            disabled={!!busyAction}
+                            disabled={!!busyAction || !!draft}
                             onClick={() => review("keep")}
                           >
                             {tr("Manter decisão")}
                           </button>
                           <button
                             className="button"
-                            disabled={!!busyAction}
+                            disabled={!!busyAction || !!draft}
                             onClick={() => review("correct")}
                           >
                             {tr("Corrigir decisão")}
                           </button>
                           <button
                             className="button"
-                            disabled={!!busyAction}
+                            disabled={!!busyAction || !!draft}
                             onClick={() => review("contest")}
                           >
                             {tr("Registrar conflito local")}
@@ -908,7 +1004,7 @@ export function ResumeCockpit({
 
                 <div className="cockpit-actions">
                   <button
-                    className="button primary"
+                    className="button"
                     disabled={
                       !activeDecision.evidence.ref || busyAction !== null
                     }
@@ -925,7 +1021,7 @@ export function ResumeCockpit({
                   >
                     {tr("Comparar com o presente")}
                   </button>
-                  {activeDecision.revision > 1 && (
+                  {activeDecision.revision >= 1 && (
                     <button
                       className="button"
                       disabled={busyAction !== null}
@@ -934,7 +1030,9 @@ export function ResumeCockpit({
                       {showingHistory
                         ? tr("Ocultar histórico")
                         : tr(
-                            "Histórico ({0} revisões)",
+                            activeDecision.revision === 1
+                              ? "Histórico da decisão"
+                              : "Histórico ({0} revisões)",
                             activeDecision.revision,
                           )}
                     </button>
@@ -969,20 +1067,25 @@ export function ResumeCockpit({
                   <summary>{tr("Manutenção da decisão")}</summary>
                   <button
                     className="text-button decision-danger"
-                    disabled={busyAction !== null}
+                    disabled={!!draft || busyAction !== null}
                     onClick={() => {
                       setPurgeTarget(activeDecision);
                       setPurgeConfirmed(false);
-                      setFormOpen(false);
+                      setDraft(undefined);
                       setActionError(null);
                     }}
                   >
-                    {tr("Excluir decisão (expurgo F1)")}
+                    {tr("Excluir decisão definitivamente")}
                   </button>
                 </details>
 
                 {showingHistory && (
-                  <div className="cockpit-evidence-box">
+                  <div
+                    className="cockpit-evidence-box"
+                    ref={(el) => {
+                      el?.scrollIntoView({ block: "nearest" });
+                    }}
+                  >
                     <strong>
                       {tr("Histórico de revisões (")}
                       {showingHistory.revisions.length})
@@ -1007,6 +1110,18 @@ export function ResumeCockpit({
                             : "local"}
                           ) · {rev.author} · {formatTimestamp(rev.recordedAt)}
                           <div>{rev.content}</div>
+                          {rev.reason && (
+                            <p>
+                              {tr("Motivo")} · {rev.reason}
+                            </p>
+                          )}
+                          {rev.evidence.ref && (
+                            <div>
+                              {rev.evidence.ref.path} ·{" "}
+                              {rev.evidence.ref.sha256.slice(0, 12)} · #
+                              {rev.evidence.ref.chunk}
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -1090,14 +1205,14 @@ export function ResumeCockpit({
 
             {purgeTarget && (
               <form className="cockpit-form" onSubmit={submitPurge}>
-                <strong>{tr("Confirmar expurgo local da decisão F1")}</strong>
+                <strong>{tr("Confirmar exclusão definitiva")}</strong>
                 <p className="observed">
                   {tr("Remove todas as revisões e vínculos da afirmação")}{" "}
                   <code>{purgeTarget.assertionId.slice(0, 12)}</code>
                   {tr(", preservando capturas C01/C02 compartilhadas.")}
                 </p>
                 <label className="cockpit-field">
-                  {tr("Motivo do expurgo")}
+                  {tr("Motivo da exclusão")}
                   <input
                     value={purgeReason}
                     onChange={(e) => setPurgeReason(e.target.value)}
@@ -1111,7 +1226,7 @@ export function ResumeCockpit({
                     onChange={(e) => setPurgeConfirmed(e.target.checked)}
                   />
                   {tr(
-                    "Confirmo o expurgo definitivo desta decisão neste escopo F1",
+                    "Confirmo a exclusão das revisões e dos vínculos desta decisão",
                   )}
                 </label>
                 <div className="cockpit-actions">
@@ -1126,117 +1241,6 @@ export function ResumeCockpit({
                     type="button"
                     className="button"
                     onClick={() => setPurgeTarget(null)}
-                  >
-                    {tr("Cancelar")}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {formOpen && (
-              <form className="cockpit-form" onSubmit={submitDecision}>
-                <strong>
-                  {editingDecision
-                    ? tr("Registrar revisão #{0}", editingDecision.revision + 1)
-                    : tr("Registrar decisão humana")}
-                </strong>
-                <label className="cockpit-field">
-                  {tr("Decisão")}
-                  <textarea
-                    rows={3}
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    required
-                  />
-                </label>
-                <label className="cockpit-field">
-                  {tr("Autor")}
-                  <input
-                    value={author}
-                    onChange={(e) => setAuthor(e.target.value)}
-                    required
-                  />
-                </label>
-                <label className="cockpit-field">
-                  {tr("Motivo")}
-                  <input
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    required
-                  />
-                </label>
-                <label className="cockpit-field">
-                  {tr("Fonte preservada (C01)")}
-                  <select
-                    value={selectedSourceKey}
-                    disabled={sourcesLoading}
-                    onChange={(e) => {
-                      setSelectedSourceKey(e.target.value);
-                      if (!e.target.value) setPromoteCanonical(false);
-                    }}
-                  >
-                    <option value="">
-                      {sourcesLoading
-                        ? tr("Carregando capturas C01…")
-                        : tr("Sem fonte (provisória)")}
-                    </option>
-                    {editingDecision?.evidence.ref &&
-                      !sourceOptions.some(
-                        (o) =>
-                          o.value ===
-                          `${editingDecision.evidence.ref!.contextId}:${editingDecision.evidence.ref!.path}:${editingDecision.evidence.ref!.sha256}:${editingDecision.evidence.ref!.chunk}`,
-                      ) && (
-                        <option
-                          value={`${editingDecision.evidence.ref.contextId}:${editingDecision.evidence.ref.path}:${editingDecision.evidence.ref.sha256}:${editingDecision.evidence.ref.chunk}`}
-                        >
-                          {editingDecision.evidence.ref.path} (atual)
-                        </option>
-                      )}
-                    {sourceOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  {!sourcesLoading && sourceOptions.length === 0 && (
-                    <small className="observed">
-                      {tr(
-                        "Nenhuma captura C01 disponível ainda. Para vincular uma prova verificada, capture arquivos na aba Contexto.",
-                      )}
-                    </small>
-                  )}
-                </label>
-                <label className="cockpit-check">
-                  <input
-                    type="checkbox"
-                    checked={humanConfirmed}
-                    onChange={(e) => setHumanConfirmed(e.target.checked)}
-                  />
-                  {tr("Confirmo autoria e aprovação humana desta revisão")}
-                </label>
-                <label className="cockpit-check">
-                  <input
-                    type="checkbox"
-                    checked={promoteCanonical}
-                    disabled={!selectedSourceKey}
-                    onChange={(e) => setPromoteCanonical(e.target.checked)}
-                  />
-                  {tr(
-                    "Promover para decisão canônica verificada (requer fonte preservada)",
-                  )}
-                </label>
-                <div className="cockpit-actions">
-                  <button
-                    type="submit"
-                    className="button primary"
-                    disabled={!humanConfirmed || busyAction !== null}
-                  >
-                    {tr("Salvar decisão")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() => setFormOpen(false)}
                   >
                     {tr("Cancelar")}
                   </button>
@@ -1360,14 +1364,14 @@ export function ResumeCockpit({
             <h2 id="activity-heading">{tr("Atividade registrada")}</h2>
             {!resume.activity.lastCapture && !resume.activity.lastExecution ? (
               <p className="observed empty-activity">
-                {tr("Nenhuma captura C01 ou execução anterior registrada.")}
+                {tr("Nenhuma captura ou execução anterior registrada.")}
               </p>
             ) : (
               <ul className="activity-list">
                 {resume.activity.lastCapture && (
                   <li>
                     <div className="activity-header">
-                      <h3>{tr("Última captura C01")}</h3>
+                      <h3>{tr("Última captura")}</h3>
                       <time dateTime={resume.activity.lastCapture.completedAt}>
                         {formatTimestamp(
                           resume.activity.lastCapture.completedAt,

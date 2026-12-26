@@ -265,7 +265,7 @@ export function MemoryWorkspaceView({
       <WorkHeading
         id="f3-memory-heading"
         icon="archive"
-        title={tr("Memória durável, CAS & Dirty Overlays (F3)")}
+        title={tr("Memória do projeto")}
         actions={
           <button
             type="button"
@@ -299,7 +299,7 @@ export function MemoryWorkspaceView({
         <div className="investigation-main">
           <section className="panel cockpit-stack">
             <header className="section-heading">
-              <h3>{tr("Linha do tempo bitemporal (V/K) & Sinais KGRAPH")}</h3>
+              <h3>{tr("Histórico da decisão")}</h3>
               <span className="badge">
                 {timeline
                   ? tr("{0} visíveis", timeline.claims.length)
@@ -537,7 +537,7 @@ export function MemoryWorkspaceView({
 
           <section className="panel cockpit-stack">
             <header className="section-heading">
-              <h3>{tr("Caixa de Entrada & Exportação Governada (F3-M03)")}</h3>
+              <h3>{tr("Caixa de entrada e exportação")}</h3>
               <span className="badge">
                 {inboxItems.length}
                 {" " + tr("propostas")}

@@ -1,3 +1,4 @@
+import { useFlow } from "./flow";
 import { activeLocale, t as tr } from "./locale/index.ts";
 import { useEffect, useId, useState } from "react";
 import type {
@@ -117,6 +118,7 @@ export function StudioView({
   planner: Client["planner"];
   navigate: (section: ProjectSection) => void;
 }) {
+  const flow = useFlow();
   const { scope } = identity;
   const peers = siblingWorktrees(identity);
   const [peerId, setPeerId] = useState(peers[0]?.worktreeId ?? "");
@@ -228,8 +230,15 @@ export function StudioView({
           ) : (
             <p className="work-muted">
               {tr(
-                "Para comparar duas pastas, adicione outra worktree do mesmo repositório pelo Workspace e reabra este projeto.",
+                "Escolha outra worktree do mesmo repositório ou analise só esta pasta.",
               )}
+              <button
+                type="button"
+                className="text-button"
+                onClick={flow.register}
+              >
+                {tr("Cadastrar worktree")}
+              </button>
             </p>
           )}
           <button className="button primary" type="submit" disabled={busy}>

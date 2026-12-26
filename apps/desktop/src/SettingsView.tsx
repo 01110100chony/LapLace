@@ -37,7 +37,7 @@ export function SettingsView({
   function applyLocale() {
     if (pendingDrafts()) {
       setLocaleError(
-        tr("Salve os rascunhos do Studio antes de mudar o idioma."),
+        tr("Salve ou descarte os rascunhos antes de mudar o idioma."),
       );
       return;
     }

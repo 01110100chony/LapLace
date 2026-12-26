@@ -1,3 +1,4 @@
+import { MemorySuggestion } from "./MemorySuggestion";
 import { t as tr } from "./locale/index.ts";
 import {
   isTaskRunActive,
@@ -175,7 +176,7 @@ export function TaskExecutionView({
       {mode === null && (
         <p className="context-muted">
           {tr(
-            "Nesta versão, novas execuções usam o modo Mock de desenvolvimento.",
+            "A simulação só está disponível no modo de desenvolvimento. Use Preparar plano para revisar uma execução supervisionada.",
           )}
         </p>
       )}
@@ -215,6 +216,17 @@ export function TaskExecutionView({
                 {text}
               </pre>
             ))}
+          {run.state === "completed" && (
+            <MemorySuggestion
+              key={run.executionId}
+              text={events
+                .filter((e) => e.type === "message")
+                .map((e) => e.text)
+                .join("\n")}
+              origin={"Mock · " + run.executionId}
+              contextId={task.source?.contextId}
+            />
+          )}
           {run.state === "completed" && (
             <TaskResultView
               key={`${run.executionId}-${replay}`}

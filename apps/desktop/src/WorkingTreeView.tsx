@@ -1,3 +1,4 @@
+import { useFlow } from "./flow";
 import { activeLocale, t as tr } from "./locale/index.ts";
 import {
   workingSelectionLimit,
@@ -106,6 +107,7 @@ function WorkingDiff({
   snapshot: WorkingSnapshot;
   file: WorkingFile;
 }) {
+  const flow = useFlow();
   const [layer, setLayer] = useState<WorkingLayer>(
     file.kind === "untracked" || file.status[0] === "." ? "unstaged" : "staged",
   );
@@ -137,6 +139,24 @@ function WorkingDiff({
           <code>{file.path}</code>
         </h4>
         <FileKinds kinds={changeKinds(file)} />
+        <button
+          className="button"
+          type="button"
+          onClick={() =>
+            flow.decide({
+              path,
+              origin:
+                path +
+                " · " +
+                (layer === "staged" ? tr("Índice Git") : tr("Disco")) +
+                " · " +
+                snapshot.digest.slice(0, 10),
+              reason: tr("Revisão do diff {0}", snapshot.digest),
+            })
+          }
+        >
+          {tr("Guardar decisão")}
+        </button>
       </div>
       {file.from !== null && (
         <p className="context-muted">
